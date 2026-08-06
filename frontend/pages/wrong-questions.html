@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>错题记录 - 米奇学习大闯关</title>
+
+  <!-- 基础样式系统 -->
+  <link rel="stylesheet" href="../css/base.css">
+  <!-- 组件样式系统 -->
+  <link rel="stylesheet" href="../css/components.css">
+  <!-- 页面专属样式 -->
+  <link rel="stylesheet" href="../css/wrong-questions.css">
+</head>
+<body>
+  <!-- 顶部导航栏（由 nav.js 渲染） -->
+  <div id="navbar"></div>
+
+  <!-- 主内容区 -->
+  <main class="page-main">
+    <div class="container">
+      <!-- 页面头部 -->
+      <div class="page-header">
+        <h1 class="page-title">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          错题记录
+        </h1>
+        <div class="page-actions">
+          <!-- 到期复习提醒 -->
+          <span class="due-badge" id="dueBadge" style="display:none;">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+            <span id="dueCount">0</span> 道到期
+          </span>
+          <!-- 导出 CSV -->
+          <button class="btn-secondary btn-sm" id="btnExport" title="导出 CSV">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            导出
+          </button>
+          <!-- 打印 -->
+          <button class="btn-secondary btn-sm" id="btnPrint" title="打印">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            打印
+          </button>
+          <!-- 家长新增错题 -->
+          <button class="btn-primary btn-sm" id="btnAdd" style="display:none;">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            新增错题
+          </button>
+        </div>
+      </div>
+
+      <!-- 筛选区 -->
+      <div class="filter-bar card">
+        <!-- 科目筛选 -->
+        <div class="filter-group">
+          <span class="filter-label">科目</span>
+          <div class="chip-list" id="subjectChips">
+            <button class="chip active" data-subject="">全部</button>
+            <button class="chip" data-subject="chinese">语文</button>
+            <button class="chip" data-subject="math">数学</button>
+            <button class="chip" data-subject="english">英语</button>
+          </div>
+        </div>
+        <!-- 状态筛选 -->
+        <div class="filter-group">
+          <span class="filter-label">状态</span>
+          <div class="chip-list">
+            <button class="chip active" data-status="">全部</button>
+            <button class="chip" data-status="due">待复习</button>
+            <button class="chip" data-status="unmastered">未掌握</button>
+            <button class="chip" data-status="mastered">已掌握</button>
+          </div>
+        </div>
+        <!-- 仅到期 -->
+        <label class="due-toggle">
+          <input type="checkbox" id="dueOnlyCheck">
+          <span>仅看到期</span>
+        </label>
+      </div>
+
+      <!-- 错题列表 -->
+      <div id="wrongList" class="wrong-list">
+        <!-- 由 JS 渲染 -->
+      </div>
+    </div>
+  </main>
+
+  <!-- 重新作答弹窗容器（由 ui.showModal 动态生成） -->
+
+  <!-- 脚本依赖 -->
+  <script src="../js/utils/helpers.js"></script>
+  <script src="../js/utils/api.js"></script>
+  <script src="../js/utils/auth.js"></script>
+  <script src="../js/utils/ui.js"></script>
+  <script src="../js/components/nav.js"></script>
+  <script src="../js/components/pet-sprite.js"></script>
+  <!-- 页面脚本 -->
+  <script src="../js/pages/wrong-questions.js"></script>
+</body>
+</html>

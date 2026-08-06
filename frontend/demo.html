@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>组件演示 - 米奇学习大闯关</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <style>
+    body { padding: 80px 20px 40px; background: linear-gradient(135deg, #FFF9F0, #E8F4FD, #E8F8E8); }
+    .demo-section { margin-bottom: 40px; }
+    .demo-title { font-size: 1.25rem; font-weight: 700; margin-bottom: 16px; color: var(--color-text-dark); }
+    .pet-grid { display: flex; flex-wrap: wrap; gap: 24px; }
+    .pet-card { text-align: center; padding: 16px; background: #fff; border-radius: 16px; box-shadow: var(--shadow-soft); }
+    .pet-card p { font-size: 0.875rem; color: var(--color-text-light); margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <div class="container">
+    <!-- 九尾狐宠物展示 -->
+    <div class="demo-section">
+      <h2 class="demo-title">🦊 九尾狐宠物组件演示</h2>
+      <div class="pet-grid" id="petGrid"></div>
+    </div>
+
+    <!-- UI 组件演示 -->
+    <div class="demo-section">
+      <h2 class="demo-title">🎨 UI 组件演示</h2>
+      <div class="flex gap-12" style="flex-wrap: wrap;">
+        <button class="btn-primary" onclick="ui.showToast('成功提示！', 'success')">Toast 成功</button>
+        <button class="btn-secondary" onclick="ui.showToast('信息提示', 'info')">Toast 信息</button>
+        <button class="btn-danger" onclick="ui.showToast('错误提示', 'error')">Toast 错误</button>
+        <button class="btn-primary" onclick="showDemoModal()">显示弹窗</button>
+        <button class="btn-secondary" onclick="ui.showLoading('加载中...'); setTimeout(()=>ui.hideLoading(), 2000)">显示加载</button>
+      </div>
+
+      <div class="mt-24">
+        <div class="progress-bar" style="max-width: 400px;"><div class="progress-bar-fill" style="width: 65%;"></div></div>
+      </div>
+
+      <div class="mt-16 flex gap-8" style="flex-wrap: wrap;">
+        <span class="chip active">语文</span>
+        <span class="chip chip-orange">数学</span>
+        <span class="chip chip-green">英语</span>
+        <span class="badge">3</span>
+        <span class="badge badge-success">完成</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/utils/helpers.js"></script>
+  <script src="js/utils/api.js"></script>
+  <script src="js/utils/auth.js"></script>
+  <script src="js/utils/ui.js"></script>
+  <script src="js/components/nav.js"></script>
+  <script src="js/components/modal.js"></script>
+  <script src="js/components/toast.js"></script>
+  <script src="js/components/pet-sprite.js"></script>
+
+  <script>
+    // 模拟登录用户（儿童）
+    auth.setUser({ id: 1, username: 'demo', nickname: '小米奇', role: 'child', points: 128 });
+    auth.setToken('demo_token');
+    renderNav();
+
+    // 渲染九尾狐宠物 - 各种状态和颜色
+    const petGrid = document.getElementById('petGrid');
+    const states = ['idle', 'happy', 'sleeping', 'jumping'];
+    const colors = ['orange', 'white', 'purple', 'pink', 'blue'];
+    const accessories = ['', 'bowtie', 'hat', 'crown', 'glasses', 'scarf'];
+
+    let html = '';
+    // 四种状态
+    states.forEach(state => {
+      html += `<div class="pet-card">
+        ${renderPetSprite(state, { colorScheme: 'orange' })}
+        <p>${state}</p>
+      </div>`;
+    });
+    // 五种颜色
+    colors.forEach(color => {
+      html += `<div class="pet-card">
+        ${renderPetSprite('happy', { colorScheme: color })}
+        <p>${color}</p>
+      </div>`;
+    });
+    // 六种装饰
+    accessories.forEach(acc => {
+      html += `<div class="pet-card">
+        ${renderPetSprite('idle', { colorScheme: 'orange', accessory: acc })}
+        <p>${acc || '无装饰'}</p>
+      </div>`;
+    });
+
+    petGrid.innerHTML = html;
+
+    // 弹窗演示
+    function showDemoModal() {
+      ui.showModal({
+        title: '温馨提示',
+        content: '<p style="text-align:center;">这是一个演示弹窗，所有组件工作正常！🎉</p>',
+        confirmText: '太棒了',
+        onConfirm: () => ui.showToast('你点击了确认', 'success'),
+      });
+    }
+
+    // 验证 helpers 工具函数
+    console.log('=== Helpers 验证 ===');
+    console.log('formatDate:', helpers.formatDate(new Date()));
+    console.log('formatDateChinese:', helpers.formatDateChinese(new Date()));
+    console.log('formatTime(125):', helpers.formatTime(125));
+    console.log('getToday:', helpers.getToday());
+    console.log('getDateBefore(7):', helpers.getDateBefore(7));
+    console.log('percentage(3, 4):', helpers.percentage(3, 4));
+    console.log('escapeHtml:', helpers.escapeHtml('<script>alert(1)</script>'));
+    console.log('randomColor:', helpers.randomColor());
+
+    // 验证 auth 工具
+    console.log('=== Auth 验证 ===');
+    console.log('isLoggedIn:', auth.isLoggedIn());
+    console.log('isParent:', auth.isParent());
+    console.log('isChild:', auth.isChild());
+    console.log('getUser:', auth.getUser());
+
+    // 验证 toast 增强
+    console.log('=== Toast 验证 ===');
+    console.log('toast object:', window.toast);
+  </script>
+</body>
+</html>

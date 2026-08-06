@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>题库管理 - 米奇学习大闯关</title>
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/components.css">
+  <style>
+    .qm-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .qm-title { display: flex; align-items: center; gap: 10px; font-size: 22px; }
+    .qm-subtitle { color: #888; font-size: 14px; margin-top: 4px; }
+    .qm-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+    .qm-filter-select { padding: 8px 12px; border-radius: 8px; border: 1.5px solid #e0e0e0; font-size: 14px; background: #fff; }
+    .qm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+    .qm-card { background: #fff; border-radius: 12px; padding: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.06); display: flex; flex-direction: column; gap: 8px; }
+    .qm-card-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .qm-type { font-size: 12px; padding: 2px 8px; border-radius: 8px; font-weight: 600; }
+    .type-single_choice { background: #E3F2FD; color: #1565C0; }
+    .type-true_false { background: #E8F5E9; color: #2E7D32; }
+    .type-fill_blank { background: #FFF3E0; color: #E65100; }
+    .qm-diff { font-size: 12px; padding: 2px 8px; border-radius: 8px; }
+    .diff-basic { background: #F3E5F5; color: #6A1B9A; }
+    .diff-challenge { background: #FCE4EC; color: #AD1457; }
+    .qm-grade { font-size: 12px; color: #666; }
+    .qm-question { font-size: 15px; font-weight: 600; color: #333; line-height: 1.5; }
+    .qm-options { font-size: 13px; color: #555; }
+    .qm-answer { font-size: 13px; color: #2E7D32; font-weight: 600; }
+    .qm-explanation { font-size: 12px; color: #888; }
+    .qm-actions { display: flex; gap: 8px; margin-top: auto; }
+    .qm-subject { font-size: 12px; color: #1976D2; }
+    .qm-empty { text-align: center; color: #999; padding: 40px 10px; }
+    @media (max-width: 480px) {
+      .qm-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="nav-container"></div>
+
+  <main class="container">
+    <header class="qm-header">
+      <div>
+        <h1 class="qm-title">📚 题库管理</h1>
+        <p class="qm-subtitle">家长可自行添加题目，孩子练题时会随机抽取</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn-secondary" id="btnImportCsv">📥 导入CSV</button>
+        <button class="btn-primary" id="btnAddQuestion">➕ 添加题目</button>
+      </div>
+    </header>
+
+    <!-- 筛选栏 -->
+    <div class="qm-filters">
+      <select class="qm-filter-select" id="filterSubject">
+        <option value="">全部科目</option>
+        <option value="1">数学</option>
+        <option value="2">语文</option>
+        <option value="3">英语</option>
+        <option value="4">科学</option>
+        <option value="5">常识</option>
+      </select>
+      <select class="qm-filter-select" id="filterGrade">
+        <option value="">全部年级</option>
+        <option value="1">一年级</option>
+        <option value="2">二年级</option>
+        <option value="3">三年级</option>
+        <option value="4">四年级</option>
+        <option value="5">五年级</option>
+        <option value="6">六年级</option>
+      </select>
+      <select class="qm-filter-select" id="filterDifficulty">
+        <option value="">全部难度</option>
+        <option value="basic">基础</option>
+        <option value="challenge">挑战</option>
+      </select>
+    </div>
+
+    <!-- 题目列表 -->
+    <div class="qm-grid" id="questionGrid"></div>
+  </main>
+
+  <script src="../js/utils/helpers.js"></script>
+  <script src="../js/utils/api.js"></script>
+  <script src="../js/utils/auth.js"></script>
+  <script src="../js/utils/ui.js"></script>
+  <script src="../js/components/nav.js"></script>
+  <script src="../js/pages/question-manage.js"></script>
+</body>
+</html>

@@ -1,0 +1,479 @@
+// 习惯控制器
+// 处理习惯列表、打卡、统计及徽章解锁逻辑
+// 积分相关操作统一委托给 pointService，后端权威
+
+import { pool } from '../config/database.js';
+import { awardPoints } from '../services/pointService.js';
+import {
+  NotFoundError,
+  ForbiddenError,
+  ValidationError,
+} from '../middleware/errorHandler.js';
+
+/**
+ * 工具函数：将日期对象或字符串统一转为 YYYY-MM-DD 格式字符串
+ * @param {Date|string} date - 日期对象或字符串
+ * @returns {string} YYYY-MM-DD 格式日期字符串
+ */
+const formatDateStr = (date) => {
+  if (typeof date === 'string') return date.slice(0, 10);
+  return date.toISOString().slice(0, 10);
+};
+
+/**
+ * 计算指定儿童某个习惯的连续打卡天数
+ *
+ * 算法：
+ *   1. 查询该儿童该习惯的所有打卡日期，按日期降序排列
+ *   2. 从今天（或昨天，如果今天还没打卡）开始往前数
+ *   3. 连续日期则 +1，遇到断档则停止
+ *
+ * @param {import('pg').Pool|import('pg').PoolClient} conn - 数据库连接（pool 或事务 client）
+ * @param {number} childId - 儿童 ID
+ * @param {number} habitId - 习惯 ID
+ * @returns {Promise<number>} 连续打卡天数
+ */
+const calculateStreak = async (conn, childId, habitId) => {
+  // 查询所有打卡日期，按日期降序
+  const result = await conn.query(
+    `SELECT checkin_date FROM habit_checkins
+     WHERE habit_id = $1 AND child_id = $2
+     ORDER BY checkin_date DESC`,
+    [habitId, childId]
+  );
+
+  if (result.rows.length === 0) {
+    return 0;
+  }
+
+  // 将日期统一转为 YYYY-MM-DD 字符串便于比较
+  const checkinDates = result.rows.map((r) => formatDateStr(r.checkin_date));
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+
+  // 确定连续打卡的起始日期：今天或昨天
+  let cursor;
+  if (checkinDates[0] === today) {
+    cursor = today;
+  } else if (checkinDates[0] === yesterday) {
+    // 今天还没打卡，从昨天开始数
+    cursor = yesterday;
+  } else {
+    // 今天和昨天都没打卡，连续天数已断
+    return 0;
+  }
+
+  // 从起始日期往前数连续天数
+  let streak = 0;
+  for (const dateStr of checkinDates) {
+    if (dateStr === cursor) {
+      streak += 1;
+      // cursor 前移一天
+      const d = new Date(cursor + 'T00:00:00.000Z');
+      d.setUTCDate(d.getUTCDate() - 1);
+      cursor = d.toISOString().slice(0, 10);
+    } else {
+      // 日期不连续，停止计数
+      break;
+    }
+  }
+
+  return streak;
+};
+
+/**
+ * GET /api/habits — 获取习惯列表
+ *
+ * 家长视角：返回所有习惯 + 所有绑定儿童的今日打卡概况
+ * 儿童视角：返回所有习惯 + 自己的今日打卡状态 + 连续打卡天数
+ *
+ * query: ?category=study|life|sport（可选，按分类筛选）
+ */
+export const getHabits = async (req, res, next) => {
+  try {
+    const { role, id: userId } = req.user;
+    const { category } = req.query;
+
+    // 构建 WHERE 条件：可选的分类筛选
+    const categoryFilter = category ? 'WHERE category = $1' : '';
+    const params = category ? [category] : [];
+
+    // 查询所有习惯（按 sort_order 和 id 排序）
+    const habitsResult = await pool.query(
+      `SELECT * FROM habits ${categoryFilter} ORDER BY sort_order ASC, id ASC`,
+      params
+    );
+    const habits = habitsResult.rows;
+
+    if (role === 'child') {
+      // ---- 儿童视角：附加自己的今日打卡状态 + 连续打卡天数 ----
+      const childId = userId;
+      const habitsWithData = [];
+
+      for (const habit of habits) {
+        // 查询今日是否已打卡
+        const checkinResult = await pool.query(
+          `SELECT id FROM habit_checkins
+           WHERE habit_id = $1 AND child_id = $2 AND checkin_date = CURRENT_DATE`,
+          [habit.id, childId]
+        );
+        const checkedToday = checkinResult.rows.length > 0;
+
+        // 计算连续打卡天数
+        const streak = await calculateStreak(pool, childId, habit.id);
+
+        habitsWithData.push({
+          ...habit,
+          checked_today: checkedToday,
+          streak,
+        });
+      }
+
+      return res.json({
+        success: true,
+        data: { habits: habitsWithData },
+      });
+    }
+
+    // ---- 家长视角：附加所有绑定儿童的打卡概况 ----
+
+    // 查询当前家长绑定的所有儿童
+    const childrenResult = await pool.query(
+      `SELECT u.id, u.nickname FROM users u
+       INNER JOIN parent_children pc ON pc.child_id = u.id
+       WHERE pc.parent_id = $1
+       ORDER BY u.id ASC`,
+      [userId]
+    );
+    const children = childrenResult.rows;
+
+    const habitsWithData = [];
+
+    for (const habit of habits) {
+      const childrenCheckins = [];
+
+      for (const child of children) {
+        // 查询该儿童今日是否已打卡此习惯
+        const checkinResult = await pool.query(
+          `SELECT id FROM habit_checkins
+           WHERE habit_id = $1 AND child_id = $2 AND checkin_date = CURRENT_DATE`,
+          [habit.id, child.id]
+        );
+        const checkedToday = checkinResult.rows.length > 0;
+
+        // 计算该儿童的连续打卡天数
+        const streak = await calculateStreak(pool, child.id, habit.id);
+
+        childrenCheckins.push({
+          child_id: child.id,
+          nickname: child.nickname,
+          checked_today: checkedToday,
+          streak,
+        });
+      }
+
+      habitsWithData.push({
+        ...habit,
+        children: childrenCheckins,
+      });
+    }
+
+    return res.json({
+      success: true,
+      data: { habits: habitsWithData },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * POST /api/habits/:id/checkin — 习惯打卡（仅儿童）
+ *
+ * 完整流程（全部在事务中执行）：
+ *   1. 查习惯是否存在
+ *   2. 防重复：查今日是否已打卡
+ *   3. 如已存在返回 400 "今日已打卡"
+ *   4. 插入 habit_checkins 记录
+ *   5. 计算该习惯的连续打卡天数
+ *   6. 检查是否解锁新徽章（requirement_type='habit_streak'，比对 requirement_value）
+ *   7. 如解锁，插入 user_badges（防重复），调用 pointService.awardPoints 发放徽章积分
+ *   8. 全部在事务中执行，出错回滚
+ */
+export const checkinHabit = async (req, res, next) => {
+  const client = await pool.connect();
+
+  try {
+    const habitId = parseInt(req.params.id, 10);
+    if (Number.isNaN(habitId)) {
+      throw new ValidationError('习惯 ID 必须为数字', 'INVALID_HABIT_ID');
+    }
+
+    const childId = req.user.id;
+
+    await client.query('BEGIN');
+
+    // 1. 查习惯是否存在（行锁防止并发修改）
+    const habitResult = await client.query(
+      'SELECT id, name FROM habits WHERE id = $1 FOR UPDATE',
+      [habitId]
+    );
+
+    if (habitResult.rows.length === 0) {
+      throw new NotFoundError('习惯不存在', 'HABIT_NOT_FOUND');
+    }
+
+    // 2. 防重复：查今日是否已打卡
+    const existing = await client.query(
+      `SELECT id FROM habit_checkins
+       WHERE habit_id = $1 AND child_id = $2 AND checkin_date = CURRENT_DATE`,
+      [habitId, childId]
+    );
+
+    if (existing.rows.length > 0) {
+      // 3. 今日已打卡，拒绝重复
+      throw new ValidationError('今日已打卡', 'HABIT_ALREADY_CHECKED_IN');
+    }
+
+    // 4. 插入打卡记录
+    await client.query(
+      `INSERT INTO habit_checkins (habit_id, child_id, checkin_date)
+       VALUES ($1, $2, CURRENT_DATE)`,
+      [habitId, childId]
+    );
+
+    // 5. 计算该习惯的连续打卡天数（此时今日记录已插入，streak 包含今天）
+    const streak = await calculateStreak(client, childId, habitId);
+
+    // 6. 检查是否解锁新徽章
+    // 查找所有 requirement_type='habit_streak' 且 requirement_value <= 当前连续天数的徽章
+    const badgeResult = await client.query(
+      `SELECT * FROM badges
+       WHERE requirement_type = 'habit_streak' AND requirement_value <= $1`,
+      [streak]
+    );
+
+    const newBadges = [];
+    let pointsEarned = 0;
+
+    for (const badge of badgeResult.rows) {
+      // 7. 防重复：先查是否已拥有该徽章
+      const ownedResult = await client.query(
+        `SELECT id FROM user_badges WHERE child_id = $1 AND badge_id = $2`,
+        [childId, badge.id]
+      );
+
+      if (ownedResult.rows.length > 0) {
+        // 已拥有，跳过
+        continue;
+      }
+
+      // 插入 user_badges 记录
+      await client.query(
+        `INSERT INTO user_badges (child_id, badge_id) VALUES ($1, $2)`,
+        [childId, badge.id]
+      );
+
+      // 发放徽章奖励积分（复用当前事务）
+      await awardPoints(
+        childId,
+        badge.points_reward,
+        `解锁徽章: ${badge.name}`,
+        client
+      );
+
+      pointsEarned += badge.points_reward;
+      newBadges.push({
+        id: badge.id,
+        name: badge.name,
+        description: badge.description,
+        icon: badge.icon,
+        points_reward: badge.points_reward,
+      });
+    }
+
+    // 查询当前总积分
+    const pointsResult = await client.query(
+      'SELECT points FROM users WHERE id = $1',
+      [childId]
+    );
+    const totalPoints = pointsResult.rows[0].points;
+
+    // 8. 提交事务
+    await client.query('COMMIT');
+
+    return res.json({
+      success: true,
+      data: {
+        message:
+          newBadges.length > 0 ? '打卡成功，解锁了新徽章！' : '打卡成功',
+        streak,
+        new_badges: newBadges,
+        points_earned: pointsEarned,
+        total_points: totalPoints,
+      },
+    });
+  } catch (err) {
+    // 出错回滚
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+};
+
+/**
+ * GET /api/habits/statistics — 打卡统计
+ *
+ * 家长可指定 child_id 查看某个绑定儿童；儿童只能查看自己
+ * period: week（最近7天每天打卡数）或 month（最近30天按周分组打卡数）
+ *
+ * 返回每个习惯的连续打卡天数 + 总打卡天数
+ */
+export const getStatistics = async (req, res, next) => {
+  try {
+    const { role, id: userId } = req.user;
+    const { child_id: childIdParam, period = 'week' } = req.query;
+
+    // 确定要查看的儿童 ID
+    let childId;
+
+    if (role === 'child') {
+      // 儿童只能查看自己
+      childId = userId;
+    } else {
+      // 家长：可指定查看某个绑定儿童
+      if (!childIdParam) {
+        throw new ValidationError(
+          '家长需指定 child_id 参数',
+          'CHILD_ID_REQUIRED'
+        );
+      }
+      childId = parseInt(childIdParam, 10);
+      if (Number.isNaN(childId)) {
+        throw new ValidationError('child_id 必须为数字', 'INVALID_CHILD_ID');
+      }
+
+      // 校验该儿童是否绑定在当前家长名下
+      const bindCheck = await pool.query(
+        `SELECT id FROM parent_children WHERE parent_id = $1 AND child_id = $2`,
+        [userId, childId]
+      );
+      if (bindCheck.rows.length === 0) {
+        throw new ForbiddenError(
+          '该儿童不在您的绑定列表中',
+          'CHILD_NOT_BOUND'
+        );
+      }
+    }
+
+    // 校验 period 参数
+    if (!['week', 'month'].includes(period)) {
+      throw new ValidationError(
+        'period 参数仅支持 week 或 month',
+        'INVALID_PERIOD'
+      );
+    }
+
+    // 查询每日 / 每周打卡统计
+    let dailyResult;
+    if (period === 'week') {
+      // 最近7天每天的打卡数
+      dailyResult = await pool.query(
+        `SELECT
+           d::date AS date,
+           COALESCE(COUNT(hc.id), 0) AS count
+         FROM generate_series(
+           CURRENT_DATE - INTERVAL '6 days',
+           CURRENT_DATE,
+           '1 day'
+         ) AS d
+         LEFT JOIN habit_checkins hc
+           ON hc.checkin_date = d::date AND hc.child_id = $1
+         GROUP BY d
+         ORDER BY d ASC`,
+        [childId]
+      );
+    } else {
+      // 最近30天按周分组的打卡数
+      dailyResult = await pool.query(
+        `SELECT
+           date_trunc('week', d::date)::date AS week_start,
+           (date_trunc('week', d::date) + INTERVAL '6 days')::date AS week_end,
+           COALESCE(COUNT(hc.id), 0) AS count
+         FROM generate_series(
+           CURRENT_DATE - INTERVAL '29 days',
+           CURRENT_DATE,
+           '1 day'
+         ) AS d
+         LEFT JOIN habit_checkins hc
+           ON hc.checkin_date = d::date AND hc.child_id = $1
+         GROUP BY week_start, week_end
+         ORDER BY week_start ASC`,
+        [childId]
+      );
+    }
+
+    // 查询每个习惯的连续打卡天数和总打卡天数
+    const habitsResult = await pool.query(
+      `SELECT * FROM habits ORDER BY sort_order ASC, id ASC`
+    );
+
+    const habitStats = [];
+    for (const habit of habitsResult.rows) {
+      // 连续打卡天数
+      const streak = await calculateStreak(pool, childId, habit.id);
+
+      // 总打卡天数
+      const totalResult = await pool.query(
+        `SELECT COUNT(*) AS total FROM habit_checkins
+         WHERE habit_id = $1 AND child_id = $2`,
+        [habit.id, childId]
+      );
+
+      habitStats.push({
+        habit: {
+          id: habit.id,
+          name: habit.name,
+          category: habit.category,
+          icon: habit.icon,
+        },
+        streak,
+        total_checkins: parseInt(totalResult.rows[0].total, 10),
+      });
+    }
+
+    // 构建 daily 数组（week 和 month 的条目结构不同）
+    const daily = dailyResult.rows.map((row) => {
+      if (period === 'week') {
+        return {
+          date: formatDateStr(row.date),
+          count: parseInt(row.count, 10),
+        };
+      }
+      return {
+        week_start: formatDateStr(row.week_start),
+        week_end: formatDateStr(row.week_end),
+        count: parseInt(row.count, 10),
+      };
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        statistics: {
+          daily,
+          habits: habitStats,
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export default {
+  getHabits,
+  checkinHabit,
+  getStatistics,
+};

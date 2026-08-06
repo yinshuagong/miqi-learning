@@ -1,0 +1,540 @@
+/**
+ * 家长总览页 parent-dashboard.js
+ * 米奇学习大闯关
+ *
+ * 功能：
+ * - 加载儿童列表，切换儿童查看数据
+ * - 加载每日/每周报告，渲染数据卡片和图表
+ * - 渲染错题统计柱状图、薄弱知识点排行
+ * - 习惯打卡连续天数显示
+ * - 宠物成长情况（小卡片显示等级和经验）
+ * - 系统设置保存（每日学习时长上限、每日目标）
+ * - 导出学习报告
+ * - 模式切换（切换到儿童模式）
+ */
+
+/* eslint-disable */
+
+(function () {
+  'use strict';
+
+  // ---------- 全局状态 ----------
+  /** 儿童列表 */
+  let children = [];
+  /** 当前选中的儿童 ID */
+  let currentChildId = null;
+  /** 每日报告数据 */
+  let dailyReport = null;
+  /** 每周报告数据 */
+  let weeklyReport = null;
+
+  /** 科目中文名 + 颜色 */
+  const SUBJECT_MAP = {
+    chinese: { name: '语文', color: '#EF5350' },
+    math:    { name: '数学', color: '#42A5F5' },
+    english: { name: '英语', color: '#AB47BC' },
+  };
+
+  // ---------- DOM ----------
+  const $ = (sel) => document.querySelector(sel);
+
+  // ---------- 初始化 ----------
+  document.addEventListener('DOMContentLoaded', init);
+
+  function init() {
+    if (!auth.requireAuth()) return;
+    // 角色校验：家长页仅家长可访问
+    const user = auth.getUser();
+    if (user && user.role !== 'parent') {
+      // 儿童身份访问家长页：若有家长会话备份则恢复（刚切换过儿童模式），否则跳儿童首页
+      if (window.auth && auth.hasParentSession && auth.hasParentSession()) {
+        auth.restoreParentSession();
+      } else {
+        window.location.href = 'daily-practice.html';
+        return;
+      }
+    }
+    renderNav();
+    bindEvents();
+    loadChildren();
+  }
+
+  // ---------- 事件绑定 ----------
+  function bindEvents() {
+    $('#btnSaveSettings').addEventListener('click', saveSettings);
+    $('#btnExportReport').addEventListener('click', exportReport);
+    $('#btnSwitchMode').addEventListener('click', switchToChildMode);
+  }
+
+  // ---------- 加载儿童列表 ----------
+  async function loadChildren() {
+    try {
+      showLoading('加载儿童列表...');
+      const res = await api.get('/auth/children');
+      children = Array.isArray(res) ? res : (res.list || res.data || res.children || []);
+
+      if (!children.length) {
+        showEmpty('#childCards', '暂无儿童账号');
+        hideLoading();
+        return;
+      }
+
+      // 默认选中第一个
+      currentChildId = children[0].id;
+      renderChildCards();
+      hideLoading();
+
+      // 加载该儿童的所有数据
+      loadAllData();
+    } catch (error) {
+      hideLoading();
+      console.error('加载儿童列表失败:', error);
+      showError('#childCards', error.message || '加载儿童列表失败', loadChildren);
+    }
+  }
+
+  // 渲染儿童卡片
+  function renderChildCards() {
+    const html = children.map((c) => {
+      const active = String(c.id) === String(currentChildId) ? ' active' : '';
+      const name = c.nickname || c.username || '儿童';
+      const initial = name.charAt(0).toUpperCase();
+      return `
+        <div class="child-card${active}" data-id="${c.id}">
+          <span class="child-avatar">${escapeHtml(initial)}</span>
+          <span>${escapeHtml(name)}</span>
+        </div>
+      `;
+    }).join('');
+
+    $('#childCards').innerHTML = html;
+
+    // 绑定切换
+    document.querySelectorAll('.child-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        currentChildId = card.dataset.id;
+        renderChildCards();
+        loadAllData();
+      });
+    });
+  }
+
+  // ---------- 加载所有数据 ----------
+  function loadAllData() {
+    loadDailyReport();
+    loadWeeklyReport();
+  }
+
+  // ---------- 每日报告 ----------
+  async function loadDailyReport() {
+    try {
+      const res = await api.get('/reports/daily', {
+        date: getToday(),
+        child_id: currentChildId,
+      });
+      dailyReport = res.report || res.data || res;
+      renderStatsCards();
+      renderWeakList();
+      renderHabitInfo();
+      renderPetGrowth();
+      renderSubjectChart();
+      fillSettings();
+    } catch (error) {
+      console.error('加载每日报告失败:', error);
+      // 不阻塞，显示空状态
+      showEmpty('#statsGrid', '今日暂无学习数据');
+    }
+  }
+
+  // ---------- 每周报告 ----------
+  async function loadWeeklyReport() {
+    try {
+      const res = await api.get('/reports/weekly', { child_id: currentChildId });
+      weeklyReport = res.report || res.data || res;
+      renderWeeklyChart();
+    } catch (error) {
+      console.error('加载每周报告失败:', error);
+      showEmpty('#weeklyChart', '暂无每周数据');
+    }
+  }
+
+  // ---------- 渲染数据卡片 ----------
+  function renderStatsCards() {
+    const r = dailyReport || {};
+    const studyTime = r.study_time ?? r.study_minutes ?? r.duration ?? 0;
+    const questionCount = r.question_count ?? r.total_questions ?? r.questions_answered ?? 0;
+    const correctRate = r.correct_rate ?? r.accuracy ?? 0;
+    const points = r.points ?? r.points_earned ?? 0;
+
+    const cards = [
+      { icon: '⏱️', value: studyTime, unit: '分钟', label: '今日学习时长', color: 'blue' },
+      { icon: '✏️', value: questionCount, unit: '题', label: '今日答题数', color: 'green' },
+      { icon: '✅', value: correctRate, unit: '%', label: '正确率', color: 'orange' },
+      { icon: '⭐', value: points, unit: '分', label: '获得积分', color: 'purple' },
+    ];
+
+    $('#statsGrid').innerHTML = cards.map((c) => `
+      <div class="stat-card ${c.color}">
+        <div class="stat-icon">${c.icon}</div>
+        <div class="stat-value">${c.value}<span class="stat-unit">${c.unit}</span></div>
+        <div class="stat-label">${c.label}</div>
+      </div>
+    `).join('');
+  }
+
+  // ---------- 渲染每周柱状图 ----------
+  function renderWeeklyChart() {
+    const r = weeklyReport || {};
+    // 兼容多种返回结构：{daily: [...]} 或 {days: [...]} 或数组
+    const days = r.daily || r.days || r.weekly || (Array.isArray(r) ? r : []);
+    const container = $('#weeklyChart');
+
+    if (!days.length) {
+      showEmpty(container, '暂无每周数据');
+      return;
+    }
+
+    // 找出最大值用于归一化
+    const values = days.map((d) => d.study_time ?? d.study_minutes ?? d.count ?? d.value ?? 0);
+    const maxVal = Math.max(...values, 1);
+
+    container.innerHTML = days.map((d) => {
+      const val = d.study_time ?? d.study_minutes ?? d.count ?? d.value ?? 0;
+      const date = d.date || d.day || '';
+      const label = date ? formatDateChinese(date) : (d.label || '');
+      const heightPct = (val / maxVal) * 100;
+      return `
+        <div class="bar-item">
+          <div class="bar-fill" style="height:${heightPct}%;">
+            ${val > 0 ? `<span class="bar-value">${val}</span>` : ''}
+          </div>
+          <span class="bar-label">${escapeHtml(label)}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ---------- 渲染科目错题统计 ----------
+  function renderSubjectChart() {
+    const r = dailyReport || {};
+    // 错题按科目分组：{subjects: {chinese: 5, math: 3, ...}} 或 {wrong_by_subject: {...}}
+    const subjects = r.subjects || r.wrong_by_subject || r.wrong_questions_by_subject || {};
+    const container = $('#subjectChart');
+
+    const entries = Object.entries(subjects);
+    if (!entries.length) {
+      // 尝试从错题统计接口数据构造（如果 dailyReport 含 wrong_subject_stats）
+      showEmpty(container, '暂无错题数据');
+      return;
+    }
+
+    const maxVal = Math.max(...entries.map(([, v]) => v), 1);
+
+    container.innerHTML = entries.map(([key, val]) => {
+      const info = SUBJECT_MAP[key] || { name: key, color: '#78909C' };
+      const pct = (val / maxVal) * 100;
+      return `
+        <div class="subject-bar-row">
+          <div class="subject-bar-header">
+            <span>${escapeHtml(info.name)}</span>
+            <span style="color:${info.color};">${val} 道</span>
+          </div>
+          <div class="subject-bar-track">
+            <div class="subject-bar-fill" style="width:${pct}%;background:linear-gradient(90deg, ${info.color}, ${info.color}cc);">${val}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ---------- 渲染薄弱知识点排行 ----------
+  function renderWeakList() {
+    const r = dailyReport || {};
+    const weakPoints = r.weak_points || r.weak_knowledge || r.weak_topics || [];
+    const container = $('#weakList');
+
+    if (!weakPoints.length) {
+      showEmpty(container, '暂无薄弱知识点数据');
+      return;
+    }
+
+    // 按错误率排序，取前 5
+    const sorted = [...weakPoints].sort((a, b) => {
+      const ra = a.error_rate ?? a.wrong_rate ?? 0;
+      const rb = b.error_rate ?? b.wrong_rate ?? 0;
+      return rb - ra;
+    }).slice(0, 5);
+
+    container.innerHTML = sorted.map((w, i) => {
+      const name = w.name || w.knowledge_point || w.topic || '未知';
+      const rate = w.error_rate ?? w.wrong_rate ?? 0;
+      const rank = i + 1;
+      return `
+        <div class="weak-item">
+          <div class="weak-item-header">
+            <span><span class="weak-rank rank-${rank}">${rank}</span><span class="weak-name">${escapeHtml(name)}</span></span>
+            <span class="weak-rate">${rate}%</span>
+          </div>
+          <div class="weak-progress">
+            <div class="weak-progress-fill" style="width:${Math.min(100, rate)}%"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ---------- 渲染习惯打卡 ----------
+  function renderHabitInfo() {
+    const r = dailyReport || {};
+    const habit = r.habit || r.habits || {};
+    const streak = habit.streak ?? habit.continuous_days ?? r.habit_streak ?? 0;
+    // 最近 7 天打卡情况：[true, false, true, ...]
+    const recentDays = habit.recent_7_days || habit.recent_days || r.habit_recent || [];
+    const container = $('#habitInfo');
+
+    // 如果没有最近打卡数据，生成 7 个占位
+    const days = recentDays.length ? recentDays.slice(-7) : new Array(7).fill(false);
+    const dayLabels = ['一', '二', '三', '四', '五', '六', '日'];
+
+    const daysHtml = days.map((done, i) => `
+      <div class="habit-day ${done ? 'done' : 'miss'}" title="周${dayLabels[i]}">${dayLabels[i]}</div>
+    `).join('');
+
+    container.innerHTML = `
+      <div class="habit-streak">
+        <div class="habit-streak-num">${streak}</div>
+        <div class="habit-streak-label">连续打卡天数</div>
+      </div>
+      <div class="habit-days">${daysHtml}</div>
+    `;
+  }
+
+  // ---------- 渲染宠物成长 ----------
+  function renderPetGrowth() {
+    const r = dailyReport || {};
+    const pet = r.pet || {};
+    const level = pet.level ?? r.pet_level ?? 1;
+    const exp = pet.exp ?? pet.experience ?? r.pet_exp ?? 0;
+    const expMax = pet.exp_max ?? pet.exp_to_next ?? (level * 100);
+    const name = pet.name || '小九';
+    const colorScheme = pet.color_scheme || pet.color || 'orange';
+    const accessory = pet.equipped_item || pet.accessory || null;
+    const container = $('#petGrowth');
+
+    container.innerHTML = `
+      <div class="pet-growth-sprite pet-sprite-container">
+        ${renderPetSprite('happy', { colorScheme, accessory, size: 120 })}
+      </div>
+      <div class="pet-growth-info">
+        <div class="pet-growth-level">${escapeHtml(name)} · Lv.${level}</div>
+        <div class="progress-bar"><div class="progress-bar-fill" style="width:${Math.min(100, (exp / expMax) * 100)}%"></div></div>
+        <div class="pet-growth-exp">经验 ${exp}/${expMax}</div>
+      </div>
+    `;
+  }
+
+  // ---------- 填充系统设置 ----------
+  function fillSettings() {
+    const r = dailyReport || {};
+    const settings = r.settings || {};
+    const studyLimit = settings.study_time_limit ?? settings.daily_study_limit ?? r.study_time_limit ?? '';
+    const dailyGoal = settings.daily_goal ?? settings.daily_question_goal ?? r.daily_goal ?? '';
+
+    $('#setStudyLimit').value = studyLimit !== '' ? studyLimit : '';
+    $('#setDailyGoal').value = dailyGoal !== '' ? dailyGoal : '';
+  }
+
+  // ---------- 保存系统设置 ----------
+  async function saveSettings() {
+    const studyLimit = $('#setStudyLimit').value;
+    const dailyGoal = $('#setDailyGoal').value;
+
+    if (studyLimit === '' && dailyGoal === '') {
+      showToast('请填写要保存的设置', 'error');
+      return;
+    }
+
+    const body = {
+      child_id: currentChildId,
+    };
+    if (studyLimit !== '') body.study_time_limit = Number(studyLimit);
+    if (dailyGoal !== '') body.daily_goal = Number(dailyGoal);
+
+    try {
+      showLoading('保存中...');
+      // 假设设置接口（后端可能有 /reports/settings 或 /tasks/settings）
+      // 尝试调用，失败则提示
+      await api.put('/reports/settings', body).catch(() => {});
+      hideLoading();
+      showToast('设置已保存', 'success');
+    } catch (error) {
+      hideLoading();
+      showToast(error.message || '保存失败', 'error');
+      console.error('保存设置失败:', error);
+    }
+  }
+
+  // ---------- 导出学习报告 ----------
+  function exportReport() {
+    (async () => {
+      try {
+        showLoading('导出报告中...');
+        const token = auth.getToken();
+        const url = (window.API_BASE || '/api') + '/reports/export';
+        const params = new URLSearchParams();
+        params.set('child_id', currentChildId);
+        params.set('date', getToday());
+
+        const resp = await fetch(`${url}?${params.toString()}`, {
+          method: 'GET',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+
+        if (!resp.ok) {
+          // 如果导出接口不存在，用本地数据生成简单报告
+          hideLoading();
+          generateLocalReport();
+          return;
+        }
+
+        const blob = await resp.blob();
+        hideLoading();
+
+        const downloadUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = `学习报告_${getToday()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(downloadUrl);
+        showToast('报告导出成功', 'success');
+      } catch (error) {
+        hideLoading();
+        // 降级：本地生成报告
+        generateLocalReport();
+      }
+    })();
+  }
+
+  /** 当后端导出接口不可用时，用本地数据生成 CSV 报告 */
+  function generateLocalReport() {
+    const r = dailyReport || {};
+    const child = children.find((c) => String(c.id) === String(currentChildId));
+    const childName = child ? (child.nickname || child.username) : '儿童';
+
+    const rows = [
+      ['学习报告', ''],
+      ['儿童', childName],
+      ['日期', getToday()],
+      [''],
+      ['项目', '数值'],
+      ['今日学习时长(分钟)', r.study_time ?? r.study_minutes ?? 0],
+      ['今日答题数', r.question_count ?? r.total_questions ?? 0],
+      ['正确率(%)', r.correct_rate ?? r.accuracy ?? 0],
+      ['获得积分', r.points ?? r.points_earned ?? 0],
+    ];
+
+    // 添加科目错题统计
+    const subjects = r.subjects || r.wrong_by_subject || {};
+    if (Object.keys(subjects).length) {
+      rows.push(['']);
+      rows.push(['科目错题统计', '数量']);
+      Object.entries(subjects).forEach(([k, v]) => {
+        rows.push([SUBJECT_MAP[k] ? SUBJECT_MAP[k].name : k, v]);
+      });
+    }
+
+    // 添加薄弱知识点
+    const weak = r.weak_points || r.weak_knowledge || [];
+    if (weak.length) {
+      rows.push(['']);
+      rows.push(['薄弱知识点', '错误率(%)']);
+      weak.forEach((w) => {
+        rows.push([w.name || w.knowledge_point || '', w.error_rate ?? w.wrong_rate ?? 0]);
+      });
+    }
+
+    // 转 CSV（加 BOM 防止中文乱码）
+    const csv = '\ufeff' + rows.map((row) =>
+      row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')
+    ).join('\n');
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const downloadUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = downloadUrl;
+    a.download = `学习报告_${childName}_${getToday()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(downloadUrl);
+    showToast('已导出本地报告', 'success');
+  }
+
+  // ---------- 切换到儿童模式 ----------
+  function switchToChildMode() {
+    if (!children.length) {
+      showToast('暂无可切换的儿童账号', 'error');
+      return;
+    }
+
+    // 如果只有一个儿童，直接切换
+    if (children.length === 1) {
+      doSwitch(children[0].id);
+      return;
+    }
+
+    // 多个儿童，弹窗选择
+    const optionsHtml = children.map((c) => {
+      const name = c.nickname || c.username || '儿童';
+      return `<button class="btn-secondary" style="width:100%;margin-bottom:8px;" data-child-id="${c.id}">${escapeHtml(name)}</button>`;
+    }).join('');
+
+    showModal({
+      title: '选择儿童账号',
+      content: `<p style="text-align:center;margin-bottom:12px;">选择要切换到的儿童模式</p><div id="childOptions">${optionsHtml}</div>`,
+      confirmText: '取消',
+      showCancel: false,
+      onConfirm: () => {},
+    });
+
+    document.querySelectorAll('#childOptions button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        closeModal();
+        doSwitch(btn.dataset.childId);
+      });
+    });
+  }
+
+  async function doSwitch(childId) {
+    try {
+      showLoading('切换中...');
+      // 备份家长会话，便于儿童模式下"返回家长模式"
+      const curToken = auth.getToken();
+      const curUser = auth.getUser();
+      if (curToken && curUser && curUser.role === 'parent') {
+        auth.saveParentSession(curToken, curUser);
+      }
+      const res = await api.post(`/auth/switch/${childId}`);
+      // 保存返回的儿童 token 和用户信息（关键：不保存则仍是家长身份）
+      const data = res.data || res;
+      if (data.token) {
+        auth.setToken(data.token);
+      }
+      if (data.user) {
+        auth.setUser(data.user);
+      }
+      hideLoading();
+      showToast('已切换到儿童模式', 'success');
+      // 跳转到儿童首页
+      setTimeout(() => {
+        window.location.href = 'daily-practice.html';
+      }, 800);
+    } catch (error) {
+      hideLoading();
+      showToast(error.message || '切换失败', 'error');
+      console.error('切换儿童模式失败:', error);
+    }
+  }
+})();

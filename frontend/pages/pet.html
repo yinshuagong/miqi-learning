@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>九尾狐宠物 - 米奇学习大闯关</title>
+
+  <!-- 基础样式系统 -->
+  <link rel="stylesheet" href="../css/base.css">
+  <!-- 组件样式系统 -->
+  <link rel="stylesheet" href="../css/components.css">
+  <!-- 页面专属样式 -->
+  <link rel="stylesheet" href="../css/pet.css">
+</head>
+<body>
+  <!-- 顶部导航栏 -->
+  <div id="navbar"></div>
+
+  <main class="page-main">
+    <div class="container pet-container">
+      <!-- 左侧：宠物展示 + 状态 + 操作 -->
+      <section class="pet-stage card">
+        <!-- 积分余额 -->
+        <div class="pet-points-bar">
+          <span class="pet-points-pill" id="pointsPill">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+            <span id="pointsValue">0</span> 积分
+          </span>
+          <span class="interact-count" id="interactCount">今日互动 0/3</span>
+        </div>
+
+        <!-- 宠物展示区 -->
+        <div class="pet-display" id="petDisplay">
+          <div class="pet-bg-circle"></div>
+          <div class="pet-sprite-wrap" id="petSpriteWrap">
+            <!-- 九尾狐 SVG 由 pet-sprite.js 渲染 -->
+          </div>
+          <!-- 宠物名称 + 等级 -->
+          <div class="pet-name-tag" id="petNameTag">
+            <span class="pet-name" id="petName">小九</span>
+            <span class="pet-level" id="petLevel">Lv.1</span>
+          </div>
+        </div>
+
+        <!-- 状态条 -->
+        <div class="pet-stats">
+          <!-- 经验值 -->
+          <div class="stat-row">
+            <div class="stat-label">
+              <span class="stat-icon">✨</span>
+              <span>经验</span>
+              <span class="stat-value" id="expValue">0/100</span>
+            </div>
+            <div class="progress-bar"><div class="progress-bar-fill" id="expBar" style="width:0%"></div></div>
+          </div>
+          <!-- 饱食度 -->
+          <div class="stat-row">
+            <div class="stat-label">
+              <span class="stat-icon">🍖</span>
+              <span>饱食度</span>
+              <span class="stat-value" id="hungerValue">100</span>
+            </div>
+            <div class="progress-bar"><div class="progress-bar-fill stat-hunger" id="hungerBar" style="width:100%"></div></div>
+          </div>
+          <!-- 心情值 -->
+          <div class="stat-row">
+            <div class="stat-label">
+              <span class="stat-icon">💖</span>
+              <span>心情</span>
+              <span class="stat-value" id="moodValue">100</span>
+            </div>
+            <div class="progress-bar"><div class="progress-bar-fill stat-mood" id="moodBar" style="width:100%"></div></div>
+          </div>
+        </div>
+
+        <!-- 操作按钮 -->
+        <div class="pet-actions">
+          <button class="pet-action-btn feed-btn" id="btnFeed">
+            <span class="action-icon">🍎</span>
+            <span class="action-label">喂食</span>
+          </button>
+          <button class="pet-action-btn interact-btn" id="btnInteract">
+            <span class="action-icon">🎾</span>
+            <span class="action-label">互动</span>
+          </button>
+        </div>
+
+        <!-- 等级解锁提示 -->
+        <div class="level-hint" id="levelHint" style="display:none;"></div>
+      </section>
+
+      <!-- 右侧：商城 + 装扮 -->
+      <section class="pet-side">
+        <!-- 标签切换 -->
+        <div class="tab-list pet-tabs">
+          <div class="tab active" data-tab="shop">🛒 商城</div>
+          <div class="tab" data-tab="wardrobe">👗 装扮栏</div>
+          <div class="tab" data-tab="rewards">🎁 积分兑换</div>
+        </div>
+
+        <!-- 商城 -->
+        <div class="tab-panel" id="panelShop">
+          <div class="shop-grid" id="shopGrid">
+            <!-- 商品卡片由 JS 渲染 -->
+          </div>
+        </div>
+
+        <!-- 装扮栏 -->
+        <div class="tab-panel hidden" id="panelWardrobe">
+          <div class="wardrobe-grid" id="wardrobeGrid">
+            <!-- 已拥有装扮由 JS 渲染 -->
+          </div>
+        </div>
+
+        <!-- 积分兑换奖励（家长自定义） -->
+        <div class="tab-panel hidden" id="panelRewards">
+          <div id="rewardsToolbar" style="display:none;margin-bottom:10px;">
+            <button class="btn-primary btn-sm" id="btnAddReward">➕ 添加奖励</button>
+            <button class="btn-secondary btn-sm" id="btnViewRedemptions" style="margin-left:6px;">📋 兑换记录</button>
+          </div>
+          <div class="reward-grid" id="rewardGrid">
+            <!-- 奖励卡片由 JS 渲染 -->
+          </div>
+          <div class="reward-redemptions hidden" id="redemptionList" style="margin-top:14px;"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 脚本依赖 -->
+  <script src="../js/utils/helpers.js"></script>
+  <script src="../js/utils/api.js"></script>
+  <script src="../js/utils/auth.js"></script>
+  <script src="../js/utils/ui.js"></script>
+  <script src="../js/components/nav.js"></script>
+  <script src="../js/components/pet-sprite.js"></script>
+  <script src="../js/pages/pet.js"></script>
+</body>
+</html>

@@ -1,0 +1,338 @@
+// 任务控制器
+// 处理任务的增删改查及完成逻辑
+// 积分相关操作统一委托给 pointService，后端权威
+
+import { pool } from '../config/database.js';
+import { awardPoints } from '../services/pointService.js';
+import {
+  NotFoundError,
+  ForbiddenError,
+  ValidationError,
+} from '../middleware/errorHandler.js';
+
+/**
+ * 工具函数：将任意输入规范化为 YYYY-MM-DD 格式的日期字符串
+ * 不合法时抛出 ValidationError
+ *
+ * @param {string|undefined} input - 输入日期字符串
+ * @returns {string} YYYY-MM-DD 格式日期
+ */
+const normalizeDate = (input) => {
+  if (!input) {
+    // 未指定时使用当天
+    return new Date().toISOString().slice(0, 10);
+  }
+  const date = new Date(input);
+  if (Number.isNaN(date.getTime())) {
+    throw new ValidationError('日期格式无效，请使用 YYYY-MM-DD', 'INVALID_DATE');
+  }
+  return date.toISOString().slice(0, 10);
+};
+
+/**
+ * GET /api/tasks — 获取任务列表
+ *
+ * 家长视角：返回该家长创建的所有任务 + 每个任务指定日期的完成状态
+ * 儿童视角：返回所有活跃任务（is_active=true）+ 该儿童指定日期的完成状态
+ *
+ * query: ?date=YYYY-MM-DD（默认今天）, ?status=completed|pending
+ */
+export const getTasks = async (req, res, next) => {
+  try {
+    const { role, id: userId } = req.user;
+    const date = normalizeDate(req.query.date);
+    const { status } = req.query; // completed | pending，未指定则返回全部
+
+    // 家长：查自己创建的任务；儿童：查所有活跃任务
+    const baseQuery = role === 'parent'
+      ? 'SELECT * FROM tasks WHERE parent_id = $1'
+      : 'SELECT * FROM tasks WHERE is_active = true';
+
+    // LEFT JOIN task_completions：同一个查询里带上指定日期的完成情况
+    // 儿童只需要自己的完成记录；家长需要每个孩子的完成记录（这里返回完成过的孩子列表）
+    const sql =
+      role === 'parent'
+        ? `
+          SELECT
+            t.*,
+            COALESCE(
+              JSON_AGG(
+                JSON_BUILD_OBJECT(
+                  'completion_id', tc.id,
+                  'child_id', tc.child_id,
+                  'completed_date', tc.completed_date,
+                  'points_earned', tc.points_earned
+                )
+              ) FILTER (WHERE tc.id IS NOT NULL),
+              '[]'
+            ) AS completions
+          FROM tasks t
+          LEFT JOIN task_completions tc
+            ON tc.task_id = t.id AND tc.completed_date = $2
+          WHERE t.parent_id = $1
+          GROUP BY t.id
+          ORDER BY t.created_at DESC
+        `
+        : `
+          SELECT
+            t.*,
+            CASE
+              WHEN tc.id IS NOT NULL THEN true
+              ELSE false
+            END AS is_completed,
+            tc.points_earned,
+            tc.completed_date
+          FROM tasks t
+          LEFT JOIN task_completions tc
+            ON tc.task_id = t.id
+            AND tc.child_id = $1
+            AND tc.completed_date = $2
+          WHERE t.is_active = true
+          ORDER BY t.created_at DESC
+        `;
+
+    const params = [userId, date];
+    const result = await pool.query(sql, params);
+    let tasks = result.rows;
+
+    // 按 status 过滤（仅对儿童视角有意义：completed/pending）
+    if (status && role === 'child') {
+      if (status === 'completed') {
+        tasks = tasks.filter((t) => t.is_completed);
+      } else if (status === 'pending') {
+        tasks = tasks.filter((t) => !t.is_completed);
+      } else {
+        throw new ValidationError('status 参数仅支持 completed 或 pending', 'INVALID_STATUS');
+      }
+    }
+
+    return res.json({
+      success: true,
+      data: tasks,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * POST /api/tasks — 创建任务（仅家长）
+ * body: { title, description?, points?, repeat_type?, category? }
+ */
+export const createTask = async (req, res, next) => {
+  try {
+    const { title, description, points, repeat_type, category } = req.body;
+    const parentId = req.user.id;
+
+    const result = await pool.query(
+      `INSERT INTO tasks (parent_id, title, description, points, repeat_type, category)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING *`,
+      [
+        parentId,
+        title,
+        description || null,
+        points ?? 5,
+        repeat_type || 'daily',
+        category || 'study',
+      ]
+    );
+
+    return res.status(201).json({
+      success: true,
+      data: result.rows[0],
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * PUT /api/tasks/:id — 修改任务（仅家长，且须为本人创建的任务）
+ * 可修改: title, description, points, repeat_type, category, is_active
+ */
+export const updateTask = async (req, res, next) => {
+  try {
+    const taskId = parseInt(req.params.id, 10);
+    if (Number.isNaN(taskId)) {
+      throw new ValidationError('任务 ID 必须为数字', 'INVALID_TASK_ID');
+    }
+
+    // 先校验任务存在且属于当前家长
+    const ownerCheck = await pool.query(
+      'SELECT id FROM tasks WHERE id = $1 AND parent_id = $2',
+      [taskId, req.user.id]
+    );
+
+    if (ownerCheck.rows.length === 0) {
+      // 不区分"不存在"和"无权"以避免信息泄露
+      throw new NotFoundError('任务不存在或无权操作', 'TASK_NOT_FOUND');
+    }
+
+    // 动态构建更新字段，只更新请求中实际提供的字段
+    const allowedFields = [
+      'title',
+      'description',
+      'points',
+      'repeat_type',
+      'category',
+      'is_active',
+    ];
+    const updates = [];
+    const values = [];
+    let paramIndex = 1;
+
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        updates.push(`${field} = $${paramIndex}`);
+        values.push(req.body[field]);
+        paramIndex += 1;
+      }
+    }
+
+    if (updates.length === 0) {
+      throw new ValidationError('没有可更新的字段', 'NO_UPDATE_FIELDS');
+    }
+
+    // 加上 updated_at 字段
+    updates.push(`updated_at = NOW()`);
+    values.push(taskId);
+
+    const result = await pool.query(
+      `UPDATE tasks SET ${updates.join(', ')} WHERE id = $${paramIndex} RETURNING *`,
+      values
+    );
+
+    return res.json({
+      success: true,
+      data: result.rows[0],
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * DELETE /api/tasks/:id — 删除任务（仅家长，且须为本人创建的任务）
+ * 采用硬删除（ON DELETE CASCADE 会连带删除 task_completions 记录）
+ */
+export const deleteTask = async (req, res, next) => {
+  try {
+    const taskId = parseInt(req.params.id, 10);
+    if (Number.isNaN(taskId)) {
+      throw new ValidationError('任务 ID 必须为数字', 'INVALID_TASK_ID');
+    }
+
+    const ownerCheck = await pool.query(
+      'SELECT id FROM tasks WHERE id = $1 AND parent_id = $2',
+      [taskId, req.user.id]
+    );
+
+    if (ownerCheck.rows.length === 0) {
+      throw new NotFoundError('任务不存在或无权操作', 'TASK_NOT_FOUND');
+    }
+
+    await pool.query('DELETE FROM tasks WHERE id = $1', [taskId]);
+
+    return res.json({
+      success: true,
+      data: { message: '任务已删除' },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * POST /api/tasks/:id/complete — 完成任务（仅儿童）
+ *
+ * 防重复领取积分逻辑：
+ *   1. 查任务是否存在且 active
+ *   2. 查 task_completions 是否已有该 (task_id, child_id, today) 记录
+ *   3. 如已存在，返回 400 "今日已完成该任务"
+ *   4. 插入 task_completions，points_earned 由后端从 tasks 表读取（不信任前端）
+ *   5. 调用 pointService.awardPoints 发放积分
+ *   6. 全部在事务中执行，利用联合唯一约束 + 事务双重保障
+ */
+export const completeTask = async (req, res, next) => {
+  const client = await pool.connect();
+
+  try {
+    const taskId = parseInt(req.params.id, 10);
+    if (Number.isNaN(taskId)) {
+      throw new ValidationError('任务 ID 必须为数字', 'INVALID_TASK_ID');
+    }
+
+    const childId = req.user.id;
+    const today = new Date().toISOString().slice(0, 10);
+
+    await client.query('BEGIN');
+
+    // 1. 查任务是否存在且活跃（行锁，防止任务在完成过程中被修改）
+    const taskResult = await client.query(
+      'SELECT id, points, is_active FROM tasks WHERE id = $1 FOR UPDATE',
+      [taskId]
+    );
+
+    if (taskResult.rows.length === 0) {
+      throw new NotFoundError('任务不存在', 'TASK_NOT_FOUND');
+    }
+
+    const task = taskResult.rows[0];
+    if (!task.is_active) {
+      throw new ForbiddenError('该任务已停用，无法完成', 'TASK_INACTIVE');
+    }
+
+    // 2. 查是否已有完成记录（防重复领取）
+    const existing = await client.query(
+      `SELECT id FROM task_completions
+       WHERE task_id = $1 AND child_id = $2 AND completed_date = $3`,
+      [taskId, childId, today]
+    );
+
+    if (existing.rows.length > 0) {
+      // 3. 今日已完成，拒绝重复领取
+      throw new ValidationError('今日已完成该任务', 'TASK_ALREADY_COMPLETED');
+    }
+
+    // 4. 插入完成记录，积分由后端从 tasks 表读取
+    await client.query(
+      `INSERT INTO task_completions (task_id, child_id, completed_date, points_earned)
+       VALUES ($1, $2, $3, $4)`,
+      [taskId, childId, today, task.points]
+    );
+
+    // 5. 发放积分（复用当前事务，保证原子性）
+    const totalPoints = await awardPoints(
+      childId,
+      task.points,
+      `完成任务: ${taskId}`,
+      client
+    );
+
+    // 6. 提交事务
+    await client.query('COMMIT');
+
+    return res.json({
+      success: true,
+      data: {
+        points_earned: task.points,
+        total_points: totalPoints,
+      },
+    });
+  } catch (err) {
+    // 出错回滚
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+};
+
+export default {
+  getTasks,
+  createTask,
+  updateTask,
+  deleteTask,
+  completeTask,
+};

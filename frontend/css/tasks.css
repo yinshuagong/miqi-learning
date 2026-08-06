@@ -1,0 +1,509 @@
+/* ============================================================
+   任务清单页面样式 tasks.css
+   包含：进度概览、Tab切换、任务卡片、家长操作弹窗
+   ============================================================ */
+
+/* 主内容区上方留出导航栏空间 */
+.tasks-main {
+  padding-top: 80px;
+  padding-bottom: 40px;
+}
+
+/* 页面标题区 */
+.tasks-header {
+  text-align: center;
+  margin-bottom: 24px;
+  animation: slideUp 0.5s ease;
+}
+
+.tasks-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--color-text-dark);
+  margin: 0;
+}
+
+.tasks-subtitle {
+  font-size: 0.9375rem;
+  color: var(--color-text-light);
+  margin-top: 8px;
+}
+
+/* ============================================================
+   1. 今日进度概览
+   ============================================================ */
+.tasks-overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 20px 16px;
+  margin-bottom: 24px;
+}
+
+.overview-item {
+  text-align: center;
+  flex: 1;
+}
+
+.overview-num {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--color-primary-blue);
+}
+
+.overview-num.overview-done {
+  color: var(--color-primary-green);
+}
+
+.overview-num.overview-points {
+  color: var(--color-accent-orange);
+}
+
+.overview-label {
+  font-size: 0.8125rem;
+  color: var(--color-text-light);
+  margin-top: 4px;
+}
+
+.overview-divider {
+  width: 1px;
+  height: 40px;
+  background-color: #E0E0E0;
+}
+
+/* ============================================================
+   2. Tab 切换
+   ============================================================ */
+.tasks-tabs {
+  margin-bottom: 16px;
+  justify-content: center;
+}
+
+.tasks-tabs .tab {
+  flex: 1;
+  text-align: center;
+  max-width: 200px;
+}
+
+/* ============================================================
+   3. 家长操作区
+   ============================================================ */
+.tasks-parent-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+
+#addTaskBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ============================================================
+   4. 日期筛选
+   ============================================================ */
+.tasks-date-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  background-color: var(--color-white);
+  border-radius: var(--radius-small);
+  box-shadow: var(--shadow-soft);
+}
+
+.date-filter-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-dark);
+  white-space: nowrap;
+}
+
+.date-filter-input {
+  min-height: var(--min-touch);
+  padding: 0 12px;
+  border: 2px solid #E0E0E0;
+  border-radius: var(--radius-small);
+  font-size: 0.875rem;
+  color: var(--color-text-dark);
+  background-color: var(--color-white);
+  outline: none;
+  transition: var(--transition);
+}
+
+.date-filter-input:focus {
+  border-color: var(--color-primary-blue);
+}
+
+/* ============================================================
+   5. 任务列表
+   ============================================================ */
+.tasks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 任务卡片 */
+.task-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px 20px;
+  background-color: var(--color-white);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+  transition: var(--transition);
+  animation: slideUp 0.3s ease;
+}
+
+.task-card:hover {
+  box-shadow: var(--shadow-hover);
+}
+
+/* 已完成任务样式 */
+.task-card.completed {
+  opacity: 0.7;
+  background-color: var(--color-bg-cream);
+}
+
+.task-card.completed .task-title {
+  text-decoration: line-through;
+  color: var(--color-text-light);
+}
+
+/* 任务勾选框 */
+.task-checkbox {
+  width: 28px;
+  height: 28px;
+  border: 3px solid #E0E0E0;
+  border-radius: 50%;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: var(--transition);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  background-color: var(--color-white);
+}
+
+.task-checkbox:hover {
+  border-color: var(--color-primary-green);
+}
+
+/* 已勾选状态 */
+.task-checkbox.checked {
+  background-color: var(--color-primary-green);
+  border-color: var(--color-primary-green);
+}
+
+.task-checkbox.checked::after {
+  content: '';
+  width: 12px;
+  height: 7px;
+  border-left: 3px solid var(--color-white);
+  border-bottom: 3px solid var(--color-white);
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+
+/* 勾选框禁用（家长视角/已完成） */
+.task-checkbox.disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* 任务内容区 */
+.task-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-title {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--color-text-dark);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.task-desc {
+  font-size: 0.875rem;
+  color: var(--color-text-light);
+  margin-top: 4px;
+  line-height: 1.5;
+}
+
+/* 任务元信息行 */
+.task-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+/* 积分标签 */
+.task-points {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-white);
+  background: linear-gradient(135deg, var(--color-accent-yellow), var(--color-accent-orange));
+  border-radius: 9999px;
+}
+
+/* 分类标签 */
+.task-category {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 9999px;
+}
+
+.task-category.cat-study {
+  background-color: var(--color-bg-blue);
+  color: var(--color-primary-blue);
+}
+
+.task-category.cat-life {
+  background-color: var(--color-bg-green);
+  color: var(--color-primary-green);
+}
+
+.task-category.cat-exercise {
+  background-color: #FFE0D6;
+  color: var(--color-accent-orange);
+}
+
+/* 重复类型标签 */
+.task-repeat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--color-text-light);
+  background-color: var(--color-bg-cream);
+  border-radius: 9999px;
+}
+
+/* 完成状态徽章 */
+.task-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-white);
+  background-color: var(--color-primary-green);
+  border-radius: 9999px;
+}
+
+/* 任务操作按钮（家长：编辑/删除） */
+.task-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.task-action-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition);
+  color: var(--color-text-light);
+}
+
+.task-action-btn:hover {
+  background-color: var(--color-bg-blue);
+  color: var(--color-primary-blue);
+}
+
+.task-action-btn.delete-btn:hover {
+  background-color: #FFEBEE;
+  color: var(--color-accent-red);
+}
+
+/* ============================================================
+   6. 任务表单弹窗（新增/编辑）
+   ============================================================ */
+.task-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.task-form-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-dark);
+}
+
+.task-form-label .required {
+  color: var(--color-accent-red);
+  margin-left: 2px;
+}
+
+/* 分类选择芯片 */
+.category-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.category-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border: 2px solid #E0E0E0;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: var(--transition);
+  color: var(--color-text-dark);
+  background-color: var(--color-white);
+}
+
+.category-chip:hover {
+  border-color: var(--color-primary-blue);
+}
+
+.category-chip.active {
+  background-color: var(--color-bg-blue);
+  border-color: var(--color-primary-blue);
+  color: var(--color-primary-blue);
+}
+
+/* 重复类型选择 */
+.repeat-select-group {
+  display: flex;
+  gap: 8px;
+}
+
+.repeat-option {
+  flex: 1;
+  padding: 10px;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border: 2px solid #E0E0E0;
+  border-radius: var(--radius-small);
+  cursor: pointer;
+  transition: var(--transition);
+  color: var(--color-text-dark);
+  background-color: var(--color-white);
+}
+
+.repeat-option:hover {
+  border-color: var(--color-primary-blue);
+}
+
+.repeat-option.active {
+  background-color: var(--color-bg-blue);
+  border-color: var(--color-primary-blue);
+  color: var(--color-primary-blue);
+}
+
+/* ============================================================
+   7. 完成任务动画
+   ============================================================ */
+@keyframes taskComplete {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.task-card.just-completed {
+  animation: taskComplete 0.4s ease;
+}
+
+/* 积分飞出动画 */
+.points-fly {
+  position: fixed;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--color-accent-orange);
+  pointer-events: none;
+  z-index: 5000;
+  animation: pointsFly 1s ease forwards;
+}
+
+@keyframes pointsFly {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-60px) scale(1.5);
+  }
+}
+
+/* ============================================================
+   8. 响应式适配
+   ============================================================ */
+@media (max-width: 768px) {
+  .tasks-title {
+    font-size: 1.5rem;
+  }
+
+  .tasks-overview {
+    padding: 16px 12px;
+  }
+
+  .overview-num {
+    font-size: 1.5rem;
+  }
+
+  .task-card {
+    padding: 14px 16px;
+    gap: 12px;
+  }
+
+  .task-title {
+    font-size: 1rem;
+  }
+
+  .task-actions {
+    flex-direction: row;
+  }
+
+  .tasks-parent-actions {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .overview-divider {
+    height: 30px;
+  }
+
+  .overview-num {
+    font-size: 1.25rem;
+  }
+}

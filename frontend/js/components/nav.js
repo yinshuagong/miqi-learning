@@ -1,0 +1,211 @@
+/**
+ * 导航栏组件 nav.js
+ * 米奇学习大闯关 - 顶部导航栏
+ * 根据用户角色（家长/儿童）生成不同导航项
+ */
+
+/* eslint-disable */
+
+/**
+ * 导航图标 SVG 库
+ * 每个图标用内联 SVG 绘制，不依赖外部资源
+ */
+const NAV_ICONS = {
+  // 每日一练 - 书本图标
+  daily: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
+  // 任务清单 - 勾选列表图标
+  tasks: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
+  // 好习惯 - 心形图标
+  habits: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>',
+  // 错题本 - 警告图标
+  mistakes: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  // 我的宠物 - 九尾狐图标（简化版）
+  pet: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="4"/><path d="M8 17c0-2 2-3 4-3s4 1 4 3"/><path d="M5 14l-2 4M19 14l2 4M3 12l-1 2M21 12l1 2"/></svg>',
+  // 学习总览 - 图表图标
+  overview: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
+  // 任务管理 - 设置图标
+  manage: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  // 统计 - 柱状图图标
+  stats: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>',
+  // 退出 - 退出图标
+  logout: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
+  // 切换 - 切换图标
+  switch: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+  // 星星 - 积分图标
+  star: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>',
+  // 礼物 - 积分兑换奖励图标
+  gift: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>',
+};
+
+/**
+ * 儿童导航项配置
+ */
+const CHILD_NAV_ITEMS = [
+  { id: 'daily', label: '每日一练', icon: NAV_ICONS.daily, page: 'daily-practice.html' },
+  { id: 'tasks', label: '任务清单', icon: NAV_ICONS.tasks, page: 'tasks.html' },
+  { id: 'habits', label: '好习惯', icon: NAV_ICONS.habits, page: 'habits.html' },
+  { id: 'mistakes', label: '错题本', icon: NAV_ICONS.mistakes, page: 'wrong-questions.html' },
+  { id: 'pet', label: '我的宠物', icon: NAV_ICONS.pet, page: 'pet.html' },
+];
+
+/**
+ * 家长导航项配置
+ */
+const PARENT_NAV_ITEMS = [
+  { id: 'overview', label: '学习总览', icon: NAV_ICONS.overview, page: 'parent-dashboard.html' },
+  { id: 'rewards', label: '积分兑换', icon: NAV_ICONS.gift, page: 'pet.html' },
+  { id: 'manage', label: '任务管理', icon: NAV_ICONS.manage, page: 'tasks.html' },
+  { id: 'stats', label: '错题统计', icon: NAV_ICONS.stats, page: 'wrong-questions.html' },
+  { id: 'questions', label: '题库管理', icon: NAV_ICONS.daily, page: 'question-manage.html' },
+];
+
+/**
+ * 获取当前页面文件名
+ * @returns {string} 当前页面文件名（如 'daily-practice.html'）
+ */
+function _getCurrentPage() {
+  const path = window.location.pathname;
+  return path.substring(path.lastIndexOf('/') + 1) || 'index.html';
+}
+
+/**
+ * 转义 HTML 防止 XSS
+ * @param {string} str - 原始字符串
+ * @returns {string} 转义后的字符串
+ */
+function _esc(str) {
+  if (str == null) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * 渲染导航栏
+ * 根据当前登录用户的角色生成对应导航项
+ * @param {Object} [options] - 配置选项
+ * @param {string} [options.container='#navbar'] - 导航栏挂载容器选择器
+ * @returns {HTMLElement|null} 导航栏 DOM 元素
+ */
+function renderNav(options = {}) {
+  // 依赖 auth.js 获取用户信息
+  const user = (window.auth && auth.getUser()) ? auth.getUser() : null;
+  if (!user) return null;
+
+  const { container = '#navbar' } = options;
+  const mountEl = document.querySelector(container);
+  if (!mountEl) return null;
+
+  // 根据角色选择导航项
+  const navItems = user.role === 'parent' ? PARENT_NAV_ITEMS : CHILD_NAV_ITEMS;
+  const currentPage = _getCurrentPage();
+
+  // 生成导航项 HTML
+  const navItemsHtml = navItems.map((item) => {
+    const isActive = currentPage === item.page ? ' active' : '';
+    return `
+      <a href="${item.page}" class="nav-item${isActive}" data-nav="${item.id}">
+        <span class="nav-icon">${item.icon}</span>
+        <span>${item.label}</span>
+      </a>
+    `;
+  }).join('');
+
+  // 用户名显示
+  const displayName = _esc(user.nickname || user.username || '用户');
+  // 积分显示（仅儿童）
+  const pointsHtml = user.role === 'child' && user.points != null
+    ? `<span class="navbar-points">${NAV_ICONS.star} ${user.points}</span>`
+    : '';
+  // 模式切换按钮（仅家长可见，用于切换到儿童视角）
+  const modeSwitchHtml = user.role === 'parent'
+    ? `<button class="navbar-mode-switch" id="navModeSwitch" title="切换为儿童视角">
+        ${NAV_ICONS.switch} 儿童模式
+      </button>`
+    // 儿童模式且存在家长会话备份：显示"返回家长模式"
+    : (window.auth && auth.hasParentSession && auth.hasParentSession()
+      ? `<button class="navbar-mode-switch" id="navBackParent" title="返回家长模式">
+          ${NAV_ICONS.switch} 家长模式
+        </button>`
+      : '');
+
+  // 组装导航栏 HTML
+  const navHtml = `
+    <div class="navbar-logo">
+      <span>🦊</span>
+      <span>米奇学习大闯关</span>
+    </div>
+    <nav class="navbar-nav">
+      ${navItemsHtml}
+    </nav>
+    <div class="navbar-right">
+      <span class="navbar-username">${displayName}</span>
+      ${pointsHtml}
+      ${modeSwitchHtml}
+      <button class="navbar-logout" id="navLogout" title="退出登录">
+        ${NAV_ICONS.logout}
+      </button>
+    </div>
+  `;
+
+  mountEl.innerHTML = navHtml;
+  mountEl.classList.add('navbar');
+
+  // 绑定退出按钮事件
+  const logoutBtn = mountEl.querySelector('#navLogout');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', () => {
+      if (window.ui && ui.showModal) {
+        ui.showModal({
+          title: '退出登录',
+          content: '<p style="text-align:center;">确定要退出登录吗？</p>',
+          confirmText: '退出',
+          onConfirm: () => {
+            auth.logout();
+          },
+        });
+      } else {
+        auth.logout();
+      }
+    });
+  }
+
+  // 绑定模式切换按钮事件（家长切换到儿童视角）
+  const modeSwitchBtn = mountEl.querySelector('#navModeSwitch');
+  if (modeSwitchBtn) {
+    modeSwitchBtn.addEventListener('click', () => {
+      if (window.ui && ui.showModal) {
+        ui.showModal({
+          title: '选择儿童',
+          content: '<p style="text-align:center;">请到「家长总览」页面选择要切换的儿童账号</p>',
+          confirmText: '知道了',
+          showCancel: false,
+        });
+      }
+    });
+  }
+
+  // 绑定返回家长模式按钮事件（儿童模式下恢复家长会话）
+  const backParentBtn = mountEl.querySelector('#navBackParent');
+  if (backParentBtn) {
+    backParentBtn.addEventListener('click', () => {
+      if (window.auth && auth.restoreParentSession && auth.restoreParentSession()) {
+        showToast('已返回家长模式', 'success');
+        setTimeout(() => {
+          window.location.href = 'parent-dashboard.html';
+        }, 500);
+      } else {
+        showToast('未找到家长会话，请重新登录', 'error');
+        auth.logout();
+      }
+    });
+  }
+
+  return mountEl;
+}
+
+// 暴露到全局
+window.renderNav = renderNav;
+window.NAV_ICONS = NAV_ICONS;

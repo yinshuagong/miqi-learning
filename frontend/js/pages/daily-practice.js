@@ -1,0 +1,757 @@
+/**
+ * 每日一练页面逻辑 daily-practice.js
+ * 米奇学习大闯关
+ *
+ * 功能流程：
+ * 1. 加载科目列表 → 选择科目
+ * 2. 选择难度（基础/挑战）
+ * 3. 开始答题：渲染题目（单选/判断/填空）→ 提交 → 显示结果 → 下一题
+ * 4. 全部完成后展示总结
+ */
+
+/* eslint-disable */
+
+(function () {
+  'use strict';
+
+  /* ============================================================
+     科目配置（前端预设5个科目，配颜色和SVG图标）
+     ============================================================ */
+  const SUBJECTS = [
+    {
+      id: 1,
+      name: '语文',
+      desc: '阅读与写作',
+      color: 'blue',
+      icon: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#5DC7F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+    },
+    {
+      id: 2,
+      name: '数学',
+      desc: '计算与逻辑',
+      color: 'green',
+      icon: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#7DDBA8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>',
+    },
+    {
+      id: 3,
+      name: '英语',
+      desc: '词汇与语法',
+      color: 'orange',
+      icon: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#FF8A65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+    },
+    {
+      id: 4,
+      name: '科学',
+      desc: '探索与发现',
+      color: 'yellow',
+      icon: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#F57F17" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31"/><path d="M14 9.3V2"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/><path d="M5.58 16.5h12.85"/></svg>',
+    },
+    {
+      id: 5,
+      name: '常识',
+      desc: '生活百科',
+      color: 'purple',
+      icon: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#B39DDB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>',
+    },
+  ];
+
+  /* ============================================================
+     状态变量
+     ============================================================ */
+  const state = {
+    selectedSubject: null,    // 当前选中科目对象
+    selectedDifficulty: null, // 当前难度：'easy' | 'hard'
+    questions: [],            // 题目列表
+    currentIndex: 0,          // 当前题目索引
+    score: 0,                 // 已得分数
+    correctCount: 0,          // 答对题数
+    answeredCount: 0,         // 已答题数
+    isAnswered: false,        // 当前题是否已作答
+    selectedAnswer: null,     // 用户选择的答案
+  };
+
+  /* ============================================================
+     DOM 元素引用
+     ============================================================ */
+  const el = {
+    stageSubject: document.getElementById('stageSubject'),
+    stageDifficulty: document.getElementById('stageDifficulty'),
+    stageQuiz: document.getElementById('stageQuiz'),
+    subjectGrid: document.getElementById('subjectGrid'),
+    backToSubject: document.getElementById('backToSubject'),
+    backToDifficulty: document.getElementById('backToDifficulty'),
+    quizCard: document.getElementById('quizCard'),
+    quizProgressText: document.getElementById('quizProgressText'),
+    quizScoreText: document.getElementById('quizScoreText'),
+    quizProgressBar: document.getElementById('quizProgressBar'),
+  };
+
+  /* ============================================================
+     工具函数
+     ============================================================ */
+
+  /**
+   * HTML 转义（使用 helpers 中的方法，兜底实现）
+   */
+  function esc(str) {
+    if (window.helpers && helpers.escapeHtml) return helpers.escapeHtml(str);
+    if (str == null) return '';
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  /**
+   * 显示指定阶段，隐藏其他
+   * @param {string} stage - 'subject' | 'difficulty' | 'quiz'
+   */
+  function showStage(stage) {
+    el.stageSubject.classList.add('hidden');
+    el.stageDifficulty.classList.add('hidden');
+    el.stageQuiz.classList.add('hidden');
+    if (stage === 'subject') el.stageSubject.classList.remove('hidden');
+    else if (stage === 'difficulty') el.stageDifficulty.classList.remove('hidden');
+    else if (stage === 'quiz') el.stageQuiz.classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* ============================================================
+     阶段1：渲染科目选择
+     ============================================================ */
+
+  /**
+   * 渲染科目卡片网格
+   */
+  function renderSubjects() {
+    const html = SUBJECTS.map((subject) => `
+      <div class="subject-card" data-color="${subject.color}" data-subject-id="${subject.id}">
+        <div class="subject-icon-wrap">
+          ${subject.icon}
+        </div>
+        <div class="subject-name">${esc(subject.name)}</div>
+        <div class="subject-desc">${esc(subject.desc)}</div>
+      </div>
+    `).join('');
+
+    el.subjectGrid.innerHTML = html;
+
+    // 绑定点击事件
+    el.subjectGrid.querySelectorAll('.subject-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const subjectId = parseInt(card.dataset.subjectId, 10);
+        const subject = SUBJECTS.find((s) => s.id === subjectId);
+        if (subject) {
+          selectSubject(subject);
+        }
+      });
+    });
+  }
+
+  /**
+   * 选择科目，进入难度选择阶段
+   * @param {Object} subject - 科目对象
+   */
+  function selectSubject(subject) {
+    state.selectedSubject = subject;
+    showStage('difficulty');
+  }
+
+  /* ============================================================
+     阶段2：难度选择
+     ============================================================ */
+
+  /**
+   * 选择难度，开始加载题目
+   * @param {string} difficulty - 'easy' | 'hard'
+   */
+  async function selectDifficulty(difficulty) {
+    state.selectedDifficulty = difficulty;
+    showStage('quiz');
+
+    // 显示骨架屏
+    renderQuizSkeleton();
+
+    try {
+      // 调用后端获取题目
+      // GET /api/questions?subject_id=&difficulty=&limit=10&random=true
+      // 注意：前端难度文案 easy/hard 对应后端枚举 basic/challenge
+      const API_DIFFICULTY = { easy: 'basic', hard: 'challenge' };
+      const apiDifficulty = API_DIFFICULTY[difficulty] || difficulty;
+      const params = {
+        subject_id: state.selectedSubject.id,
+        difficulty: apiDifficulty,
+        limit: 10,
+        random: true,
+      };
+
+      const res = await api.get('/questions', params);
+
+      // 兼容返回格式：可能是数组或 { questions: [...] } 或 { data: [...] }
+      let questions = [];
+      if (Array.isArray(res)) {
+        questions = res;
+      } else if (res && Array.isArray(res.questions)) {
+        questions = res.questions;
+      } else if (res && Array.isArray(res.data)) {
+        questions = res.data;
+      } else if (res && res.data && Array.isArray(res.data.questions)) {
+        questions = res.data.questions;
+      }
+
+      if (questions.length === 0) {
+        // 没有题目，显示空状态
+        showQuizEmpty();
+        return;
+      }
+
+      // 初始化答题状态
+      state.questions = questions;
+      state.currentIndex = 0;
+      state.score = 0;
+      state.correctCount = 0;
+      state.answeredCount = 0;
+
+      // 渲染第一题
+      renderQuestion();
+    } catch (error) {
+      showQuizError(error, () => selectDifficulty(difficulty));
+    }
+  }
+
+  /* ============================================================
+     阶段3：答题逻辑
+     ============================================================ */
+
+  /**
+   * 更新进度条
+   */
+  function updateProgress() {
+    const total = state.questions.length;
+    const current = state.currentIndex + 1;
+    const progress = helpers.percentage(state.answeredCount, total);
+
+    el.quizProgressText.textContent = `第 ${current} / ${total} 题`;
+    el.quizScoreText.textContent = `已得 ${state.score} 分`;
+    el.quizProgressBar.style.width = `${progress}%`;
+  }
+
+  /**
+   * 渲染题目骨架屏
+   */
+  function renderQuizSkeleton() {
+    el.quizCard.innerHTML = `
+      <div class="skeleton skeleton-line" style="width:80px;height:24px;border-radius:12px;"></div>
+      <div class="skeleton skeleton-line" style="width:100%;height:48px;margin-top:16px;"></div>
+      <div class="skeleton skeleton-line" style="width:100%;height:56px;"></div>
+      <div class="skeleton skeleton-line" style="width:100%;height:56px;"></div>
+      <div class="skeleton skeleton-line" style="width:100%;height:56px;"></div>
+      <div class="skeleton skeleton-line" style="width:100%;height:56px;"></div>
+    `;
+    el.quizProgressText.textContent = '加载中...';
+    el.quizScoreText.textContent = '';
+    el.quizProgressBar.style.width = '0%';
+  }
+
+  /**
+   * 显示题目加载错误
+   */
+  function showQuizError(error, onRetry) {
+    const msg = (error && error.message) ? error.message : '题目加载失败';
+    if (window.ui && ui.showError) {
+      ui.showError(el.quizCard, msg, onRetry);
+    } else {
+      el.quizCard.innerHTML = `<p class="text-danger" style="text-align:center;">${esc(msg)}</p>`;
+    }
+  }
+
+  /**
+   * 显示无题目空状态
+   */
+  function showQuizEmpty() {
+    if (window.ui && ui.showEmpty) {
+      ui.showEmpty(el.quizCard, '该科目暂时没有题目，换个科目试试吧！');
+    } else {
+      el.quizCard.innerHTML = `<p class="text-light" style="text-align:center;">该科目暂时没有题目，换个科目试试吧！</p>`;
+    }
+  }
+
+  /**
+   * 渲染当前题目
+   */
+  function renderQuestion() {
+    const question = state.questions[state.currentIndex];
+    state.isAnswered = false;
+    state.selectedAnswer = null;
+
+    updateProgress();
+
+    // 根据题型渲染
+    const type = question.type || question.question_type || 'single_choice';
+    let typeLabel = '单选题';
+    let typeClass = '';
+
+    if (type === 'true_false') {
+      typeLabel = '判断题';
+      typeClass = 'tag-true-false';
+    } else if (type === 'fill_blank' || type === 'fill_blank') {
+      typeLabel = '填空题';
+      typeClass = 'tag-fill-blank';
+    }
+
+    // 题目内容（兼容 content 为对象的情况：{ question, options, ... }）
+    const rawQuestion = question.question || question.content || question.title || '';
+    const questionText = typeof rawQuestion === 'object'
+      ? (rawQuestion.question || rawQuestion.text || JSON.stringify(rawQuestion))
+      : rawQuestion;
+    // 选项数据（兼容不同字段名）
+    let options = question.options || question.choices || [];
+    // 兼容选项为对象数组或字符串数组
+    const normalizedOptions = options.map((opt, idx) => {
+      if (typeof opt === 'string') {
+        return { label: String.fromCharCode(65 + idx), text: opt };
+      }
+      return {
+        label: opt.label || opt.key || String.fromCharCode(65 + idx),
+        text: opt.text || opt.content || opt.value || '',
+      };
+    });
+
+    let optionsHtml = '';
+
+    if (type === 'true_false') {
+      // 判断题：两个大按钮
+      optionsHtml = `
+        <div class="quiz-true-false">
+          <button class="quiz-tf-btn tf-true" data-answer="true">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/></svg>
+            <span>正确</span>
+          </button>
+          <button class="quiz-tf-btn tf-false" data-answer="false">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            <span>错误</span>
+          </button>
+        </div>
+      `;
+    } else if (type === 'fill_blank') {
+      // 填空题：输入框
+      optionsHtml = `
+        <input type="text" class="quiz-fill-input" id="fillInput"
+               placeholder="请输入你的答案..." autocomplete="off">
+      `;
+    } else {
+      // 单选题：选项列表
+      optionsHtml = `
+        <div class="quiz-options">
+          ${normalizedOptions.map((opt) => `
+            <button class="quiz-option" data-answer="${esc(opt.label)}">
+              <span class="quiz-option-label">${esc(opt.label)}</span>
+              <span class="quiz-option-text">${esc(opt.text)}</span>
+            </button>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    el.quizCard.innerHTML = `
+      <span class="quiz-type-tag ${typeClass}">${typeLabel}</span>
+      <div class="quiz-question">${esc(questionText)}</div>
+      ${optionsHtml}
+      <div class="quiz-actions">
+        <button class="btn-primary" id="submitBtn" disabled>提交答案</button>
+      </div>
+      <div id="resultArea"></div>
+    `;
+
+    // 绑定选项交互
+    bindOptionEvents(type);
+  }
+
+  /**
+   * 绑定选项选择事件
+   * @param {string} type - 题型
+   */
+  function bindOptionEvents(type) {
+    const submitBtn = document.getElementById('submitBtn');
+    if (!submitBtn) return;
+
+    if (type === 'true_false') {
+      // 判断题
+      document.querySelectorAll('.quiz-tf-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (state.isAnswered) return;
+          document.querySelectorAll('.quiz-tf-btn').forEach((b) => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          state.selectedAnswer = btn.dataset.answer === 'true';
+          submitBtn.disabled = false;
+        });
+      });
+    } else if (type === 'fill_blank') {
+      // 填空题：输入即启用提交
+      const input = document.getElementById('fillInput');
+      if (input) {
+        input.addEventListener('input', () => {
+          if (state.isAnswered) return;
+          state.selectedAnswer = input.value.trim();
+          submitBtn.disabled = !state.selectedAnswer;
+        });
+        // 回车提交
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !submitBtn.disabled && !state.isAnswered) {
+            submitBtn.click();
+          }
+        });
+      }
+    } else {
+      // 单选题
+      document.querySelectorAll('.quiz-option').forEach((opt) => {
+        opt.addEventListener('click', () => {
+          if (state.isAnswered) return;
+          document.querySelectorAll('.quiz-option').forEach((o) => o.classList.remove('selected'));
+          opt.classList.add('selected');
+          state.selectedAnswer = opt.dataset.answer;
+          submitBtn.disabled = false;
+        });
+      });
+    }
+
+    // 提交按钮
+    submitBtn.addEventListener('click', submitAnswer);
+  }
+
+  /**
+   * 提交答案
+   */
+  async function submitAnswer() {
+    if (state.isAnswered || state.selectedAnswer === null || state.selectedAnswer === '') {
+      showToast('请先选择答案', 'info');
+      return;
+    }
+
+    const submitBtn = document.getElementById('submitBtn');
+    submitBtn.disabled = true;
+    submitBtn.textContent = '提交中...';
+
+    const question = state.questions[state.currentIndex];
+
+    try {
+      // 调用后端提交答案
+      // POST /api/questions/:id/submit  body: { answer }
+      const res = await api.post(`/questions/${question.id}/submit`, {
+        answer: state.selectedAnswer,
+      });
+
+      // 响应：{ is_correct, correct_answer, explanation, points_earned, total_points }
+      const isCorrect = res.is_correct || res.correct || false;
+      const correctAnswer = res.correct_answer || res.correctAnswer || '';
+      const explanation = res.explanation || res.analysis || '暂无解析';
+      const pointsEarned = res.points_earned != null ? res.points_earned : (res.points || 0);
+      const totalPoints = res.total_points != null ? res.total_points : null;
+
+      // 标记已作答
+      state.isAnswered = true;
+      state.answeredCount++;
+      if (isCorrect) {
+        state.correctCount++;
+        state.score += pointsEarned;
+      }
+
+      // 更新进度
+      updateProgress();
+
+      // 禁用所有选项
+      disableAllOptions();
+
+      // 高亮正确/错误选项
+      highlightOptions(state.selectedAnswer, correctAnswer, isCorrect);
+
+      // 显示结果
+      renderResult(isCorrect, correctAnswer, explanation, pointsEarned);
+
+      // 更新导航栏积分
+      if (totalPoints != null && window.auth) {
+        auth.updateUser({ points: totalPoints });
+        // 刷新导航栏
+        if (window.renderNav) renderNav({ container: '#nav-container' });
+      }
+
+      // 更换按钮为"下一题"
+      const isLast = state.currentIndex >= state.questions.length - 1;
+      submitBtn.textContent = isLast ? '查看总结' : '下一题';
+      submitBtn.disabled = false;
+      submitBtn.removeEventListener('click', submitAnswer);
+      submitBtn.addEventListener('click', goNext);
+    } catch (error) {
+      showToast(error.message || '提交失败，请重试', 'error');
+      submitBtn.disabled = false;
+      submitBtn.textContent = '提交答案';
+    }
+  }
+
+  /**
+   * 禁用所有选项
+   */
+  function disableAllOptions() {
+    document.querySelectorAll('.quiz-option').forEach((o) => {
+      o.classList.add('disabled');
+      o.style.pointerEvents = 'none';
+    });
+    document.querySelectorAll('.quiz-tf-btn').forEach((b) => {
+      b.classList.add('disabled');
+      b.style.pointerEvents = 'none';
+    });
+    const input = document.getElementById('fillInput');
+    if (input) input.disabled = true;
+  }
+
+  /**
+   * 高亮正确和错误选项
+   * @param {*} userAnswer - 用户答案
+   * @param {*} correctAnswer - 正确答案
+   * @param {boolean} isCorrect - 是否答对
+   */
+  function highlightOptions(userAnswer, correctAnswer, isCorrect) {
+    const type = state.questions[state.currentIndex].type || 'single_choice';
+
+    if (type === 'true_false') {
+      // 判断题高亮
+      document.querySelectorAll('.quiz-tf-btn').forEach((btn) => {
+        const ans = btn.dataset.answer === 'true';
+        if (ans === correctAnswer || String(ans) === String(correctAnswer)) {
+          btn.classList.add('correct');
+        }
+        if (!isCorrect && ans === userAnswer) {
+          btn.classList.add('wrong');
+        }
+      });
+    } else if (type === 'fill_blank') {
+      // 填空题不高亮选项
+      return;
+    } else {
+      // 单选题高亮
+      document.querySelectorAll('.quiz-option').forEach((opt) => {
+        const ans = opt.dataset.answer;
+        // 正确答案标绿
+        if (ans === correctAnswer || String(ans) === String(correctAnswer)) {
+          opt.classList.add('correct');
+          opt.querySelector('.quiz-option-label').insertAdjacentHTML('afterend',
+            '<svg class="quiz-option-icon" viewBox="0 0 24 24" fill="#7DDBA8"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>'
+          );
+        }
+        // 用户答错的选项标红
+        if (!isCorrect && ans === userAnswer) {
+          opt.classList.add('wrong');
+          opt.querySelector('.quiz-option-label').insertAdjacentHTML('afterend',
+            '<svg class="quiz-option-icon" viewBox="0 0 24 24" fill="#FF6B6B"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>'
+          );
+        }
+      });
+    }
+  }
+
+  /**
+   * 渲染答题结果
+   */
+  function renderResult(isCorrect, correctAnswer, explanation, pointsEarned) {
+    const resultArea = document.getElementById('resultArea');
+    const correctIcon = '<svg class="result-icon" viewBox="0 0 24 24" fill="#7DDBA8"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>';
+    const wrongIcon = '<svg class="result-icon" viewBox="0 0 24 24" fill="#FF6B6B"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>';
+
+    // 填空题需要显示正确答案
+    const type = state.questions[state.currentIndex].type || 'single_choice';
+    let answerHtml = '';
+    if (!isCorrect && correctAnswer && type === 'fill_blank') {
+      answerHtml = `<div class="result-answer">正确答案：<strong>${esc(String(correctAnswer))}</strong></div>`;
+    }
+
+    resultArea.innerHTML = `
+      <div class="quiz-result ${isCorrect ? 'result-correct' : 'result-wrong'}">
+        <div class="result-header">
+          ${isCorrect ? correctIcon : wrongIcon}
+          <span class="result-title">${isCorrect ? '回答正确！' : '回答错误'}</span>
+        </div>
+        ${answerHtml}
+        <div class="result-explanation">
+          <span class="result-explanation-label">💡 解析</span>
+          ${esc(explanation)}
+        </div>
+        <div class="result-points ${pointsEarned === 0 ? 'zero' : ''}">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          ${pointsEarned > 0 ? `+${pointsEarned} 积分` : '未获得积分'}
+        </div>
+      </div>
+    `;
+  }
+
+  /**
+   * 下一题或查看总结
+   */
+  function goNext() {
+    if (state.currentIndex >= state.questions.length - 1) {
+      // 全部完成，展示总结
+      renderSummary();
+    } else {
+      state.currentIndex++;
+      renderQuestion();
+    }
+  }
+
+  /**
+   * 渲染答题总结
+   */
+  function renderSummary() {
+    showStage('quiz');
+    el.stageQuiz.innerHTML = `
+      <div class="quiz-summary">
+        <div class="quiz-summary-pet pet-sprite-container" id="summaryPet"></div>
+        <h2 class="quiz-summary-title">${getSummaryTitle()}</h2>
+        <div class="quiz-summary-score">${state.score} 分</div>
+        <div class="quiz-summary-stats">
+          <div class="summary-stat">
+            <div class="summary-stat-num">${state.correctCount}</div>
+            <div class="summary-stat-label">答对</div>
+          </div>
+          <div class="summary-stat">
+            <div class="summary-stat-num">${state.questions.length - state.correctCount}</div>
+            <div class="summary-stat-label">答错</div>
+          </div>
+          <div class="summary-stat">
+            <div class="summary-stat-num">${helpers.percentage(state.correctCount, state.questions.length)}%</div>
+            <div class="summary-stat-label">正确率</div>
+          </div>
+        </div>
+        <div class="quiz-summary-actions">
+          <button class="btn-secondary" id="retryBtn">再来一组</button>
+          <button class="btn-primary" id="changeSubjectBtn">换个科目</button>
+        </div>
+      </div>
+    `;
+
+    // 根据成绩展示不同状态的宠物
+    const petState = state.correctCount >= state.questions.length * 0.6 ? 'happy' : 'idle';
+    const petEl = document.getElementById('summaryPet');
+    if (petEl && window.renderPetSprite) {
+      petEl.innerHTML = renderPetSprite(petState, { size: 120 });
+    }
+
+    document.getElementById('retryBtn').addEventListener('click', () => {
+      // 重新加载当前阶段
+      el.stageQuiz.innerHTML = `
+        <button class="dp-back-btn" id="backToDifficulty2">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12"/>
+            <polyline points="12 19 5 12 12 5"/>
+          </svg>
+          返回选择难度
+        </button>
+        <div class="quiz-progress-wrapper">
+          <div class="quiz-progress-info">
+            <span id="quizProgressText">第 1 题</span>
+            <span id="quizScoreText">已得 0 分</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-bar-fill striped" id="quizProgressBar" style="width:0%;"></div>
+          </div>
+        </div>
+        <div class="quiz-card" id="quizCard"></div>
+      `;
+      // 重新绑定 DOM 引用
+      el.quizCard = document.getElementById('quizCard');
+      el.quizProgressText = document.getElementById('quizProgressText');
+      el.quizScoreText = document.getElementById('quizScoreText');
+      el.quizProgressBar = document.getElementById('quizProgressBar');
+      document.getElementById('backToDifficulty2').addEventListener('click', () => showStage('difficulty'));
+      selectDifficulty(state.selectedDifficulty);
+    });
+
+    document.getElementById('changeSubjectBtn').addEventListener('click', () => {
+      // 重置并回到科目选择
+      resetToSubjectStage();
+    });
+  }
+
+  /**
+   * 根据成绩获取总结标题
+   */
+  function getSummaryTitle() {
+    const rate = helpers.percentage(state.correctCount, state.questions.length);
+    if (rate === 100) return '全部答对，太棒了！🎉';
+    if (rate >= 80) return '表现优秀，继续保持！';
+    if (rate >= 60) return '不错哦，再接再厉！';
+    if (rate >= 40) return '还需努力，加油！';
+    return '别灰心，多练习就会进步！';
+  }
+
+  /**
+   * 重置到科目选择阶段
+   */
+  function resetToSubjectStage() {
+    // 恢复 stageQuiz 的原始 HTML
+    el.stageQuiz.innerHTML = `
+      <button class="dp-back-btn" id="backToDifficulty">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="19" y1="12" x2="5" y2="12"/>
+          <polyline points="12 19 5 12 12 5"/>
+        </svg>
+        返回选择难度
+      </button>
+      <div class="quiz-progress-wrapper">
+        <div class="quiz-progress-info">
+          <span id="quizProgressText">第 1 题</span>
+          <span id="quizScoreText">已得 0 分</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-bar-fill striped" id="quizProgressBar" style="width:0%;"></div>
+        </div>
+      </div>
+      <div class="quiz-card" id="quizCard"></div>
+    `;
+    // 重新绑定 DOM
+    el.quizCard = document.getElementById('quizCard');
+    el.quizProgressText = document.getElementById('quizProgressText');
+    el.quizScoreText = document.getElementById('quizScoreText');
+    el.quizProgressBar = document.getElementById('quizProgressBar');
+    el.backToDifficulty = document.getElementById('backToDifficulty');
+    if (el.backToDifficulty) {
+      el.backToDifficulty.addEventListener('click', () => showStage('difficulty'));
+    }
+    showStage('subject');
+  }
+
+  /* ============================================================
+     初始化
+     ============================================================ */
+
+  function init() {
+    // 登录校验
+    if (!auth.requireAuth()) return;
+
+    // 渲染导航栏
+    renderNav({ container: '#nav-container' });
+
+    // 渲染科目选择
+    renderSubjects();
+
+    // 返回按钮事件
+    el.backToSubject.addEventListener('click', () => {
+      showStage('subject');
+    });
+
+    el.backToDifficulty.addEventListener('click', () => {
+      showStage('difficulty');
+    });
+
+    // 难度选择按钮
+    document.querySelectorAll('.difficulty-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const difficulty = card.dataset.difficulty;
+        selectDifficulty(difficulty);
+      });
+    });
+  }
+
+  // DOM 加载完成后初始化
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

@@ -1,0 +1,36 @@
+# 依赖目录（容器内重新安装）
+node_modules
+
+# 环境变量文件（敏感信息，不打入镜像）
+.env
+.env.local
+.env.*.local
+
+# 版本控制
+.git
+.gitignore
+
+# 日志文件
+logs
+*.log
+npm-debug.log*
+
+# 编辑器配置
+.vscode
+.idea
+*.swp
+*.swo
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 测试文件
+test
+tests
+coverage
+.nyc_output
+
+# 文档
+*.md
+docs

@@ -1,0 +1,505 @@
+/**
+ * 错题记录页 wrong-questions.js
+ * 米奇学习大闯关
+ *
+ * 功能：
+ * - 加载错题列表，按科目/状态筛选
+ * - 重新作答（弹窗输入答案→提交→显示结果）
+ * - 标记已掌握
+ * - 家长新增/删除错题
+ * - 导出 CSV / 打印
+ * - 到期复习提醒标记
+ */
+
+/* eslint-disable */
+
+(function () {
+  'use strict';
+
+  // ---------- 全局状态 ----------
+  /** 当前筛选条件 */
+  let filters = {
+    subject_id: '',     // 科目：'' | 'chinese' | 'math' | 'english'
+    is_mastered: '',    // 掌握状态：'' | 'mastered' | 'unmastered'
+    due_only: false,    // 仅看到期
+  };
+
+  /** 缓存错题列表 */
+  let wrongQuestions = [];
+
+  /** 科目中文名映射 */
+  const SUBJECT_NAMES = {
+    chinese: '语文',
+    math: '数学',
+    english: '英语',
+  };
+
+  // ---------- DOM 元素 ----------
+  const $ = (sel) => document.querySelector(sel);
+  const listEl = $('#wrongList');
+  const dueBadge = $('#dueBadge');
+  const dueCountEl = $('#dueCount');
+
+  // ---------- 初始化 ----------
+  document.addEventListener('DOMContentLoaded', init);
+
+  function init() {
+    // 登录校验
+    if (!auth.requireAuth()) return;
+
+    // 渲染导航栏
+    renderNav();
+
+    // 家长才显示新增按钮
+    if (auth.isParent()) {
+      $('#btnAdd').style.display = '';
+    }
+
+    bindEvents();
+    loadList();
+  }
+
+  // ---------- 事件绑定 ----------
+  function bindEvents() {
+    // 科目筛选
+    $('#subjectChips').addEventListener('click', (e) => {
+      const btn = e.target.closest('.chip');
+      if (!btn) return;
+      $('#subjectChips').querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
+      btn.classList.add('active');
+      filters.subject_id = btn.dataset.subject;
+      applyFilters();
+    });
+
+    // 状态筛选
+    document.querySelectorAll('.filter-group:nth-of-type(2) .chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.filter-group:nth-of-type(2) .chip').forEach((c) => c.classList.remove('active'));
+        chip.classList.add('active');
+        const status = chip.dataset.status;
+        if (status === 'mastered') {
+          filters.is_mastered = 'true';
+        } else if (status === 'unmastered') {
+          filters.is_mastered = 'false';
+        } else {
+          filters.is_mastered = '';
+        }
+        applyFilters();
+      });
+    });
+
+    // 仅看到期
+    $('#dueOnlyCheck').addEventListener('change', (e) => {
+      filters.due_only = e.target.checked;
+      applyFilters();
+    });
+
+    // 导出 CSV
+    $('#btnExport').addEventListener('click', exportCSV);
+
+    // 打印
+    $('#btnPrint').addEventListener('click', () => window.print());
+
+    // 新增错题
+    $('#btnAdd').addEventListener('click', showAddModal);
+  }
+
+  // ---------- 加载错题列表 ----------
+  async function loadList() {
+    try {
+      showLoading('加载错题中...');
+      // 构建查询参数
+      const params = {};
+      if (filters.subject_id) params.subject_id = filters.subject_id;
+      if (filters.is_mastered) params.is_mastered = filters.is_mastered;
+      if (filters.due_only) params.due_only = 'true';
+
+      const res = await api.get('/wrong-questions', params);
+      // 兼容返回结构 {list} 或 {data} 或数组
+      wrongQuestions = Array.isArray(res) ? res : (res.wrong_questions || res.list || res.data || res.items || []);
+
+      renderList();
+      updateDueBadge();
+    } catch (error) {
+      console.error('加载错题失败:', error);
+      showError(listEl, error.message || '加载错题失败', loadList);
+    } finally {
+      hideLoading();
+    }
+  }
+
+  // 仅前端二次筛选（避免每次切换 chip 都请求；后端参数已支持也可直接 loadList）
+  function applyFilters() {
+    // 直接重新请求后端，保证状态准确
+    loadList();
+  }
+
+  // ---------- 渲染列表 ----------
+  function renderList() {
+    if (!wrongQuestions.length) {
+      showEmpty(listEl, '还没有错题，继续保持哦～');
+      return;
+    }
+
+    listEl.innerHTML = wrongQuestions.map(renderCard).join('');
+
+    // 绑定每张卡片的事件
+    listEl.querySelectorAll('.wq-card').forEach((cardEl) => {
+      const id = cardEl.dataset.id;
+      // 重新作答
+      const reviewBtn = cardEl.querySelector('[data-action="review"]');
+      if (reviewBtn) reviewBtn.addEventListener('click', () => showReviewModal(id));
+      // 标记掌握
+      const masterBtn = cardEl.querySelector('[data-action="master"]');
+      if (masterBtn) masterBtn.addEventListener('click', () => markMastered(id));
+      // 删除（家长）
+      const delBtn = cardEl.querySelector('[data-action="delete"]');
+      if (delBtn) delBtn.addEventListener('click', () => deleteQuestion(id));
+    });
+  }
+
+  // 渲染单张错题卡片
+  function renderCard(item) {
+    const subject = item.subject || item.subject_id || '';
+    const subjectName = SUBJECT_NAMES[subject] || subject || '未分类';
+    const knowledge = item.knowledge_point || item.knowledge || item.topic || '';
+    const rawQuestion = item.question || item.content || item.question_content || '';
+    const question = escapeHtml(
+      typeof rawQuestion === 'object'
+        ? (rawQuestion.question || rawQuestion.text || JSON.stringify(rawQuestion))
+        : (rawQuestion || '')
+    );
+    const wrongDate = item.wrong_date || item.created_at || item.error_date || '';
+    const reviewCount = item.review_count || item.review_times || 0;
+    const nextReview = item.next_review_date || item.next_review || '';
+    const isMastered = item.is_mastered;
+    const isDue = item.is_due || (nextReview && new Date(nextReview) <= new Date());
+
+    // 状态标签
+    let statusTags = '';
+    if (isMastered) {
+      statusTags += '<span class="status-tag mastered">✓ 已掌握</span>';
+    } else {
+      statusTags += '<span class="status-tag unmastered">未掌握</span>';
+    }
+    if (isDue && !isMastered) {
+      statusTags += '<span class="status-tag due">⏰ 到期复习</span>';
+    }
+
+    // 操作按钮
+    let actions = '';
+    if (!isMastered) {
+      actions += `<button class="btn-mini-primary" data-action="review">重新作答</button>`;
+      actions += `<button class="btn-mini-success" data-action="master">标记掌握</button>`;
+    }
+    if (auth.isParent()) {
+      actions += `<button class="btn-mini-danger" data-action="delete">删除</button>`;
+    }
+    if (!actions) actions = '<span class="text-light text-sm">已掌握，无需操作</span>';
+
+    return `
+      <div class="wq-card" data-id="${item.id}">
+        <div class="wq-card-header">
+          <div class="wq-card-tags">
+            <span class="tag-subject ${subject}">${escapeHtml(subjectName)}</span>
+            ${knowledge ? `<span class="tag-knowledge">${escapeHtml(knowledge)}</span>` : ''}
+          </div>
+          <div class="wq-status-tags">${statusTags}</div>
+        </div>
+        <div class="wq-question">${question}</div>
+        <div class="wq-card-footer">
+          <div class="wq-meta">
+            <span class="wq-meta-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              错误日期：${wrongDate ? formatDate(wrongDate) : '—'}
+            </span>
+            <span class="wq-meta-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><polyline points="21 3 21 8 16 8"/></svg>
+              复习 ${reviewCount} 次
+            </span>
+            <span class="wq-meta-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              下次复习：${nextReview ? formatDate(nextReview) : '—'}
+            </span>
+          </div>
+          <div class="wq-actions">${actions}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ---------- 到期复习徽章 ----------
+  function updateDueBadge() {
+    const dueCount = wrongQuestions.filter((q) => {
+      if (q.is_mastered) return false;
+      if (q.is_due) return true;
+      const next = q.next_review_date || q.next_review;
+      return next && new Date(next) <= new Date();
+    }).length;
+
+    if (dueCount > 0) {
+      dueBadge.style.display = '';
+      dueCountEl.textContent = dueCount;
+    } else {
+      dueBadge.style.display = 'none';
+    }
+  }
+
+  // ---------- 重新作答弹窗 ----------
+  function showReviewModal(id) {
+    const item = wrongQuestions.find((q) => String(q.id) === String(id));
+    if (!item) return;
+
+    const rawQuestion = item.question || item.content || item.question_content || '';
+    const question = escapeHtml(
+      typeof rawQuestion === 'object'
+        ? (rawQuestion.question || rawQuestion.text || JSON.stringify(rawQuestion))
+        : (rawQuestion || '')
+    );
+
+    showModal({
+      title: '重新作答',
+      content: `
+        <div class="review-modal">
+          <div class="review-question">${question}</div>
+          <div class="input-group">
+            <label class="input-label">你的答案</label>
+            <textarea class="input-field" id="reviewAnswer" placeholder="请输入你的答案..." rows="3"></textarea>
+          </div>
+          <div id="reviewResult"></div>
+        </div>
+      `,
+      confirmText: '提交答案',
+      cancelText: '关闭',
+      onConfirm: () => submitReview(id),
+    });
+  }
+
+  // 提交订正答案
+  async function submitReview(id) {
+    const answerEl = document.getElementById('reviewAnswer');
+    const resultEl = document.getElementById('reviewResult');
+    if (!answerEl || !resultEl) return;
+
+    const answer = answerEl.value.trim();
+    if (!answer) {
+      showToast('请输入答案', 'error');
+      return;
+    }
+
+    try {
+      showLoading('提交中...');
+      const res = await api.post(`/wrong-questions/${id}/review`, { answer });
+      hideLoading();
+
+      // 显示结果
+      const isCorrect = res.is_correct;
+      resultEl.className = 'review-result ' + (isCorrect ? 'correct' : 'wrong');
+      resultEl.innerHTML = `
+        <span class="label">${isCorrect ? '✅ 回答正确！' : '❌ 回答错误'}</span>
+        ${res.correct_answer ? `<div><strong>正确答案：</strong>${escapeHtml(res.correct_answer)}</div>` : ''}
+        ${res.explanation ? `<div style="margin-top:6px;"><strong>解析：</strong>${escapeHtml(res.explanation)}</div>` : ''}
+        ${res.points_earned ? `<div style="margin-top:6px;">⭐ 获得 ${res.points_earned} 积分</div>` : ''}
+        ${res.next_review_date ? `<div style="margin-top:6px;">📅 下次复习：${formatDate(res.next_review_date)}</div>` : ''}
+      `;
+
+      if (isCorrect) {
+        showToast('回答正确，太棒了！', 'success');
+      } else {
+        showToast('答错了，再接再厉', 'info');
+      }
+
+      // 更新本地数据并重新渲染
+      const item = wrongQuestions.find((q) => String(q.id) === String(id));
+      if (item) {
+        item.review_count = (item.review_count || 0) + 1;
+        item.next_review_date = res.next_review_date || item.next_review_date;
+        item.is_mastered = res.is_mastered || false;
+      }
+
+      // 刷新列表
+      setTimeout(() => {
+        closeModal();
+        loadList();
+      }, 2000);
+    } catch (error) {
+      hideLoading();
+      showToast(error.message || '提交失败', 'error');
+      console.error('提交订正失败:', error);
+    }
+  }
+
+  // ---------- 标记已掌握 ----------
+  async function markMastered(id) {
+    showModal({
+      title: '标记掌握',
+      content: '<p style="text-align:center;">确定将这道错题标记为已掌握吗？</p>',
+      confirmText: '确认掌握',
+      onConfirm: async () => {
+        try {
+          showLoading('处理中...');
+          await api.put(`/wrong-questions/${id}/mastered`);
+          hideLoading();
+          showToast('已标记为掌握！', 'success');
+          loadList();
+        } catch (error) {
+          hideLoading();
+          showToast(error.message || '操作失败', 'error');
+          console.error('标记掌握失败:', error);
+        }
+      },
+    });
+  }
+
+  // ---------- 删除错题（家长） ----------
+  function deleteQuestion(id) {
+    showModal({
+      title: '删除错题',
+      content: '<p style="text-align:center;color:var(--color-accent-red);">确定删除这道错题吗？删除后不可恢复。</p>',
+      confirmText: '删除',
+      cancelText: '取消',
+      onConfirm: async () => {
+        try {
+          showLoading('删除中...');
+          await api.del(`/wrong-questions/${id}`);
+          hideLoading();
+          showToast('已删除', 'success');
+          loadList();
+        } catch (error) {
+          hideLoading();
+          showToast(error.message || '删除失败', 'error');
+          console.error('删除错题失败:', error);
+        }
+      },
+    });
+  }
+
+  // ---------- 新增错题（家长） ----------
+  function showAddModal() {
+    showModal({
+      title: '新增错题',
+      content: `
+        <div class="add-form">
+          <div class="input-group">
+            <label class="input-label">儿童 <span class="required">*</span></label>
+            <select class="input-field" id="addChildId">
+              <option value="">请选择儿童</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label class="input-label">科目</label>
+            <select class="input-field" id="addSubject">
+              <option value="chinese">语文</option>
+              <option value="math">数学</option>
+              <option value="english">英语</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label class="input-label">题目内容 <span class="required">*</span></label>
+            <textarea class="input-field" id="addQuestion" placeholder="请输入错题内容..." rows="4"></textarea>
+          </div>
+          <div class="input-group">
+            <label class="input-label">正确答案</label>
+            <textarea class="input-field" id="addAnswer" placeholder="请输入正确答案（选填）" rows="2"></textarea>
+          </div>
+          <div class="input-group">
+            <label class="input-label">知识点</label>
+            <input type="text" class="input-field" id="addKnowledge" placeholder="如：分数加减法（选填）">
+          </div>
+        </div>
+      `,
+      confirmText: '添加',
+      onConfirm: submitAdd,
+    });
+
+    // 异步加载儿童列表填充下拉框
+    loadChildrenIntoSelect();
+  }
+
+  async function loadChildrenIntoSelect() {
+    try {
+      const res = await api.get('/auth/children');
+      const children = Array.isArray(res) ? res : (res.list || res.data || []);
+      const sel = document.getElementById('addChildId');
+      if (!sel) return;
+      children.forEach((c) => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.nickname || c.username || `儿童${c.id}`;
+        sel.appendChild(opt);
+      });
+    } catch (e) {
+      console.warn('加载儿童列表失败:', e);
+    }
+  }
+
+  async function submitAdd() {
+    const childId = document.getElementById('addChildId').value;
+    const question = document.getElementById('addQuestion').value.trim();
+
+    if (!childId) {
+      showToast('请选择儿童', 'error');
+      return;
+    }
+    if (!question) {
+      showToast('请输入题目内容', 'error');
+      return;
+    }
+
+    const body = {
+      child_id: childId,
+      question: question,
+      subject: document.getElementById('addSubject').value,
+      correct_answer: document.getElementById('addAnswer').value.trim(),
+      knowledge_point: document.getElementById('addKnowledge').value.trim(),
+    };
+
+    try {
+      showLoading('添加中...');
+      await api.post('/wrong-questions', body);
+      hideLoading();
+      showToast('错题添加成功', 'success');
+      closeModal();
+      loadList();
+    } catch (error) {
+      hideLoading();
+      showToast(error.message || '添加失败', 'error');
+      console.error('新增错题失败:', error);
+    }
+  }
+
+  // ---------- 导出 CSV ----------
+  function exportCSV() {
+    // 直接通过浏览器请求下载（携带 token 通过 cookie 或忽略，简单方案用 window.open）
+    // 由于 API 需要 Authorization 头，这里用 fetch 获取后转 Blob 下载
+    (async () => {
+      try {
+        showLoading('导出中...');
+        const token = auth.getToken();
+        const url = (window.API_BASE || '/api') + '/wrong-questions/export';
+        const resp = await fetch(url, {
+          method: 'GET',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!resp.ok) throw new Error('导出失败 (' + resp.status + ')');
+        const blob = await resp.blob();
+        hideLoading();
+
+        // 触发下载
+        const downloadUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = `错题记录_${getToday()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(downloadUrl);
+        showToast('导出成功', 'success');
+      } catch (error) {
+        hideLoading();
+        showToast(error.message || '导出失败', 'error');
+        console.error('导出 CSV 失败:', error);
+      }
+    })();
+  }
+})();

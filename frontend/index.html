@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>米奇学习大闯关 - 登录</title>
+
+  <!-- 基础样式系统 -->
+  <link rel="stylesheet" href="css/base.css">
+  <!-- 组件样式系统 -->
+  <link rel="stylesheet" href="css/components.css">
+
+  <!-- 页面专属样式 -->
+  <style>
+    /* ============================================================
+       登录页专属样式
+       ============================================================ */
+
+    body {
+      /* 渐变背景：奶油 -> 浅蓝 -> 浅绿 */
+      background: linear-gradient(135deg, #FFF9F0 0%, #E8F4FD 50%, #E8F8E8 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* 背景装饰星星（浮动） */
+    .bg-decoration {
+      position: fixed;
+      pointer-events: none;
+      opacity: 0.4;
+    }
+
+    .bg-decoration.star1 { top: 10%; left: 8%; animation: floatStar 6s ease-in-out infinite; }
+    .bg-decoration.star2 { top: 20%; right: 12%; animation: floatStar 8s ease-in-out infinite 1s; }
+    .bg-decoration.star3 { bottom: 15%; left: 15%; animation: floatStar 7s ease-in-out infinite 0.5s; }
+    .bg-decoration.star4 { bottom: 25%; right: 8%; animation: floatStar 9s ease-in-out infinite 2s; }
+    .bg-decoration.star5 { top: 50%; left: 5%; animation: floatStar 10s ease-in-out infinite; }
+    .bg-decoration.star6 { top: 40%; right: 5%; animation: floatStar 6.5s ease-in-out infinite 1.5s; }
+
+    @keyframes floatStar {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-20px) rotate(15deg); }
+    }
+
+    /* 登录卡片容器 */
+    .login-wrapper {
+      width: 100%;
+      max-width: 420px;
+      position: relative;
+      z-index: 1;
+      animation: slideUp 0.6s ease;
+    }
+
+    /* 登录卡片 */
+    .login-card {
+      background-color: var(--color-white);
+      border-radius: 24px;
+      box-shadow: 0 8px 32px rgba(93, 199, 245, 0.15);
+      padding: 32px 28px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 卡片顶部装饰条 */
+    .login-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 6px;
+      background: linear-gradient(90deg, var(--color-primary-blue), var(--color-primary-green), var(--color-accent-yellow));
+    }
+
+    /* 标题区 */
+    .login-header {
+      text-align: center;
+      margin-bottom: 28px;
+      position: relative;
+    }
+
+    /* 标题图标（书本 + 星星） */
+    .login-icon-group {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    /* 主标题 */
+    .login-title {
+      font-size: 1.875rem;
+      font-weight: 800;
+      color: var(--color-text-dark);
+      letter-spacing: 2px;
+      margin: 0;
+      /* 圆体字效果 */
+      text-shadow: 2px 2px 0 rgba(93, 199, 245, 0.2);
+    }
+
+    /* 副标题 */
+    .login-subtitle {
+      font-size: 0.875rem;
+      color: var(--color-text-light);
+      margin-top: 8px;
+    }
+
+    /* 表单切换标签 */
+    .form-tabs {
+      display: flex;
+      background-color: var(--color-bg-cream);
+      border-radius: var(--radius-button);
+      padding: 4px;
+      margin-bottom: 24px;
+    }
+
+    .form-tab {
+      flex: 1;
+      text-align: center;
+      padding: 10px;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--color-text-light);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .form-tab.active {
+      background-color: var(--color-white);
+      color: var(--color-primary-blue);
+      box-shadow: var(--shadow-soft);
+    }
+
+    /* 表单容器 */
+    .form-panel {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .form-panel.active {
+      display: block;
+    }
+
+    /* 登录按钮全宽 */
+    .login-card .btn-primary {
+      width: 100%;
+      margin-top: 8px;
+    }
+
+    /* 切换链接 */
+    .switch-link {
+      text-align: center;
+      margin-top: 20px;
+      font-size: 0.875rem;
+      color: var(--color-text-light);
+    }
+
+    .switch-link a {
+      color: var(--color-primary-blue);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* 角色选择 */
+    .role-select {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .role-option {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 12px;
+      border: 2px solid #E0E0E0;
+      border-radius: var(--radius-small);
+      cursor: pointer;
+      transition: var(--transition);
+      background-color: var(--color-white);
+    }
+
+    .role-option:hover {
+      border-color: var(--color-primary-blue);
+    }
+
+    .role-option.active {
+      border-color: var(--color-primary-blue);
+      background-color: var(--color-bg-blue);
+    }
+
+    .role-option-icon {
+      width: 36px;
+      height: 36px;
+    }
+
+    .role-option-label {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--color-text-dark);
+    }
+
+    /* 底部版权 */
+    .login-footer {
+      text-align: center;
+      margin-top: 20px;
+      font-size: 0.75rem;
+      color: var(--color-text-light);
+    }
+
+    /* 响应式 */
+    @media (max-width: 480px) {
+      .login-wrapper {
+        max-width: 100%;
+      }
+
+      .login-card {
+        padding: 24px 20px;
+      }
+
+      .login-title {
+        font-size: 1.5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 背景装饰：浮动星星 -->
+  <svg class="bg-decoration star1" width="40" height="40" viewBox="0 0 24 24" fill="#FFD54F">
+    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+  </svg>
+  <svg class="bg-decoration star2" width="30" height="30" viewBox="0 0 24 24" fill="#FF8A65">
+    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+  </svg>
+  <svg class="bg-decoration star3" width="35" height="35" viewBox="0 0 24 24" fill="#5DC7F5">
+    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+  </svg>
+  <svg class="bg-decoration star4" width="25" height="25" viewBox="0 0 24 24" fill="#7DDBA8">
+    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+  </svg>
+  <svg class="bg-decoration star5" width="28" height="28" viewBox="0 0 24 24" fill="#B39DDB">
+    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+  </svg>
+  <svg class="bg-decoration star6" width="32" height="32" viewBox="0 0 24 24" fill="#FFD54F">
+    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+  </svg>
+
+  <!-- 登录卡片 -->
+  <div class="login-wrapper">
+    <div class="login-card">
+      <!-- 标题区 -->
+      <div class="login-header">
+        <div class="login-icon-group">
+          <!-- 书本 SVG 图标 -->
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#5DC7F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" fill="#E8F4FD"/>
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" fill="#E8F8E8"/>
+          </svg>
+          <!-- 星星 SVG 图标 -->
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="#FFD54F">
+            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+          </svg>
+        </div>
+        <h1 class="login-title">米奇学习大闯关</h1>
+        <p class="login-subtitle">快乐学习，天天进步！</p>
+      </div>
+
+      <!-- 表单切换标签 -->
+      <div class="form-tabs">
+        <div class="form-tab active" id="tabLogin" onclick="switchForm('login')">登录</div>
+        <div class="form-tab" id="tabRegister" onclick="switchForm('register')">注册</div>
+      </div>
+
+      <!-- 登录表单 -->
+      <div class="form-panel active" id="loginPanel">
+        <form id="loginForm" onsubmit="handleLogin(event)">
+          <!-- 用户名 -->
+          <div class="input-group">
+            <label class="input-label">用户名</label>
+            <input
+              type="text"
+              class="input-field"
+              id="loginUsername"
+              placeholder="请输入用户名"
+              required
+              autocomplete="username"
+            >
+          </div>
+
+          <!-- 密码 -->
+          <div class="input-group">
+            <label class="input-label">密码</label>
+            <input
+              type="password"
+              class="input-field"
+              id="loginPassword"
+              placeholder="请输入密码"
+              required
+              autocomplete="current-password"
+            >
+          </div>
+
+          <!-- 登录按钮 -->
+          <button type="submit" class="btn-primary" id="loginBtn">
+            登 录
+          </button>
+        </form>
+
+        <!-- 切换到注册 -->
+        <p class="switch-link">
+          还没有账号？<a onclick="switchForm('register')">立即注册</a>
+        </p>
+      </div>
+
+      <!-- 注册表单 -->
+      <div class="form-panel" id="registerPanel">
+        <form id="registerForm" onsubmit="handleRegister(event)">
+          <!-- 用户名 -->
+          <div class="input-group">
+            <label class="input-label">用户名<span class="required">*</span></label>
+            <input
+              type="text"
+              class="input-field"
+              id="regUsername"
+              placeholder="请设置用户名（3-20位）"
+              required
+              minlength="3"
+              maxlength="20"
+              autocomplete="username"
+            >
+            <span class="input-hint">3-20个字符，支持字母、数字、下划线</span>
+          </div>
+
+          <!-- 昵称 -->
+          <div class="input-group">
+            <label class="input-label">昵称<span class="required">*</span></label>
+            <input
+              type="text"
+              class="input-field"
+              id="regNickname"
+              placeholder="给自己起个好听的昵称吧"
+              required
+              maxlength="20"
+            >
+          </div>
+
+          <!-- 密码 -->
+          <div class="input-group">
+            <label class="input-label">密码<span class="required">*</span></label>
+            <input
+              type="password"
+              class="input-field"
+              id="regPassword"
+              placeholder="请设置密码（至少6位）"
+              required
+              minlength="6"
+              autocomplete="new-password"
+            >
+          </div>
+
+          <!-- 角色选择 -->
+          <div class="input-group">
+            <label class="input-label">我是...</label>
+            <div class="role-select">
+              <div class="role-option active" id="roleChild" onclick="selectRole('child')">
+                <!-- 儿童图标 -->
+                <svg class="role-option-icon" viewBox="0 0 24 24" fill="none" stroke="#FF8A65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="7" r="4" fill="#FFE0D6"/>
+                  <path d="M5.5 21a6.5 6.5 0 0 1 13 0" fill="#FFE0D6"/>
+                </svg>
+                <span class="role-option-label">小朋友</span>
+              </div>
+              <div class="role-option" id="roleParent" onclick="selectRole('parent')">
+                <!-- 家长图标 -->
+                <svg class="role-option-icon" viewBox="0 0 24 24" fill="none" stroke="#5DC7F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="7" r="4" fill="#E8F4FD"/>
+                  <path d="M5.5 21a6.5 6.5 0 0 1 13 0" fill="#E8F4FD"/>
+                  <path d="M16 11l2 2 4-4" stroke="#7DDBA8"/>
+                </svg>
+                <span class="role-option-label">家长</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 注册按钮 -->
+          <button type="submit" class="btn-primary" id="registerBtn">
+            注 册
+          </button>
+        </form>
+
+        <!-- 切换到登录 -->
+        <p class="switch-link">
+          已有账号？<a onclick="switchForm('login')">返回登录</a>
+        </p>
+      </div>
+
+      <!-- 底部版权 -->
+      <div class="login-footer">
+        © 2026 米奇学习大闯关 · 让学习变得更有趣
+      </div>
+    </div>
+  </div>
+
+  <!-- 引入工具脚本 -->
+  <script src="js/utils/helpers.js"></script>
+  <script src="js/utils/api.js"></script>
+  <script src="js/utils/auth.js"></script>
+  <script src="js/utils/ui.js"></script>
+
+  <!-- 页面逻辑 -->
+  <script>
+    /**
+     * 登录页逻辑
+     */
+
+    // 当前选中的角色（注册用）
+    let selectedRole = 'child';
+
+    /**
+     * 切换登录/注册表单
+     * @param {string} form - 'login' 或 'register'
+     */
+    function switchForm(form) {
+      const loginPanel = document.getElementById('loginPanel');
+      const registerPanel = document.getElementById('registerPanel');
+      const tabLogin = document.getElementById('tabLogin');
+      const tabRegister = document.getElementById('tabRegister');
+
+      if (form === 'login') {
+        loginPanel.classList.add('active');
+        registerPanel.classList.remove('active');
+        tabLogin.classList.add('active');
+        tabRegister.classList.remove('active');
+      } else {
+        loginPanel.classList.remove('active');
+        registerPanel.classList.add('active');
+        tabLogin.classList.remove('active');
+        tabRegister.classList.add('active');
+      }
+    }
+
+    /**
+     * 选择注册角色
+     * @param {string} role - 'child' 或 'parent'
+     */
+    function selectRole(role) {
+      selectedRole = role;
+      document.getElementById('roleChild').classList.toggle('active', role === 'child');
+      document.getElementById('roleParent').classList.toggle('active', role === 'parent');
+    }
+
+    /**
+     * 处理登录
+     * @param {Event} event - 表单提交事件
+     */
+    async function handleLogin(event) {
+      event.preventDefault();
+
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value.trim();
+      const loginBtn = document.getElementById('loginBtn');
+
+      // 简单前端校验
+      if (!username || !password) {
+        showToast('请填写用户名和密码', 'error');
+        return;
+      }
+
+      // 按钮加载状态
+      loginBtn.disabled = true;
+      loginBtn.textContent = '登录中...';
+      showLoading('正在登录...');
+
+      try {
+        // 调用登录接口
+        // 后端接口：POST /api/auth/login
+        const res = await api.post('/auth/login', { username, password });
+
+        // 保存 token 和用户信息
+        // 后端返回包装格式：{ success, data: { token, user } }
+        const data = res.data || res;
+        if (data.token) {
+          auth.setToken(data.token);
+        }
+        if (data.user) {
+          auth.setUser(data.user);
+        }
+
+        showToast('登录成功！', 'success');
+
+        // 根据角色跳转
+        setTimeout(() => {
+          const user = data.user || auth.getUser();
+          if (user && user.role === 'parent') {
+            window.location.href = 'pages/parent-dashboard.html';
+          } else {
+            window.location.href = 'pages/daily-practice.html';
+          }
+        }, 800);
+
+      } catch (error) {
+        showToast(error.message || '登录失败，请重试', 'error');
+      } finally {
+        loginBtn.disabled = false;
+        loginBtn.textContent = '登 录';
+        hideLoading();
+      }
+    }
+
+    /**
+     * 处理注册
+     * @param {Event} event - 表单提交事件
+     */
+    async function handleRegister(event) {
+      event.preventDefault();
+
+      const username = document.getElementById('regUsername').value.trim();
+      const nickname = document.getElementById('regNickname').value.trim();
+      const password = document.getElementById('regPassword').value.trim();
+      const registerBtn = document.getElementById('registerBtn');
+
+      // 前端校验
+      if (!username || !nickname || !password) {
+        showToast('请填写完整信息', 'error');
+        return;
+      }
+
+      if (username.length < 3 || username.length > 20) {
+        showToast('用户名需要 3-20 个字符', 'error');
+        return;
+      }
+
+      if (password.length < 6) {
+        showToast('密码至少需要 6 位', 'error');
+        return;
+      }
+
+      // 按钮加载状态
+      registerBtn.disabled = true;
+      registerBtn.textContent = '注册中...';
+      showLoading('正在注册...');
+
+      try {
+        // 调用注册接口
+        // 后端接口：POST /api/auth/register
+        const res = await api.post('/auth/register', {
+          username,
+          nickname,
+          password,
+          role: selectedRole,
+        });
+
+        showToast('注册成功！请登录', 'success');
+
+        // 注册成功后切换到登录表单，并预填用户名
+        setTimeout(() => {
+          switchForm('login');
+          document.getElementById('loginUsername').value = username;
+          document.getElementById('loginPassword').focus();
+        }, 1000);
+
+      } catch (error) {
+        showToast(error.message || '注册失败，请重试', 'error');
+      } finally {
+        registerBtn.disabled = false;
+        registerBtn.textContent = '注 册';
+        hideLoading();
+      }
+    }
+
+    /**
+     * 页面加载完成后执行
+     */
+    document.addEventListener('DOMContentLoaded', () => {
+      // 如果已登录，直接跳转
+      if (auth.isLoggedIn()) {
+        const user = auth.getUser();
+        if (user && user.role === 'parent') {
+          window.location.href = 'pages/parent-dashboard.html';
+        } else {
+          window.location.href = 'pages/daily-practice.html';
+        }
+        return;
+      }
+
+      // 回车键支持
+      document.getElementById('loginPassword').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          document.getElementById('loginForm').requestSubmit();
+        }
+      });
+    });
+  </script>
+</body>
+</html>

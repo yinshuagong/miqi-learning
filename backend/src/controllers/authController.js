@@ -1,0 +1,374 @@
+// 认证控制器
+// 处理用户注册、登录、登出、获取当前用户、儿童账号管理及模式切换等业务逻辑
+
+import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import { query } from '../config/database.js';
+import { AppError, ValidationError, AuthError, ForbiddenError, NotFoundError } from '../middleware/errorHandler.js';
+
+// bcrypt 加密轮数
+const BCRYPT_ROUNDS = 10;
+
+/**
+ * 生成 JWT 令牌
+ * @param {Object} user - 用户信息（至少包含 id、username、role、nickname）
+ * @returns {string} JWT 令牌
+ */
+const generateToken = (user) => {
+  const payload = {
+    id: user.id,
+    username: user.username,
+    role: user.role,
+    nickname: user.nickname,
+  };
+  const secret = process.env.JWT_SECRET;
+  const expiresIn = process.env.JWT_EXPIRES_IN || '7d';
+  return jwt.sign(payload, secret, { expiresIn });
+};
+
+/**
+ * 从用户记录中提取安全字段（去除 password_hash 等敏感信息）
+ * @param {Object} user - 数据库返回的用户记录
+ * @returns {Object} 安全的用户对象
+ */
+const sanitizeUser = (user) => {
+  if (!user) return null;
+  return {
+    id: user.id,
+    username: user.username,
+    role: user.role,
+    nickname: user.nickname,
+    avatar_color: user.avatar_color,
+    grade_level: user.grade_level,
+    points: user.points,
+    is_active: user.is_active,
+    created_at: user.created_at,
+    updated_at: user.updated_at,
+  };
+};
+
+// ============ 注册（家长） ============
+
+/**
+ * POST /api/auth/register
+ * 家长注册：校验用户名唯一性 → 加密密码 → 写入 users 表 → 签发 JWT
+ */
+export const register = async (req, res, next) => {
+  try {
+    const { username, password, nickname } = req.body;
+
+    // 检查用户名是否已被占用
+    const existsRes = await query('SELECT id FROM users WHERE username = $1', [username]);
+    if (existsRes.rows.length > 0) {
+      throw new ValidationError('该用户名已被注册，请更换后重试', 'USERNAME_EXISTS');
+    }
+
+    // 加密密码
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+
+    // 插入家长账号
+    const insertRes = await query(
+      `INSERT INTO users (username, password_hash, role, nickname)
+       VALUES ($1, $2, 'parent', $3)
+       RETURNING id, username, role, nickname, avatar_color, grade_level, points, is_active, created_at, updated_at`,
+      [username, passwordHash, nickname]
+    );
+
+    const user = insertRes.rows[0];
+    const token = generateToken(user);
+
+    res.status(201).json({
+      success: true,
+      data: {
+        token,
+        user: sanitizeUser(user),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ============ 登录 ============
+
+/**
+ * POST /api/auth/login
+ * 登录：查询用户 → 比对密码 → 签发 JWT
+ * 安全考虑：用户名错误与密码错误返回同一提示，避免账号枚举
+ */
+export const login = async (req, res, next) => {
+  try {
+    const { username, password } = req.body;
+
+    // 查询用户（仅限活跃账号）
+    const selectRes = await query(
+      `SELECT id, username, password_hash, role, nickname, avatar_color, grade_level, points, is_active, created_at, updated_at
+       FROM users
+       WHERE username = $1 AND is_active = true`,
+      [username]
+    );
+
+    // 用户不存在或被禁用 → 统一返回"用户名或密码错误"
+    if (selectRes.rows.length === 0) {
+      throw new AuthError('用户名或密码错误', 'INVALID_CREDENTIALS');
+    }
+
+    const user = selectRes.rows[0];
+
+    // 比对密码
+    const isMatch = await bcrypt.compare(password, user.password_hash);
+    if (!isMatch) {
+      throw new AuthError('用户名或密码错误', 'INVALID_CREDENTIALS');
+    }
+
+    // 签发 JWT
+    const token = generateToken(user);
+
+    res.json({
+      success: true,
+      data: {
+        token,
+        user: sanitizeUser(user),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ============ 登出 ============
+
+/**
+ * POST /api/auth/logout
+ * 登出：JWT 无状态，服务端无需额外处理，客户端清除 token 即可
+ */
+export const logout = async (req, res, next) => {
+  try {
+    res.json({
+      success: true,
+      data: {
+        message: '已退出登录',
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ============ 获取当前用户 ============
+
+/**
+ * GET /api/auth/me
+ * 根据当前 JWT 中的用户 id 查询并返回完整用户信息（不含密码）
+ */
+export const me = async (req, res, next) => {
+  try {
+    const selectRes = await query(
+      `SELECT id, username, role, nickname, avatar_color, grade_level, points, is_active, created_at, updated_at
+       FROM users
+       WHERE id = $1`,
+      [req.user.id]
+    );
+
+    if (selectRes.rows.length === 0) {
+      throw new NotFoundError('用户不存在');
+    }
+
+    const user = selectRes.rows[0];
+
+    res.json({
+      success: true,
+      data: {
+        user: sanitizeUser(user),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ============ 儿童账号管理 ============
+
+/**
+ * POST /api/auth/children
+ * 家长创建儿童账号：
+ * 1. 校验用户名唯一性
+ * 2. 加密密码后插入 users 表（role='child'）
+ * 3. 写入 parent_children 关系表
+ * 4. 为该儿童创建一只宠物（pets 表）
+ * 5. 签发该儿童的 JWT
+ */
+export const createChild = async (req, res, next) => {
+  try {
+    const parentId = req.user.id;
+    const { username, password, nickname, grade_level, avatar_color } = req.body;
+
+    // 检查用户名是否已被占用
+    const existsRes = await query('SELECT id FROM users WHERE username = $1', [username]);
+    if (existsRes.rows.length > 0) {
+      throw new ValidationError('该用户名已被注册，请更换后重试', 'USERNAME_EXISTS');
+    }
+
+    // 加密密码
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+
+    // 插入儿童账号
+    const insertRes = await query(
+      `INSERT INTO users (username, password_hash, role, nickname, grade_level, avatar_color)
+       VALUES ($1, $2, 'child', $3, $4, $5)
+       RETURNING id, username, role, nickname, avatar_color, grade_level, points, is_active, created_at, updated_at`,
+      [username, passwordHash, nickname, grade_level, avatar_color || '#5DC7F5']
+    );
+
+    const child = insertRes.rows[0];
+
+    // 建立 parent-children 关系
+    await query(
+      `INSERT INTO parent_children (parent_id, child_id) VALUES ($1, $2)`,
+      [parentId, child.id]
+    );
+
+    // 为儿童创建宠物（pets.child_id 唯一，默认值由数据库提供）
+    await query(
+      `INSERT INTO pets (child_id) VALUES ($1)`,
+      [child.id]
+    );
+
+    // 签发该儿童的 JWT，便于家长直接切换至儿童模式
+    const token = generateToken(child);
+
+    res.status(201).json({
+      success: true,
+      data: {
+        token,
+        user: sanitizeUser(child),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * GET /api/auth/children
+ * 获取当前家长的所有儿童账号列表
+ */
+export const listChildren = async (req, res, next) => {
+  try {
+    const parentId = req.user.id;
+
+    const selectRes = await query(
+      `SELECT u.id, u.username, u.role, u.nickname, u.avatar_color, u.grade_level, u.points, u.is_active, u.created_at, u.updated_at
+       FROM users u
+       INNER JOIN parent_children pc ON pc.child_id = u.id
+       WHERE pc.parent_id = $1
+       ORDER BY u.created_at ASC`,
+      [parentId]
+    );
+
+    res.json({
+      success: true,
+      data: {
+        children: selectRes.rows.map(sanitizeUser),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * DELETE /api/auth/children/:id
+ * 删除儿童账号：
+ * 1. 校验该儿童确实属于当前家长
+ * 2. 删除 users 记录（依赖 ON DELETE CASCADE 级联清理关系、宠物、记录等）
+ */
+export const deleteChild = async (req, res, next) => {
+  try {
+    const parentId = req.user.id;
+    const childId = parseInt(req.params.id, 10);
+
+    if (Number.isNaN(childId)) {
+      throw new ValidationError('儿童 ID 格式不正确', 'INVALID_ID');
+    }
+
+    // 校验归属关系：该儿童必须属于当前家长
+    const relRes = await query(
+      `SELECT 1 FROM parent_children WHERE parent_id = $1 AND child_id = $2`,
+      [parentId, childId]
+    );
+
+    if (relRes.rows.length === 0) {
+      throw new ForbiddenError('无权操作此儿童账号，或该儿童不存在', 'CHILD_NOT_OWNED');
+    }
+
+    // 删除儿童账号（级联删除 parent_children、pets 等）
+    await query('DELETE FROM users WHERE id = $1', [childId]);
+
+    res.json({
+      success: true,
+      data: {
+        message: '儿童账号已删除',
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ============ 模式切换 ============
+
+/**
+ * POST /api/auth/switch/:childId
+ * 家长切换至儿童模式：
+ * 1. 校验目标儿童属于当前家长
+ * 2. 查询儿童信息
+ * 3. 签发该儿童的 JWT
+ */
+export const switchToChild = async (req, res, next) => {
+  try {
+    const parentId = req.user.id;
+    const childId = parseInt(req.params.childId, 10);
+
+    if (Number.isNaN(childId)) {
+      throw new ValidationError('儿童 ID 格式不正确', 'INVALID_ID');
+    }
+
+    // 校验归属关系并取出儿童信息
+    const selectRes = await query(
+      `SELECT u.id, u.username, u.role, u.nickname, u.avatar_color, u.grade_level, u.points, u.is_active, u.created_at, u.updated_at
+       FROM users u
+       INNER JOIN parent_children pc ON pc.child_id = u.id
+       WHERE pc.parent_id = $1 AND u.id = $2 AND u.role = 'child' AND u.is_active = true`,
+      [parentId, childId]
+    );
+
+    if (selectRes.rows.length === 0) {
+      throw new NotFoundError('未找到该儿童账号，或该账号不属于当前家长');
+    }
+
+    const child = selectRes.rows[0];
+    const token = generateToken(child);
+
+    res.json({
+      success: true,
+      data: {
+        token,
+        user: sanitizeUser(child),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export default {
+  register,
+  login,
+  logout,
+  me,
+  createChild,
+  listChildren,
+  deleteChild,
+  switchToChild,
+};

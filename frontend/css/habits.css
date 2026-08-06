@@ -1,0 +1,550 @@
+/* ============================================================
+   好习惯养成页面样式 habits.css
+   包含：分类Tab、习惯卡片、打卡按钮、连续天数、周柱状图、徽章
+   ============================================================ */
+
+/* 主内容区上方留出导航栏空间 */
+.habits-main {
+  padding-top: 80px;
+  padding-bottom: 40px;
+}
+
+/* 页面标题区 */
+.habits-header {
+  text-align: center;
+  margin-bottom: 24px;
+  animation: slideUp 0.5s ease;
+}
+
+.habits-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--color-text-dark);
+  margin: 0;
+}
+
+.habits-subtitle {
+  font-size: 0.9375rem;
+  color: var(--color-text-light);
+  margin-top: 8px;
+}
+
+/* ============================================================
+   1. 分类Tab切换（不同颜色主题）
+   ============================================================ */
+.habits-category-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+  padding: 6px;
+  background-color: var(--color-white);
+  border-radius: var(--radius-button);
+  box-shadow: var(--shadow-soft);
+}
+
+.category-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-text-light);
+  border-radius: var(--radius-small);
+  cursor: pointer;
+  transition: var(--transition);
+  border: none;
+  background: none;
+}
+
+.category-tab:hover {
+  color: var(--color-text-dark);
+}
+
+/* 学习主题 - 蓝色 */
+.category-tab.cat-study-tab.active {
+  background: linear-gradient(135deg, var(--color-primary-blue), #4DB6E9);
+  color: var(--color-white);
+  box-shadow: var(--shadow-soft);
+}
+
+/* 生活主题 - 绿色 */
+.category-tab.cat-life-tab.active {
+  background: linear-gradient(135deg, var(--color-primary-green), #6BC99A);
+  color: var(--color-white);
+  box-shadow: var(--shadow-soft);
+}
+
+/* 运动主题 - 橙色 */
+.category-tab.cat-exercise-tab.active {
+  background: linear-gradient(135deg, var(--color-accent-orange), #FF7043);
+  color: var(--color-white);
+  box-shadow: var(--shadow-soft);
+}
+
+/* ============================================================
+   2. 周打卡柱状图统计区
+   ============================================================ */
+.habits-stats-card {
+  margin-bottom: 24px;
+}
+
+.stats-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.stats-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-text-dark);
+  margin: 0;
+}
+
+.stats-period {
+  font-size: 0.75rem;
+  color: var(--color-text-light);
+}
+
+/* 柱状图容器（纯CSS绘制） */
+.stats-chart {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  height: 140px;
+  padding: 0 4px;
+}
+
+/* 单个柱子容器 */
+.chart-bar-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+/* 柱子数字标签 */
+.chart-bar-value {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--color-text-light);
+  min-height: 14px;
+}
+
+/* 柱子本体 */
+.chart-bar {
+  width: 100%;
+  max-width: 36px;
+  min-height: 4px;
+  border-radius: 6px 6px 0 0;
+  transition: height 0.5s ease, background 0.3s ease;
+  position: relative;
+}
+
+/* 今天的柱子高亮 */
+.chart-bar.today {
+  box-shadow: 0 0 0 3px rgba(255, 213, 79, 0.4);
+}
+
+/* 不同分类的柱子颜色 */
+.chart-bar.bar-study {
+  background: linear-gradient(180deg, var(--color-primary-blue), #4DB6E9);
+}
+
+.chart-bar.bar-life {
+  background: linear-gradient(180deg, var(--color-primary-green), #6BC99A);
+}
+
+.chart-bar.bar-exercise {
+  background: linear-gradient(180deg, var(--color-accent-orange), #FF7043);
+}
+
+/* 空柱子（0次打卡） */
+.chart-bar.bar-empty {
+  background: #E0E0E0;
+}
+
+/* 星期标签 */
+.chart-bar-label {
+  font-size: 0.6875rem;
+  color: var(--color-text-light);
+  font-weight: 600;
+}
+
+.chart-bar-label.today-label {
+  color: var(--color-accent-orange);
+  font-weight: 700;
+}
+
+/* ============================================================
+   3. 习惯卡片列表
+   ============================================================ */
+.habits-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+/* 习惯卡片 */
+.habit-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  background-color: var(--color-white);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+  transition: var(--transition);
+  animation: slideUp 0.3s ease;
+}
+
+.habit-card:hover {
+  box-shadow: var(--shadow-hover);
+}
+
+/* 习惯图标 */
+.habit-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-small);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* 不同分类的图标背景色 */
+.habit-icon.icon-study {
+  background-color: var(--color-bg-blue);
+}
+
+.habit-icon.icon-life {
+  background-color: var(--color-bg-green);
+}
+
+.habit-icon.icon-exercise {
+  background-color: #FFE0D6;
+}
+
+/* 习惯内容区 */
+.habit-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.habit-name {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--color-text-dark);
+  margin-bottom: 4px;
+}
+
+/* 连续天数（火焰图标） */
+.habit-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-accent-orange);
+}
+
+.habit-streak .fire-icon {
+  animation: wiggle 0.5s ease infinite;
+  animation-delay: 0.5s;
+}
+
+/* 已打卡状态文字 */
+.habit-checked-text {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-primary-green);
+}
+
+/* 打卡按钮 */
+.habit-checkin-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 20px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  border-radius: var(--radius-button);
+  cursor: pointer;
+  transition: var(--transition);
+  border: none;
+  flex-shrink: 0;
+  min-height: var(--min-touch);
+}
+
+/* 未打卡：渐变按钮 */
+.habit-checkin-btn.btn-unchecked {
+  background: linear-gradient(135deg, var(--color-primary-blue), #4DB6E9);
+  color: var(--color-white);
+  box-shadow: var(--shadow-soft);
+}
+
+.habit-checkin-btn.btn-unchecked:hover {
+  transform: scale(1.05);
+  box-shadow: var(--shadow-hover);
+}
+
+/* 已打卡：绿色已完成态 */
+.habit-checkin-btn.btn-checked {
+  background-color: var(--color-bg-green);
+  color: var(--color-primary-green);
+  cursor: default;
+}
+
+.habit-checkin-btn.btn-checked:hover {
+  transform: none;
+}
+
+/* 打卡中加载态 */
+.habit-checkin-btn.btn-loading {
+  opacity: 0.6;
+  cursor: wait;
+  pointer-events: none;
+}
+
+/* ============================================================
+   4. 打卡成功动画
+   ============================================================ */
+
+/* 卡片打卡成功弹跳 */
+@keyframes checkinSuccess {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.03); }
+  60% { transform: scale(0.98); }
+  100% { transform: scale(1); }
+}
+
+.habit-card.checkin-success {
+  animation: checkinSuccess 0.5s ease;
+}
+
+/* 烟花/星星粒子动画 */
+.checkin-particle {
+  position: fixed;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 5000;
+  animation: particleBurst 0.8s ease-out forwards;
+}
+
+@keyframes particleBurst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx), var(--ty)) scale(0.3);
+  }
+}
+
+/* ============================================================
+   5. 徽章展示区
+   ============================================================ */
+.habits-badges-section {
+  margin-top: 32px;
+}
+
+.badges-section-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--color-text-dark);
+  margin-bottom: 16px;
+}
+
+.badges-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 16px;
+}
+
+/* 单个徽章卡片 */
+.badge-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 12px;
+  border-radius: var(--radius-card);
+  text-align: center;
+  transition: var(--transition);
+}
+
+/* 已解锁徽章 */
+.badge-item.unlocked {
+  background: linear-gradient(135deg, #FFF8E1, #FFFDE7);
+  border: 2px solid var(--color-accent-yellow);
+  box-shadow: var(--shadow-soft);
+}
+
+.badge-item.unlocked:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-hover);
+}
+
+/* 未解锁徽章（灰色） */
+.badge-item.locked {
+  background-color: #F5F5F5;
+  border: 2px solid #E0E0E0;
+  opacity: 0.6;
+}
+
+/* 徽章图标 */
+.badge-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.badge-item.unlocked .badge-icon {
+  background: linear-gradient(135deg, var(--color-accent-yellow), var(--color-accent-orange));
+  box-shadow: 0 4px 12px rgba(255, 213, 79, 0.4);
+}
+
+.badge-item.locked .badge-icon {
+  background-color: #E0E0E0;
+}
+
+/* 徽章名称 */
+.badge-name {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--color-text-dark);
+}
+
+.badge-item.locked .badge-name {
+  color: var(--color-text-light);
+}
+
+/* 徽章描述 */
+.badge-desc {
+  font-size: 0.6875rem;
+  color: var(--color-text-light);
+  line-height: 1.4;
+}
+
+/* ============================================================
+   6. 新徽章解锁弹窗
+   ============================================================ */
+.new-badge-modal .modal-content {
+  max-width: 360px;
+  text-align: center;
+}
+
+.new-badge-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 0;
+}
+
+.new-badge-display .badge-icon {
+  width: 80px;
+  height: 80px;
+  animation: bounce 0.8s ease infinite;
+}
+
+.new-badge-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--color-accent-orange);
+}
+
+.new-badge-desc {
+  font-size: 0.9375rem;
+  color: var(--color-text-dark);
+}
+
+/* ============================================================
+   7. 响应式适配
+   ============================================================ */
+@media (max-width: 768px) {
+  .habits-title {
+    font-size: 1.5rem;
+  }
+
+  .category-tab {
+    padding: 10px 4px;
+    font-size: 0.875rem;
+  }
+
+  .category-tab span {
+    font-size: 0.8125rem;
+  }
+
+  .stats-chart {
+    height: 110px;
+    gap: 4px;
+  }
+
+  .chart-bar {
+    max-width: 28px;
+  }
+
+  .habit-card {
+    padding: 14px 16px;
+    gap: 12px;
+  }
+
+  .habit-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .habit-name {
+    font-size: 1rem;
+  }
+
+  .habit-checkin-btn {
+    padding: 8px 14px;
+    font-size: 0.875rem;
+  }
+
+  .badges-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .badge-item {
+    padding: 14px 8px;
+  }
+
+  .badge-icon {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  .badges-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .habit-checkin-btn {
+    padding: 8px 12px;
+  }
+}

@@ -1,0 +1,476 @@
+/* ============================================================
+   家长总览页 parent-dashboard.css
+   包含：儿童切换、数据卡片、柱状图、薄弱知识点、习惯打卡、
+        宠物成长、系统设置
+   ============================================================ */
+
+/* ---------- 页面主区域 ---------- */
+.page-main {
+  padding-top: 84px;
+  padding-bottom: 40px;
+  min-height: 100vh;
+  background: linear-gradient(180deg, var(--color-bg-cream) 0%, var(--color-bg-blue) 100%);
+}
+
+/* ---------- 区块标题 ---------- */
+.section-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--color-text-dark);
+  margin: 24px 0 12px;
+}
+
+.card-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-text-dark);
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--color-bg-blue);
+}
+
+/* ---------- 儿童切换器 ---------- */
+.child-switcher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px;
+  margin-bottom: 8px;
+}
+
+.switcher-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.switcher-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-light);
+  white-space: nowrap;
+}
+
+.child-cards {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.child-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background-color: var(--color-white);
+  border: 2px solid #E0E0E0;
+  border-radius: var(--radius-button);
+  cursor: pointer;
+  transition: var(--transition);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-dark);
+}
+
+.child-card:hover {
+  border-color: var(--color-primary-blue);
+  transform: translateY(-1px);
+}
+
+.child-card.active {
+  border-color: var(--color-primary-blue);
+  background: linear-gradient(135deg, var(--color-bg-blue), var(--color-bg-green));
+  color: var(--color-primary-blue);
+}
+
+.child-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--color-accent-yellow), var(--color-accent-orange));
+  color: var(--color-white);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+/* ---------- 数据卡片网格 ---------- */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.stat-card {
+  background-color: var(--color-white);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+  padding: 20px;
+  text-align: center;
+  transition: var(--transition);
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-hover);
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+}
+
+/* 卡片颜色变体 */
+.stat-card.blue::before   { background: linear-gradient(90deg, var(--color-primary-blue), #4DB6E9); }
+.stat-card.green::before  { background: linear-gradient(90deg, var(--color-primary-green), #6BC99A); }
+.stat-card.orange::before { background: linear-gradient(90deg, var(--color-accent-orange), var(--color-accent-yellow)); }
+.stat-card.purple::before { background: linear-gradient(90deg, var(--color-purple), #9575CD); }
+
+.stat-icon {
+  font-size: 1.75rem;
+  margin-bottom: 8px;
+}
+
+.stat-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--color-text-dark);
+  line-height: 1.2;
+  margin-bottom: 4px;
+}
+
+.stat-label {
+  font-size: 0.8125rem;
+  color: var(--color-text-light);
+  font-weight: 600;
+}
+
+.stat-unit {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-light);
+}
+
+/* ---------- 图表区 ---------- */
+.charts-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.chart-card {
+  min-height: 280px;
+}
+
+/* 柱状图容器 */
+.bar-chart {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 8px;
+  height: 200px;
+  padding: 10px 0;
+  border-bottom: 2px solid #E0E0E0;
+}
+
+.bar-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.bar-fill {
+  width: 70%;
+  max-width: 40px;
+  background: linear-gradient(180deg, var(--color-primary-blue), var(--color-primary-green));
+  border-radius: 6px 6px 0 0;
+  transition: height 0.6s ease;
+  position: relative;
+  min-height: 4px;
+}
+
+.bar-fill:hover { filter: brightness(1.1); }
+
+.bar-value {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--color-text-dark);
+  white-space: nowrap;
+}
+
+.bar-label {
+  font-size: 0.75rem;
+  color: var(--color-text-light);
+  font-weight: 600;
+}
+
+/* 科目小柱状图 */
+.subject-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 8px 0;
+}
+
+.subject-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.subject-bar-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.subject-bar-track {
+  width: 100%;
+  height: 18px;
+  background-color: #F0F0F0;
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.subject-bar-fill {
+  height: 100%;
+  border-radius: 9px;
+  transition: width 0.6s ease;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 8px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--color-white);
+}
+
+/* ---------- 信息行（三栏） ---------- */
+.info-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.info-card { min-height: 220px; }
+
+/* 薄弱知识点列表 */
+.weak-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.weak-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.weak-item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8125rem;
+}
+
+.weak-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--color-white);
+  background-color: var(--color-text-light);
+  margin-right: 6px;
+}
+
+.weak-rank.rank-1 { background-color: var(--color-accent-red); }
+.weak-rank.rank-2 { background-color: var(--color-accent-orange); }
+.weak-rank.rank-3 { background-color: var(--color-accent-yellow); color: var(--color-text-dark); }
+
+.weak-name {
+  flex: 1;
+  font-weight: 600;
+  color: var(--color-text-dark);
+}
+
+.weak-rate {
+  font-weight: 700;
+  color: var(--color-accent-red);
+}
+
+.weak-progress {
+  width: 100%;
+  height: 8px;
+  background-color: #F0F0F0;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-left: 28px;
+}
+
+.weak-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-accent-red), var(--color-accent-orange));
+  border-radius: 4px;
+}
+
+/* 习惯打卡 */
+.habit-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.habit-streak {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.habit-streak-num {
+  font-size: 3rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--color-accent-orange), var(--color-accent-red));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  line-height: 1;
+}
+
+.habit-streak-label {
+  font-size: 0.8125rem;
+  color: var(--color-text-light);
+  font-weight: 600;
+}
+
+.habit-days {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.habit-day {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.habit-day.done {
+  background: linear-gradient(135deg, var(--color-primary-green), #6BC99A);
+  color: var(--color-white);
+}
+
+.habit-day.miss {
+  background-color: #F0F0F0;
+  color: var(--color-text-light);
+}
+
+/* 宠物成长 */
+.pet-growth {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.pet-growth-sprite {
+  width: 120px;
+  height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pet-growth-info {
+  text-align: center;
+  width: 100%;
+}
+
+.pet-growth-level {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-purple);
+  margin-bottom: 8px;
+}
+
+.pet-growth-exp {
+  font-size: 0.75rem;
+  color: var(--color-text-light);
+  margin-top: 4px;
+}
+
+/* ---------- 系统设置 ---------- */
+.settings-card {
+  margin-top: 16px;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 16px;
+  align-items: end;
+}
+
+.settings-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-actions .btn-sm {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 900px) {
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .charts-row { grid-template-columns: 1fr; }
+  .info-row { grid-template-columns: 1fr; }
+  .settings-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 768px) {
+  .page-main { padding-top: 76px; }
+  .child-switcher { flex-direction: column; align-items: flex-start; }
+  .stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat-card { padding: 14px; }
+  .stat-value { font-size: 1.375rem; }
+}

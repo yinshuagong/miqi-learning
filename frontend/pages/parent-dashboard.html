@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>家长总览 - 米奇学习大闯关</title>
+
+  <!-- 基础样式系统 -->
+  <link rel="stylesheet" href="../css/base.css">
+  <!-- 组件样式系统 -->
+  <link rel="stylesheet" href="../css/components.css">
+  <!-- 页面专属样式 -->
+  <link rel="stylesheet" href="../css/parent-dashboard.css">
+</head>
+<body>
+  <!-- 顶部导航栏 -->
+  <div id="navbar"></div>
+
+  <main class="page-main">
+    <div class="container">
+      <!-- 儿童切换选择器 -->
+      <div class="child-switcher card">
+        <div class="switcher-left">
+          <span class="switcher-label">当前查看：</span>
+          <div class="child-cards" id="childCards">
+            <!-- 儿童卡片由 JS 渲染 -->
+          </div>
+        </div>
+        <button class="btn-secondary btn-sm" id="btnSwitchMode" title="切换到儿童模式">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+          切换到儿童模式
+        </button>
+      </div>
+
+      <!-- 学习总览数据卡片 -->
+      <h2 class="section-title">📊 今日学习总览</h2>
+      <div class="stats-grid" id="statsGrid">
+        <!-- 4 个数据卡片由 JS 渲染 -->
+      </div>
+
+      <!-- 每周数据 + 错题统计 -->
+      <div class="charts-row">
+        <!-- 每周数据柱状图 -->
+        <div class="card chart-card">
+          <h3 class="card-title">📈 本周学习数据</h3>
+          <div class="bar-chart" id="weeklyChart">
+            <!-- 柱状图由 JS 渲染 -->
+          </div>
+        </div>
+        <!-- 错题统计 -->
+        <div class="card chart-card">
+          <h3 class="card-title">📝 错题统计（按科目）</h3>
+          <div class="subject-chart" id="subjectChart">
+            <!-- 科目小柱状图由 JS 渲染 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 薄弱知识点 + 习惯打卡 + 宠物成长 -->
+      <div class="info-row">
+        <!-- 薄弱知识点排行 -->
+        <div class="card info-card">
+          <h3 class="card-title">⚠️ 薄弱知识点排行</h3>
+          <div class="weak-list" id="weakList">
+            <!-- 由 JS 渲染 -->
+          </div>
+        </div>
+        <!-- 习惯打卡 -->
+        <div class="card info-card">
+          <h3 class="card-title">🔥 习惯打卡</h3>
+          <div class="habit-info" id="habitInfo">
+            <!-- 由 JS 渲染 -->
+          </div>
+        </div>
+        <!-- 宠物成长 -->
+        <div class="card info-card">
+          <h3 class="card-title">🦊 宠物成长</h3>
+          <div class="pet-growth" id="petGrowth">
+            <!-- 由 JS 渲染 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 系统设置区 -->
+      <div class="card settings-card">
+        <h3 class="card-title">⚙️ 系统设置</h3>
+        <div class="settings-grid">
+          <div class="input-group">
+            <label class="input-label">每日学习时长上限（分钟）</label>
+            <input type="number" class="input-field" id="setStudyLimit" min="0" max="480" placeholder="如 120">
+          </div>
+          <div class="input-group">
+            <label class="input-label">每日答题目标（题）</label>
+            <input type="number" class="input-field" id="setDailyGoal" min="0" max="200" placeholder="如 30">
+          </div>
+          <div class="settings-actions">
+            <button class="btn-primary btn-sm" id="btnSaveSettings">保存设置</button>
+            <button class="btn-secondary btn-sm" id="btnExportReport">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              导出学习报告
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 脚本依赖 -->
+  <script src="../js/utils/helpers.js"></script>
+  <script src="../js/utils/api.js"></script>
+  <script src="../js/utils/auth.js"></script>
+  <script src="../js/utils/ui.js"></script>
+  <script src="../js/components/nav.js"></script>
+  <script src="../js/components/pet-sprite.js"></script>
+  <script src="../js/pages/parent-dashboard.js"></script>
+</body>
+</html>

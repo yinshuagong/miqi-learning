@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>任务清单 - 米奇学习大闯关</title>
+  <!-- 基础样式系统 -->
+  <link rel="stylesheet" href="../css/base.css">
+  <!-- 组件样式系统 -->
+  <link rel="stylesheet" href="../css/components.css">
+  <!-- 页面专属样式 -->
+  <link rel="stylesheet" href="../css/tasks.css">
+</head>
+<body>
+  <!-- 顶部导航栏 -->
+  <div id="nav-container"></div>
+
+  <!-- 主内容区 -->
+  <main class="container tasks-main">
+    <!-- 页面标题区 -->
+    <header class="tasks-header">
+      <h1 class="tasks-title">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#5DC7F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 11l3 3L22 4"/>
+          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+        </svg>
+        任务清单
+      </h1>
+      <p class="tasks-subtitle">完成每日任务，赚取积分奖励！</p>
+    </header>
+
+    <!-- 今日进度概览 -->
+    <div class="tasks-overview card" id="tasksOverview">
+      <div class="overview-item">
+        <div class="overview-num" id="overviewTotal">0</div>
+        <div class="overview-label">今日任务</div>
+      </div>
+      <div class="overview-divider"></div>
+      <div class="overview-item">
+        <div class="overview-num overview-done" id="overviewDone">0</div>
+        <div class="overview-label">已完成</div>
+      </div>
+      <div class="overview-divider"></div>
+      <div class="overview-item">
+        <div class="overview-num overview-points" id="overviewPoints">0</div>
+        <div class="overview-label">可获积分</div>
+      </div>
+    </div>
+
+    <!-- Tab 切换：今日任务 / 全部任务 -->
+    <div class="tab-list tasks-tabs">
+      <div class="tab active" id="tabToday" data-tab="today">今日任务</div>
+      <div class="tab" id="tabAll" data-tab="all">全部任务</div>
+    </div>
+
+    <!-- 家长操作区（仅家长可见） -->
+    <div class="tasks-parent-actions hidden" id="parentActions">
+      <button class="btn-primary" id="addTaskBtn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        新增任务
+      </button>
+    </div>
+
+    <!-- 日期筛选（仅"全部任务"tab显示） -->
+    <div class="tasks-date-filter hidden" id="dateFilter">
+      <label class="date-filter-label">选择日期：</label>
+      <input type="date" class="date-filter-input" id="dateFilterInput">
+    </div>
+
+    <!-- 任务列表容器 -->
+    <div class="tasks-list" id="tasksList">
+      <!-- 任务卡片由 JS 渲染 -->
+    </div>
+  </main>
+
+  <!-- 工具脚本 -->
+  <script src="../js/utils/api.js"></script>
+  <script src="../js/utils/auth.js"></script>
+  <script src="../js/utils/ui.js"></script>
+  <script src="../js/utils/helpers.js"></script>
+  <!-- 组件脚本 -->
+  <script src="../js/components/nav.js"></script>
+  <script src="../js/components/pet-sprite.js"></script>
+  <!-- 页面逻辑 -->
+  <script src="../js/pages/tasks.js"></script>
+</body>
+</html>

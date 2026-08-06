@@ -1,0 +1,591 @@
+/**
+ * 好习惯养成页面逻辑 habits.js
+ * 米奇学习大闯关
+ *
+ * 功能：
+ * 1. 加载习惯列表 + 今日打卡状态
+ * 2. 打卡操作（调 checkin 接口）
+ * 3. 打卡成功动画（粒子特效）
+ * 4. 周统计柱状图渲染（纯CSS柱状图）
+ * 5. 徽章展示（已解锁/未解锁）
+ */
+
+/* eslint-disable */
+
+(function () {
+  'use strict';
+
+  /* ============================================================
+     状态变量
+     ============================================================ */
+  const state = {
+    currentCategory: 'study',  // 当前分类：study | life | exercise
+    habits: [],                // 习惯列表
+    weekStats: [],             // 周打卡统计
+    badges: [],                // 徽章列表
+    checkinIngIds: new Set(),  // 正在打卡的习惯ID（防重复）
+  };
+
+  /* ============================================================
+     分类配置
+     ============================================================ */
+  const CATEGORY_CONFIG = {
+    study: {
+      name: '学习',
+      iconClass: 'icon-study',
+      barClass: 'bar-study',
+      icon: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#5DC7F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
+    },
+    life: {
+      name: '生活',
+      iconClass: 'icon-life',
+      barClass: 'bar-life',
+      icon: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#7DDBA8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
+    },
+    exercise: {
+      name: '运动',
+      iconClass: 'icon-exercise',
+      barClass: 'bar-exercise',
+      icon: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FF8A65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><path d="M12 7v5l-3 8M12 12l3 8M8 10l4-3 4 3"/></svg>',
+    },
+  };
+
+  /* ============================================================
+     预设徽章配置
+     ============================================================ */
+  const BADGE_TEMPLATES = [
+    { code: 'first_checkin', name: '初次打卡', desc: '完成第一次打卡', icon: '🎯', threshold: 1 },
+    { code: 'streak_3', name: '坚持三天', desc: '连续打卡3天', icon: '🔥', threshold: 3 },
+    { code: 'streak_7', name: '一周达人', desc: '连续打卡7天', icon: '⚡', threshold: 7 },
+    { code: 'streak_21', name: '习惯养成', desc: '连续打卡21天', icon: '🏆', threshold: 21 },
+    { code: 'streak_30', name: '月度王者', desc: '连续打卡30天', icon: '👑', threshold: 30 },
+    { code: 'streak_100', name: '百日坚持', desc: '连续打卡100天', icon: '💎', threshold: 100 },
+  ];
+
+  /* ============================================================
+     DOM 元素引用
+     ============================================================ */
+  const el = {
+    categoryTabs: document.getElementById('categoryTabs'),
+    habitsList: document.getElementById('habitsList'),
+    statsChart: document.getElementById('statsChart'),
+    statsPeriod: document.getElementById('statsPeriod'),
+    badgesGrid: document.getElementById('badgesGrid'),
+    badgesSection: document.getElementById('badgesSection'),
+  };
+
+  /* ============================================================
+     工具函数
+     ============================================================ */
+
+  function esc(str) {
+    if (window.helpers && helpers.escapeHtml) return helpers.escapeHtml(str);
+    if (str == null) return '';
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  /**
+   * 获取星期几中文名（周一~周日）
+   */
+  function getWeekdayName(date) {
+    const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    return days[new Date(date).getDay()];
+  }
+
+  /* ============================================================
+     加载习惯列表
+     ============================================================ */
+
+  /**
+   * 加载习惯数据
+   */
+  async function loadHabits() {
+    showHabitsSkeleton();
+
+    try {
+      // GET /api/habits?category=
+      const res = await api.get('/habits', { category: state.currentCategory });
+
+      let habits = [];
+      if (Array.isArray(res)) {
+        habits = res;
+      } else if (res && Array.isArray(res.habits)) {
+        habits = res.habits;
+      } else if (res && Array.isArray(res.data)) {
+        habits = res.data;
+      }
+
+      state.habits = habits;
+      renderHabits();
+    } catch (error) {
+      showHabitsError(error, loadHabits);
+    }
+  }
+
+  /**
+   * 显示骨架屏
+   */
+  function showHabitsSkeleton() {
+    let html = '';
+    for (let i = 0; i < 3; i++) {
+      html += `
+        <div class="habit-card">
+          <div class="skeleton skeleton-circle" style="width:52px;height:52px;border-radius:8px;"></div>
+          <div class="habit-content" style="flex:1;">
+            <div class="skeleton skeleton-line" style="width:50%;"></div>
+            <div class="skeleton skeleton-line" style="width:30%;height:12px;"></div>
+          </div>
+          <div class="skeleton" style="width:80px;height:44px;border-radius:12px;"></div>
+        </div>
+      `;
+    }
+    el.habitsList.innerHTML = html;
+  }
+
+  /**
+   * 显示错误
+   */
+  function showHabitsError(error, onRetry) {
+    const msg = (error && error.message) ? error.message : '加载失败';
+    if (window.ui && ui.showError) {
+      ui.showError(el.habitsList, msg, onRetry);
+    } else {
+      el.habitsList.innerHTML = `<p class="text-danger" style="text-align:center;">${esc(msg)}</p>`;
+    }
+  }
+
+  /* ============================================================
+     渲染习惯卡片
+     ============================================================ */
+
+  function renderHabits() {
+    if (state.habits.length === 0) {
+      const catName = CATEGORY_CONFIG[state.currentCategory]?.name || '';
+      if (window.ui && ui.showEmpty) {
+        ui.showEmpty(el.habitsList, `还没有${catName}类习惯，去添加一个吧！`);
+      } else {
+        el.habitsList.innerHTML = `<p class="text-light" style="text-align:center;padding:40px;">还没有${catName}类习惯</p>`;
+      }
+      return;
+    }
+
+    const config = CATEGORY_CONFIG[state.currentCategory] || CATEGORY_CONFIG.study;
+
+    const html = state.habits.map((habit) => {
+      const habitId = habit.id;
+      const name = habit.name || habit.title || '未命名习惯';
+      const streak = habit.streak || habit.current_streak || 0;
+      const checkedToday = habit.checked_today || habit.isChecked || habit.is_checked_today || false;
+      const iconSvg = habit.icon || config.icon;
+
+      // 打卡按钮状态
+      let btnClass = 'habit-checkin-btn ';
+      let btnText = '';
+      let btnIcon = '';
+      if (checkedToday) {
+        btnClass += 'btn-checked';
+        btnText = '已打卡';
+        btnIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+      } else {
+        btnClass += 'btn-unchecked';
+        btnText = '打卡';
+        btnIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
+      }
+
+      // 连续天数展示（有streak才显示）
+      const streakHtml = streak > 0
+        ? `<span class="habit-streak">
+             <svg class="fire-icon" width="14" height="14" viewBox="0 0 24 24" fill="#FF8A65"><path d="M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67zM11.71 19c-1.78 0-3.22-1.4-3.22-3.14 0-1.62 1.05-2.76 2.81-3.12 1.77-.36 3.6-1.21 4.62-2.58.39 1.29.59 2.65.59 4.04 0 2.65-2.15 4.8-4.8 4.8z"/></svg>
+             连续 ${streak} 天
+           </span>`
+        : (checkedToday ? '<span class="habit-checked-text">今日已完成 ✓</span>' : '');
+
+      return `
+        <div class="habit-card" data-habit-id="${habitId}">
+          <div class="habit-icon ${config.iconClass}">
+            ${iconSvg}
+          </div>
+          <div class="habit-content">
+            <div class="habit-name">${esc(name)}</div>
+            ${streakHtml}
+          </div>
+          <button class="${btnClass}" data-habit-id="${habitId}" ${checkedToday ? 'disabled' : ''}>
+            ${btnIcon}
+            <span>${btnText}</span>
+          </button>
+        </div>
+      `;
+    }).join('');
+
+    el.habitsList.innerHTML = html;
+
+    // 绑定打卡按钮事件
+    bindCheckinEvents();
+  }
+
+  /**
+   * 绑定打卡按钮事件
+   */
+  function bindCheckinEvents() {
+    el.habitsList.querySelectorAll('.habit-checkin-btn.btn-unchecked').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const habitId = parseInt(btn.dataset.habitId, 10);
+        checkinHabit(habitId, btn);
+      });
+    });
+  }
+
+  /* ============================================================
+     打卡操作
+     ============================================================ */
+
+  /**
+   * 打卡
+   * @param {number} habitId - 习惯ID
+   * @param {HTMLElement} btn - 按钮元素
+   */
+  async function checkinHabit(habitId, btn) {
+    // 防重复提交
+    if (state.checkinIngIds.has(habitId)) return;
+    state.checkinIngIds.add(habitId);
+
+    // 按钮加载态
+    btn.classList.add('btn-loading');
+
+    try {
+      // POST /api/habits/:id/checkin
+      // 返回 { streak, new_badges, points_earned, total_points }
+      const res = await api.post(`/habits/${habitId}/checkin`, {});
+
+      const streak = res.streak || res.current_streak || 0;
+      const newBadges = res.new_badges || res.newBadges || [];
+      const pointsEarned = res.points_earned != null ? res.points_earned : (res.points || 0);
+      const totalPoints = res.total_points != null ? res.total_points : null;
+
+      // 更新本地习惯状态
+      const habit = state.habits.find((h) => h.id === habitId);
+      if (habit) {
+        habit.checked_today = true;
+        habit.isChecked = true;
+        habit.is_checked_today = true;
+        habit.streak = streak;
+        habit.current_streak = streak;
+      }
+
+      // 重新渲染
+      renderHabits();
+
+      // 打卡成功动画（粒子特效）
+      const card = el.habitsList.querySelector(`[data-habit-id="${habitId}"]`);
+      if (card) {
+        card.classList.add('checkin-success');
+        setTimeout(() => card.classList.remove('checkin-success'), 500);
+        burstParticles(card);
+      }
+
+      // 提示成功
+      const msg = pointsEarned > 0
+        ? `打卡成功！获得 ${pointsEarned} 积分${streak > 1 ? `，已连续${streak}天` : ''}`
+        : '打卡成功！';
+      showToast(msg, 'success');
+
+      // 新徽章解锁弹窗
+      if (newBadges.length > 0) {
+        setTimeout(() => showNewBadgeModal(newBadges[0]), 600);
+      }
+
+      // 更新导航栏积分
+      if (totalPoints != null && window.auth) {
+        auth.updateUser({ points: totalPoints });
+        if (window.renderNav) renderNav({ container: '#nav-container' });
+      }
+
+      // 刷新周统计和徽章
+      loadWeekStats();
+      loadBadges();
+    } catch (error) {
+      showToast(error.message || '打卡失败', 'error');
+      btn.classList.remove('btn-loading');
+    } finally {
+      state.checkinIngIds.delete(habitId);
+    }
+  }
+
+  /**
+   * 粒子爆发动画
+   */
+  function burstParticles(anchorEl) {
+    const rect = anchorEl.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    const colors = ['#FFD54F', '#FF8A65', '#5DC7F5', '#7DDBA8', '#B39DDB'];
+
+    for (let i = 0; i < 12; i++) {
+      const particle = document.createElement('div');
+      particle.className = 'checkin-particle';
+      particle.style.left = `${centerX}px`;
+      particle.style.top = `${centerY}px`;
+      particle.style.background = colors[i % colors.length];
+
+      const angle = (Math.PI * 2 * i) / 12;
+      const distance = 60 + Math.random() * 40;
+      particle.style.setProperty('--tx', `${Math.cos(angle) * distance}px`);
+      particle.style.setProperty('--ty', `${Math.sin(angle) * distance}px`);
+
+      document.body.appendChild(particle);
+      setTimeout(() => particle.remove(), 800);
+    }
+  }
+
+  /* ============================================================
+     周统计柱状图
+     ============================================================ */
+
+  /**
+   * 加载周打卡统计
+     */
+  async function loadWeekStats() {
+    try {
+      // 获取当前用户
+      const user = auth.getUser();
+      const childId = user ? user.id : null;
+
+      // GET /api/habits/statistics?child_id=&period=week
+      const res = await api.get('/habits/statistics', {
+        child_id: childId,
+        period: 'week',
+      });
+
+      // 兼容返回格式
+      let stats = [];
+      if (res && Array.isArray(res.stats)) {
+        stats = res.stats;
+      } else if (res && Array.isArray(res.data)) {
+        stats = res.data;
+      } else if (Array.isArray(res)) {
+        stats = res;
+      } else if (res && res.statistics && Array.isArray(res.statistics)) {
+        stats = res.statistics;
+      }
+
+      state.weekStats = stats;
+      renderWeekStats();
+    } catch (error) {
+      // 统计加载失败不影响主功能，静默处理
+      console.warn('周统计加载失败:', error);
+      renderWeekStatsEmpty();
+    }
+  }
+
+  /**
+   * 渲染周统计柱状图
+   */
+  function renderWeekStats() {
+    const today = helpers.getToday();
+    const config = CATEGORY_CONFIG[state.currentCategory] || CATEGORY_CONFIG.study;
+
+    // 生成最近7天数据
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const dateStr = helpers.getDateBefore(i);
+      const stat = state.weekStats.find((s) => {
+        const d = s.date || s.day;
+        return d === dateStr;
+      });
+      const count = stat ? (stat.count || stat.checkin_count || stat.value || 0) : 0;
+      days.push({
+        date: dateStr,
+        count: count,
+        isToday: dateStr === today,
+        weekday: getWeekdayName(dateStr),
+      });
+    }
+
+    // 计算最大值用于柱高比例
+    const maxCount = Math.max(...days.map((d) => d.count), 1);
+
+    // 显示统计周期
+    el.statsPeriod.textContent = `${days[0].weekday} - ${days[6].weekday}`;
+
+    // 渲染柱状图
+    const html = days.map((d) => {
+      const heightPercent = d.count > 0 ? (d.count / maxCount) * 100 : 0;
+      const barClass = d.count > 0
+        ? `chart-bar ${config.barClass} ${d.isToday ? 'today' : ''}`
+        : `chart-bar bar-empty ${d.isToday ? 'today' : ''}`;
+      const valueText = d.count > 0 ? d.count : '';
+      const labelClass = d.isToday ? 'chart-bar-label today-label' : 'chart-bar-label';
+
+      return `
+        <div class="chart-bar-item">
+          <div class="chart-bar-value">${valueText}</div>
+          <div class="${barClass}" style="height: ${heightPercent}%;"></div>
+          <div class="${labelClass}">${d.isToday ? '今天' : d.weekday}</div>
+        </div>
+      `;
+    }).join('');
+
+    el.statsChart.innerHTML = html;
+  }
+
+  /**
+   * 渲染空统计（加载失败时）
+   */
+  function renderWeekStatsEmpty() {
+    const today = helpers.getToday();
+    let html = '';
+    for (let i = 6; i >= 0; i--) {
+      const dateStr = helpers.getDateBefore(i);
+      const isToday = dateStr === today;
+      html += `
+        <div class="chart-bar-item">
+          <div class="chart-bar-value"></div>
+          <div class="chart-bar bar-empty ${isToday ? 'today' : ''}" style="height:4px;"></div>
+          <div class="chart-bar-label ${isToday ? 'today-label' : ''}">${isToday ? '今天' : getWeekdayName(dateStr)}</div>
+        </div>
+      `;
+    }
+    el.statsPeriod.textContent = '本周';
+    el.statsChart.innerHTML = html;
+  }
+
+  /* ============================================================
+     徽章展示
+     ============================================================ */
+
+  /**
+   * 加载徽章数据
+   */
+  async function loadBadges() {
+    try {
+      // 尝试从习惯列表中获取徽章信息，或单独请求
+      // 这里使用预设徽章模板 + 用户解锁状态
+      // GET /api/habits/statistics 获取最大连续天数来判断解锁
+      const user = auth.getUser();
+      const childId = user ? user.id : null;
+
+      let maxStreak = 0;
+      let totalCheckins = 0;
+
+      try {
+        const res = await api.get('/habits/statistics', {
+          child_id: childId,
+          period: 'all',
+        });
+
+        if (res) {
+          maxStreak = res.max_streak || res.maxStreak || 0;
+          totalCheckins = res.total_checkins || res.totalCheckins || 0;
+        }
+      } catch (e) {
+        // 静默处理
+      }
+
+      // 构建徽章列表
+      state.badges = BADGE_TEMPLATES.map((template) => {
+        const unlocked = maxStreak >= template.threshold || totalCheckins >= template.threshold;
+        return { ...template, unlocked };
+      });
+
+      renderBadges();
+    } catch (error) {
+      // 徽章加载失败，使用全部未解锁状态
+      state.badges = BADGE_TEMPLATES.map((t) => ({ ...t, unlocked: false }));
+      renderBadges();
+    }
+  }
+
+  /**
+   * 渲染徽章网格
+   */
+  function renderBadges() {
+    const html = state.badges.map((badge) => {
+      const iconHtml = badge.unlocked
+        ? `<div class="badge-icon">${badge.icon ? `<span style="font-size:28px;">${badge.icon}</span>` : '🏅'}</div>`
+        : `<div class="badge-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="#9E9E9E"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6z"/></svg></div>`;
+
+      return `
+        <div class="badge-item ${badge.unlocked ? 'unlocked' : 'locked'}">
+          ${iconHtml}
+          <div class="badge-name">${esc(badge.name)}</div>
+          <div class="badge-desc">${esc(badge.desc)}</div>
+        </div>
+      `;
+    }).join('');
+
+    el.badgesGrid.innerHTML = html;
+  }
+
+  /**
+   * 新徽章解锁弹窗
+   */
+  function showNewBadgeModal(badge) {
+    const badgeName = badge.name || badge.title || '新徽章';
+    const badgeDesc = badge.desc || badge.description || '';
+    const badgeIcon = badge.icon || '🏅';
+
+    const content = `
+      <div class="new-badge-display">
+        <div class="badge-icon">
+          <span style="font-size:40px;">${badgeIcon}</span>
+        </div>
+        <div class="new-badge-title">🎉 解锁新徽章！</div>
+        <div class="new-badge-title">${esc(badgeName)}</div>
+        <div class="new-badge-desc">${esc(badgeDesc)}</div>
+      </div>
+    `;
+
+    showModal({
+      title: '恭喜获得新徽章',
+      content: content,
+      confirmText: '太棒了',
+      showCancel: false,
+    });
+  }
+
+  /* ============================================================
+     分类切换
+     ============================================================ */
+  function switchCategory(category) {
+    state.currentCategory = category;
+
+    // 更新Tab高亮
+    el.categoryTabs.querySelectorAll('.category-tab').forEach((tab) => {
+      tab.classList.toggle('active', tab.dataset.category === category);
+    });
+
+    // 重新加载该分类的数据
+    loadHabits();
+    loadWeekStats();
+  }
+
+  /* ============================================================
+     初始化
+     ============================================================ */
+  function init() {
+    // 登录校验
+    if (!auth.requireAuth()) return;
+
+    // 渲染导航栏
+    renderNav({ container: '#nav-container' });
+
+    // 分类Tab切换事件
+    el.categoryTabs.querySelectorAll('.category-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        switchCategory(tab.dataset.category);
+      });
+    });
+
+    // 加载初始数据
+    loadHabits();
+    loadWeekStats();
+    loadBadges();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

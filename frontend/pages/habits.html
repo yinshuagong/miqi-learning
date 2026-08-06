@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>好习惯养成 - 米奇学习大闯关</title>
+  <!-- 基础样式系统 -->
+  <link rel="stylesheet" href="../css/base.css">
+  <!-- 组件样式系统 -->
+  <link rel="stylesheet" href="../css/components.css">
+  <!-- 页面专属样式 -->
+  <link rel="stylesheet" href="../css/habits.css">
+</head>
+<body>
+  <!-- 顶部导航栏 -->
+  <div id="nav-container"></div>
+
+  <!-- 主内容区 -->
+  <main class="container habits-main">
+    <!-- 页面标题区 -->
+    <header class="habits-header">
+      <h1 class="habits-title">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#FF8A65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+        </svg>
+        好习惯养成
+      </h1>
+      <p class="habits-subtitle">坚持打卡，养成好习惯，赢取徽章！</p>
+    </header>
+
+    <!-- 分类Tab切换：学习/生活/运动 -->
+    <div class="habits-category-tabs" id="categoryTabs">
+      <button class="category-tab cat-study-tab active" data-category="study">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+        </svg>
+        <span>学习</span>
+      </button>
+      <button class="category-tab cat-life-tab" data-category="life">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <polyline points="9 22 9 12 15 12 15 22"/>
+        </svg>
+        <span>生活</span>
+      </button>
+      <button class="category-tab cat-exercise-tab" data-category="exercise">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="5" r="2"/>
+          <path d="M12 7v5l-3 8M12 12l3 8M8 10l4-3 4 3"/>
+        </svg>
+        <span>运动</span>
+      </button>
+    </div>
+
+    <!-- 周打卡柱状图统计区 -->
+    <div class="habits-stats-card card" id="statsCard">
+      <div class="stats-header">
+        <h3 class="stats-title">本周打卡统计</h3>
+        <span class="stats-period" id="statsPeriod"></span>
+      </div>
+      <!-- 柱状图容器（纯CSS绘制） -->
+      <div class="stats-chart" id="statsChart">
+        <!-- 由 JS 渲染7天柱状图 -->
+      </div>
+    </div>
+
+    <!-- 习惯卡片列表 -->
+    <div class="habits-list" id="habitsList">
+      <!-- 习惯卡片由 JS 渲染 -->
+    </div>
+
+    <!-- 徽章展示区 -->
+    <div class="habits-badges-section" id="badgesSection">
+      <h3 class="badges-section-title">🏅 我的徽章</h3>
+      <div class="badges-grid" id="badgesGrid">
+        <!-- 徽章由 JS 渲染 -->
+      </div>
+    </div>
+  </main>
+
+  <!-- 工具脚本 -->
+  <script src="../js/utils/api.js"></script>
+  <script src="../js/utils/auth.js"></script>
+  <script src="../js/utils/ui.js"></script>
+  <script src="../js/utils/helpers.js"></script>
+  <!-- 组件脚本 -->
+  <script src="../js/components/nav.js"></script>
+  <script src="../js/components/pet-sprite.js"></script>
+  <!-- 页面逻辑 -->
+  <script src="../js/pages/habits.js"></script>
+</body>
+</html>

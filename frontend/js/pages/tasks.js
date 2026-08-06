@@ -1,0 +1,585 @@
+/**
+ * 任务清单页面逻辑 tasks.js
+ * 米奇学习大闯关
+ *
+ * 功能：
+ * 1. 加载任务列表（今日/全部），显示完成状态
+ * 2. 儿童勾选完成任务（调 complete 接口）
+ * 3. 家长新增/编辑/删除任务
+ * 4. 防重复勾选（前端禁用 + 后端校验）
+ * 5. 按日期筛选
+ */
+
+/* eslint-disable */
+
+(function () {
+  'use strict';
+
+  /* ============================================================
+     状态变量
+     ============================================================ */
+  const state = {
+    currentTab: 'today',     // 'today' | 'all'
+    tasks: [],               // 任务列表
+    filterDate: null,        // 筛选日期（全部任务tab用）
+    isParent: false,         // 是否家长角色
+    completingIds: new Set(), // 正在提交完成的任务ID（防重复）
+  };
+
+  /* ============================================================
+     DOM 元素引用
+     ============================================================ */
+  const el = {
+    tasksList: document.getElementById('tasksList'),
+    tabToday: document.getElementById('tabToday'),
+    tabAll: document.getElementById('tabAll'),
+    parentActions: document.getElementById('parentActions'),
+    dateFilter: document.getElementById('dateFilter'),
+    dateFilterInput: document.getElementById('dateFilterInput'),
+    addTaskBtn: document.getElementById('addTaskBtn'),
+    overviewTotal: document.getElementById('overviewTotal'),
+    overviewDone: document.getElementById('overviewDone'),
+    overviewPoints: document.getElementById('overviewPoints'),
+  };
+
+  /* ============================================================
+     工具函数
+     ============================================================ */
+
+  /**
+   * HTML 转义
+   */
+  function esc(str) {
+    if (window.helpers && helpers.escapeHtml) return helpers.escapeHtml(str);
+    if (str == null) return '';
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  /**
+   * 分类中文名映射
+   */
+  function getCategoryName(cat) {
+    const map = { study: '学习', life: '生活', exercise: '运动', other: '其他' };
+    return map[cat] || cat || '其他';
+  }
+
+  /**
+   * 分类 CSS 类名
+   */
+  function getCategoryClass(cat) {
+    const map = { study: 'cat-study', life: 'cat-life', exercise: 'cat-exercise' };
+    return map[cat] || 'cat-study';
+  }
+
+  /**
+   * 重复类型中文名
+   */
+  function getRepeatName(type) {
+    const map = { none: '单次', daily: '每日', weekly: '每周' };
+    return map[type] || '单次';
+  }
+
+  /* ============================================================
+     加载任务列表
+     ============================================================ */
+
+  /**
+   * 加载任务数据
+   */
+  async function loadTasks() {
+    // 显示骨架屏
+    showSkeleton();
+
+    try {
+      const params = {};
+      if (state.currentTab === 'today') {
+        params.date = helpers.getToday();
+      } else if (state.filterDate) {
+        params.date = state.filterDate;
+      }
+
+      // GET /api/tasks?date=&status=
+      const res = await api.get('/tasks', params);
+
+      // 兼容返回格式
+      let tasks = [];
+      if (Array.isArray(res)) {
+        tasks = res;
+      } else if (res && Array.isArray(res.tasks)) {
+        tasks = res.tasks;
+      } else if (res && Array.isArray(res.data)) {
+        tasks = res.data;
+      }
+
+      state.tasks = tasks;
+      renderTasks();
+      updateOverview();
+    } catch (error) {
+      showError(error, loadTasks);
+    }
+  }
+
+  /**
+   * 显示骨架屏
+   */
+  function showSkeleton() {
+    let html = '';
+    for (let i = 0; i < 4; i++) {
+      html += `
+        <div class="task-card">
+          <div class="skeleton skeleton-circle" style="width:28px;height:28px;border-radius:50%;"></div>
+          <div class="task-content" style="flex:1;">
+            <div class="skeleton skeleton-line" style="width:60%;"></div>
+            <div class="skeleton skeleton-line" style="width:90%;height:12px;"></div>
+          </div>
+        </div>
+      `;
+    }
+    el.tasksList.innerHTML = html;
+  }
+
+  /**
+   * 显示错误
+   */
+  function showError(error, onRetry) {
+    const msg = (error && error.message) ? error.message : '加载失败';
+    if (window.ui && ui.showError) {
+      ui.showError(el.tasksList, msg, onRetry);
+    } else {
+      el.tasksList.innerHTML = `<p class="text-danger" style="text-align:center;">${esc(msg)}</p>`;
+    }
+  }
+
+  /* ============================================================
+     渲染任务列表
+     ============================================================ */
+
+  function renderTasks() {
+    if (state.tasks.length === 0) {
+      const msg = state.currentTab === 'today'
+        ? '今日还没有任务，休息一下吧！'
+        : '暂无任务记录';
+      if (window.ui && ui.showEmpty) {
+        ui.showEmpty(el.tasksList, msg);
+      } else {
+        el.tasksList.innerHTML = `<p class="text-light" style="text-align:center;padding:40px;">${msg}</p>`;
+      }
+      return;
+    }
+
+    const html = state.tasks.map((task) => renderTaskCard(task)).join('');
+    el.tasksList.innerHTML = html;
+
+    // 绑定事件
+    bindTaskEvents();
+  }
+
+  /**
+   * 渲染单个任务卡片
+   */
+  function renderTaskCard(task) {
+    const isCompleted = task.completed || task.status === 'completed' || task.is_completed;
+    const taskId = task.id;
+    const title = task.title || task.name || '未命名任务';
+    const desc = task.description || task.desc || '';
+    const points = task.points || 0;
+    const category = task.category || 'other';
+    const repeatType = task.repeat_type || task.repeatType || 'none';
+
+    // 勾选框：家长不可操作，已完成的也不可操作
+    const checkboxDisabled = state.isParent || isCompleted;
+    const checkboxClass = `task-checkbox ${isCompleted ? 'checked' : ''} ${checkboxDisabled ? 'disabled' : ''}`;
+
+    // 家长操作按钮
+    const actionsHtml = state.isParent ? `
+      <div class="task-actions">
+        <button class="task-action-btn edit-btn" data-task-id="${taskId}" title="编辑">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+          </svg>
+        </button>
+        <button class="task-action-btn delete-btn" data-task-id="${taskId}" title="删除">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"/>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+          </svg>
+        </button>
+      </div>
+    ` : '';
+
+    // 完成徽章（仅已完成时显示）
+    const statusBadge = isCompleted ? '<span class="task-status-badge">✓ 已完成</span>' : '';
+
+    return `
+      <div class="task-card ${isCompleted ? 'completed' : ''}" data-task-id="${taskId}">
+        <div class="${checkboxClass}" data-task-id="${taskId}"></div>
+        <div class="task-content">
+          <div class="task-title">${esc(title)}</div>
+          ${desc ? `<div class="task-desc">${esc(desc)}</div>` : ''}
+          <div class="task-meta">
+            ${points > 0 ? `<span class="task-points">⭐ ${points}积分</span>` : ''}
+            <span class="task-category ${getCategoryClass(category)}">${getCategoryName(category)}</span>
+            ${repeatType && repeatType !== 'none' ? `<span class="task-repeat">🔁 ${getRepeatName(repeatType)}</span>` : ''}
+            ${statusBadge}
+          </div>
+        </div>
+        ${actionsHtml}
+      </div>
+    `;
+  }
+
+  /**
+   * 绑定任务卡片事件
+   */
+  function bindTaskEvents() {
+    // 勾选框点击（仅儿童）
+    if (!state.isParent) {
+      el.tasksList.querySelectorAll('.task-checkbox:not(.disabled)').forEach((cb) => {
+        cb.addEventListener('click', () => {
+          const taskId = parseInt(cb.dataset.taskId, 10);
+          completeTask(taskId, cb);
+        });
+      });
+    }
+
+    // 家长编辑/删除按钮
+    if (state.isParent) {
+      el.tasksList.querySelectorAll('.edit-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const taskId = parseInt(btn.dataset.taskId, 10);
+          openEditTaskModal(taskId);
+        });
+      });
+
+      el.tasksList.querySelectorAll('.delete-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const taskId = parseInt(btn.dataset.taskId, 10);
+          confirmDeleteTask(taskId);
+        });
+      });
+    }
+  }
+
+  /* ============================================================
+     完成任务（儿童）
+     ============================================================ */
+
+  /**
+   * 完成任务
+   * @param {number} taskId - 任务ID
+   * @param {HTMLElement} checkboxEl - 勾选框元素
+   */
+  async function completeTask(taskId, checkboxEl) {
+    // 防重复提交
+    if (state.completingIds.has(taskId)) return;
+    state.completingIds.add(taskId);
+
+    // 立即禁用勾选框，防止重复点击
+    checkboxEl.classList.add('disabled');
+
+    try {
+      // POST /api/tasks/:id/complete
+      // 返回 { points_earned, total_points }
+      const res = await api.post(`/tasks/${taskId}/complete`, {});
+
+      const pointsEarned = res.points_earned != null ? res.points_earned : (res.points || 0);
+      const totalPoints = res.total_points != null ? res.total_points : null;
+
+      // 更新本地任务状态
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (task) {
+        task.completed = true;
+        task.status = 'completed';
+        task.is_completed = true;
+      }
+
+      // 重新渲染
+      renderTasks();
+      updateOverview();
+
+      // 积分飞出动画
+      if (pointsEarned > 0) {
+        flyPoints(checkboxEl, pointsEarned);
+      }
+
+      // 提示成功
+      showToast(pointsEarned > 0 ? `完成！获得 ${pointsEarned} 积分` : '任务已完成！', 'success');
+
+      // 更新导航栏积分
+      if (totalPoints != null && window.auth) {
+        auth.updateUser({ points: totalPoints });
+        if (window.renderNav) renderNav({ container: '#nav-container' });
+      }
+    } catch (error) {
+      // 恢复勾选框可点击
+      checkboxEl.classList.remove('disabled');
+      showToast(error.message || '完成任务失败', 'error');
+    } finally {
+      state.completingIds.delete(taskId);
+    }
+  }
+
+  /**
+   * 积分飞出动画
+   */
+  function flyPoints(anchorEl, points) {
+    const rect = anchorEl.getBoundingClientRect();
+    const fly = document.createElement('div');
+    fly.className = 'points-fly';
+    fly.textContent = `+${points}`;
+    fly.style.left = `${rect.left + rect.width / 2}px`;
+    fly.style.top = `${rect.top}px`;
+    document.body.appendChild(fly);
+    setTimeout(() => fly.remove(), 1000);
+  }
+
+  /* ============================================================
+     更新概览
+     ============================================================ */
+  function updateOverview() {
+    const total = state.tasks.length;
+    const done = state.tasks.filter((t) => t.completed || t.status === 'completed' || t.is_completed).length;
+    const pendingPoints = state.tasks
+      .filter((t) => !(t.completed || t.status === 'completed' || t.is_completed))
+      .reduce((sum, t) => sum + (t.points || 0), 0);
+
+    el.overviewTotal.textContent = total;
+    el.overviewDone.textContent = done;
+    el.overviewPoints.textContent = pendingPoints;
+  }
+
+  /* ============================================================
+     家长：新增/编辑任务弹窗
+     ============================================================ */
+
+  /**
+   * 打开新增任务弹窗
+   */
+  function openAddTaskModal() {
+    showTaskFormModal(null);
+  }
+
+  /**
+   * 打开编辑任务弹窗
+   */
+  function openEditTaskModal(taskId) {
+    const task = state.tasks.find((t) => t.id === taskId);
+    if (!task) {
+      showToast('任务不存在', 'error');
+      return;
+    }
+    showTaskFormModal(task);
+  }
+
+  /**
+   * 显示任务表单弹窗（新增/编辑共用）
+   * @param {Object|null} task - 编辑时传入任务对象，新增传 null
+   */
+  function showTaskFormModal(task) {
+    const isEdit = !!task;
+    const title = task?.title || '';
+    const desc = task?.description || task?.desc || '';
+    const points = task?.points || 10;
+    const category = task?.category || 'study';
+    const repeatType = task?.repeat_type || task?.repeatType || 'none';
+
+    const formHtml = `
+      <div class="task-form-group">
+        <label class="task-form-label">任务标题<span class="required">*</span></label>
+        <input type="text" class="input-field" id="formTitle" value="${esc(title)}"
+               placeholder="请输入任务标题" maxlength="50">
+      </div>
+      <div class="task-form-group">
+        <label class="task-form-label">任务描述</label>
+        <textarea class="input-field" id="formDesc" rows="3" maxlength="200"
+                  placeholder="任务详细说明（选填）" style="resize:vertical;min-height:80px;padding:10px 14px;">${esc(desc)}</textarea>
+      </div>
+      <div class="task-form-group">
+        <label class="task-form-label">奖励积分</label>
+        <input type="number" class="input-field" id="formPoints" value="${points}"
+               min="0" max="100" step="5">
+      </div>
+      <div class="task-form-group">
+        <label class="task-form-label">分类</label>
+        <div class="category-chips" id="formCategoryChips">
+          <span class="category-chip ${category === 'study' ? 'active' : ''}" data-value="study">📚 学习</span>
+          <span class="category-chip ${category === 'life' ? 'active' : ''}" data-value="life">🏠 生活</span>
+          <span class="category-chip ${category === 'exercise' ? 'active' : ''}" data-value="exercise">🏃 运动</span>
+          <span class="category-chip ${category === 'other' ? 'active' : ''}" data-value="other">📌 其他</span>
+        </div>
+      </div>
+      <div class="task-form-group">
+        <label class="task-form-label">重复类型</label>
+        <div class="repeat-select-group" id="formRepeatGroup">
+          <div class="repeat-option ${repeatType === 'none' ? 'active' : ''}" data-value="none">单次</div>
+          <div class="repeat-option ${repeatType === 'daily' ? 'active' : ''}" data-value="daily">每日</div>
+          <div class="repeat-option ${repeatType === 'weekly' ? 'active' : ''}" data-value="weekly">每周</div>
+        </div>
+      </div>
+    `;
+
+    showModal({
+      title: isEdit ? '编辑任务' : '新增任务',
+      content: formHtml,
+      confirmText: isEdit ? '保存' : '创建',
+      onConfirm: () => submitTaskForm(task),
+    });
+
+    // 绑定分类芯片选择
+    setTimeout(() => {
+      document.querySelectorAll('#formCategoryChips .category-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          document.querySelectorAll('#formCategoryChips .category-chip').forEach((c) => c.classList.remove('active'));
+          chip.classList.add('active');
+        });
+      });
+
+      // 绑定重复类型选择
+      document.querySelectorAll('#formRepeatGroup .repeat-option').forEach((opt) => {
+        opt.addEventListener('click', () => {
+          document.querySelectorAll('#formRepeatGroup .repeat-option').forEach((o) => o.classList.remove('active'));
+          opt.classList.add('active');
+        });
+      });
+    }, 50);
+  }
+
+  /**
+   * 提交任务表单
+   */
+  async function submitTaskForm(task) {
+    const title = document.getElementById('formTitle').value.trim();
+    const desc = document.getElementById('formDesc').value.trim();
+    const points = parseInt(document.getElementById('formPoints').value, 10) || 0;
+    const categoryEl = document.querySelector('#formCategoryChips .category-chip.active');
+    const repeatEl = document.querySelector('#formRepeatGroup .repeat-option.active');
+
+    if (!title) {
+      showToast('请输入任务标题', 'error');
+      return;
+    }
+
+    const data = {
+      title,
+      description: desc || undefined,
+      points,
+      category: categoryEl ? categoryEl.dataset.value : 'study',
+      repeat_type: repeatEl ? repeatEl.dataset.value : 'none',
+    };
+
+    const isEdit = !!task;
+    showLoading(isEdit ? '保存中...' : '创建中...');
+
+    try {
+      if (isEdit) {
+        // PUT /api/tasks/:id
+        await api.put(`/tasks/${task.id}`, data);
+        showToast('任务已更新', 'success');
+      } else {
+        // POST /api/tasks
+        await api.post('/tasks', data);
+        showToast('任务创建成功', 'success');
+      }
+      // 重新加载列表
+      loadTasks();
+    } catch (error) {
+      showToast(error.message || '操作失败', 'error');
+    } finally {
+      hideLoading();
+    }
+  }
+
+  /**
+   * 确认删除任务
+   */
+  function confirmDeleteTask(taskId) {
+    showModal({
+      title: '删除任务',
+      content: '<p style="text-align:center;">确定要删除这个任务吗？此操作不可撤销。</p>',
+      confirmText: '删除',
+      onConfirm: () => deleteTask(taskId),
+    });
+  }
+
+  /**
+   * 删除任务
+   */
+  async function deleteTask(taskId) {
+    showLoading('删除中...');
+    try {
+      // DELETE /api/tasks/:id
+      await api.del(`/tasks/${taskId}`);
+      showToast('任务已删除', 'success');
+      loadTasks();
+    } catch (error) {
+      showToast(error.message || '删除失败', 'error');
+    } finally {
+      hideLoading();
+    }
+  }
+
+  /* ============================================================
+     Tab 切换
+     ============================================================ */
+  function switchTab(tab) {
+    state.currentTab = tab;
+    el.tabToday.classList.toggle('active', tab === 'today');
+    el.tabAll.classList.toggle('active', tab === 'all');
+
+    // 日期筛选仅"全部"tab显示
+    el.dateFilter.classList.toggle('hidden', tab !== 'all');
+
+    loadTasks();
+  }
+
+  /* ============================================================
+     初始化
+     ============================================================ */
+  function init() {
+    // 登录校验
+    if (!auth.requireAuth()) return;
+
+    // 判断角色
+    state.isParent = auth.isParent();
+
+    // 渲染导航栏
+    renderNav({ container: '#nav-container' });
+
+    // 家长显示操作区
+    if (state.isParent) {
+      el.parentActions.classList.remove('hidden');
+    }
+
+    // 初始化日期筛选为今天
+    el.dateFilterInput.value = helpers.getToday();
+    state.filterDate = helpers.getToday();
+
+    // Tab 切换事件
+    el.tabToday.addEventListener('click', () => switchTab('today'));
+    el.tabAll.addEventListener('click', () => switchTab('all'));
+
+    // 日期筛选事件
+    el.dateFilterInput.addEventListener('change', () => {
+      state.filterDate = el.dateFilterInput.value;
+      loadTasks();
+    });
+
+    // 新增任务按钮
+    if (el.addTaskBtn) {
+      el.addTaskBtn.addEventListener('click', openAddTaskModal);
+    }
+
+    // 加载任务
+    loadTasks();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

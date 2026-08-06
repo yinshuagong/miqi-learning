@@ -1,0 +1,398 @@
+// 学习报告控制器
+// 处理每日/每周学习报告、错题统计、薄弱知识点分析
+// 数据均从 question_attempts / task_completions / habit_checkins 等明细表实时聚合
+
+import { pool } from '../config/database.js';
+import {
+  NotFoundError,
+  ForbiddenError,
+  ValidationError,
+} from '../middleware/errorHandler.js';
+
+// 答题积分估算：每答对一题奖励的积分（与 questions.points 默认 10 对齐，这里取均值估算）
+const POINTS_PER_CORRECT = 10;
+// 学习时长估算：每道题约 2 分钟
+const MINUTES_PER_QUESTION = 2;
+
+/**
+ * 工具函数：将任意输入规范化为 YYYY-MM-DD 格式的日期字符串
+ * 不合法时抛出 ValidationError
+ *
+ * @param {string|undefined} input - 输入日期字符串
+ * @returns {string} YYYY-MM-DD 格式日期
+ */
+const normalizeDate = (input) => {
+  if (!input) {
+    return new Date().toISOString().slice(0, 10);
+  }
+  const date = new Date(input);
+  if (Number.isNaN(date.getTime())) {
+    throw new ValidationError('日期格式无效，请使用 YYYY-MM-DD', 'INVALID_DATE');
+  }
+  return date.toISOString().slice(0, 10);
+};
+
+/**
+ * 校验家长是否拥有对该儿童的访问权限
+ * 查询 parent_children 关系表，若不存在关系则抛出 ForbiddenError
+ *
+ * @param {number} parentId - 家长用户 ID
+ * @param {number} childId  - 儿童 ID
+ * @returns {Promise<void>}
+ */
+const assertParentOwnsChild = async (parentId, childId) => {
+  const result = await pool.query(
+    'SELECT id FROM parent_children WHERE parent_id = $1 AND child_id = $2',
+    [parentId, childId]
+  );
+  if (result.rows.length === 0) {
+    throw new ForbiddenError('无权查看该儿童的数据', 'CHILD_NOT_BOUND');
+  }
+};
+
+/**
+ * 获取家长绑定的所有儿童 ID 列表
+ *
+ * @param {number} parentId - 家长用户 ID
+ * @returns {Promise<number[]>} 儿童 ID 数组
+ */
+const getParentChildren = async (parentId) => {
+  const result = await pool.query(
+    'SELECT child_id FROM parent_children WHERE parent_id = $1 ORDER BY child_id',
+    [parentId]
+  );
+  return result.rows.map((row) => row.child_id);
+};
+
+/**
+ * 聚合某儿童某一天的学习数据
+ * 从 question_attempts / task_completions / habit_checkins 三张明细表实时统计
+ * 不依赖 learning_reports 物化表（保证数据始终最新）
+ *
+ * @param {number} childId - 儿童 ID
+ * @param {string} date    - YYYY-MM-DD 日期
+ * @returns {Promise<object>} 当日报告对象
+ */
+const aggregateDailyData = async (childId, date) => {
+  // 1. 答题数据：当天总答题数 + 正确数
+  const attemptResult = await pool.query(
+    `SELECT
+       COUNT(*)::int AS questions_answered,
+       COUNT(*) FILTER (WHERE is_correct = true)::int AS correct_count
+     FROM question_attempts
+     WHERE child_id = $1
+       AND attempted_at::date = $2`,
+    [childId, date]
+  );
+
+  // 2. 任务完成数据：当天完成任务数 + 获得积分
+  const taskResult = await pool.query(
+    `SELECT
+       COUNT(*)::int AS tasks_completed,
+       COALESCE(SUM(points_earned), 0)::int AS task_points
+     FROM task_completions
+     WHERE child_id = $1
+       AND completed_date = $2`,
+    [childId, date]
+  );
+
+  // 3. 习惯打卡数：当天打卡数
+  const habitResult = await pool.query(
+    `SELECT COUNT(*)::int AS habits_checked
+     FROM habit_checkins
+     WHERE child_id = $1
+       AND checkin_date = $2`,
+    [childId, date]
+  );
+
+  const questionsAnswered = attemptResult.rows[0].questions_answered || 0;
+  const correctCount = attemptResult.rows[0].correct_count || 0;
+  const tasksCompleted = taskResult.rows[0].tasks_completed || 0;
+  const taskPoints = taskResult.rows[0].task_points || 0;
+  const habitsChecked = habitResult.rows[0].habits_checked || 0;
+
+  // 估算学习时长：答题数 * 每题分钟数
+  const studyMinutes = questionsAnswered * MINUTES_PER_QUESTION;
+  // 估算获得积分：任务积分 + 正确答题积分
+  const pointsEarned = taskPoints + correctCount * POINTS_PER_CORRECT;
+
+  return {
+    child_id: childId,
+    report_date: date,
+    study_minutes: studyMinutes,
+    questions_answered: questionsAnswered,
+    correct_count: correctCount,
+    accuracy: questionsAnswered > 0
+      ? Number(((correctCount / questionsAnswered) * 100).toFixed(1))
+      : 0,
+    points_earned: pointsEarned,
+    tasks_completed: tasksCompleted,
+    habits_checked: habitsChecked,
+  };
+};
+
+/**
+ * GET /api/reports/daily — 每日学习报告
+ *
+ * query: ?date=YYYY-MM-DD（默认今天）, ?child_id=<int>（家长可指定）
+ * 儿童只能看自己的报告
+ * 家长可指定 child_id 查看绑定儿童，不指定则返回所有绑定儿童的报告数组
+ *
+ * 响应:
+ *   指定单个儿童 / 儿童自身: { success: true, data: { report: {...} } }
+ *   家长不指定 child_id:    { success: true, data: { reports: [...] } }
+ */
+export const getDailyReport = async (req, res, next) => {
+  try {
+    const { role, id: userId } = req.user;
+    const date = normalizeDate(req.query.date);
+
+    if (role === 'child') {
+      // 儿童：只看自己
+      const report = await aggregateDailyData(userId, date);
+      return res.json({ success: true, data: { report } });
+    }
+
+    // 家长视角
+    const childIdParam = req.query.child_id;
+    if (childIdParam !== undefined) {
+      // 指定了 child_id：校验权限后返回单个儿童报告
+      const childId = parseInt(childIdParam, 10);
+      if (Number.isNaN(childId) || childId <= 0) {
+        throw new ValidationError('child_id 必须为正整数', 'INVALID_CHILD_ID');
+      }
+      await assertParentOwnsChild(userId, childId);
+      const report = await aggregateDailyData(childId, date);
+      return res.json({ success: true, data: { report } });
+    }
+
+    // 未指定 child_id：返回所有绑定儿童的汇总
+    const childIds = await getParentChildren(userId);
+    if (childIds.length === 0) {
+      return res.json({ success: true, data: { reports: [] } });
+    }
+
+    const reports = await Promise.all(
+      childIds.map((cid) => aggregateDailyData(cid, date))
+    );
+
+    return res.json({ success: true, data: { reports } });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * 获取错题统计：按科目分组统计错题总数和已掌握数
+ * 统计范围：该儿童的所有错题记录
+ *
+ * @param {number} childId - 儿童 ID
+ * @returns {Promise<Array>} 错题统计数组 [{ subject_id, subject_name, wrong_count, mastered_count }]
+ */
+const getWrongQuestionStats = async (childId) => {
+  const result = await pool.query(
+    `SELECT
+       s.id AS subject_id,
+       s.name AS subject_name,
+       COUNT(w.id)::int AS wrong_count,
+       COUNT(w.id) FILTER (WHERE w.is_mastered = true)::int AS mastered_count
+     FROM wrong_questions w
+     JOIN questions q ON q.id = w.question_id
+     LEFT JOIN subjects s ON s.id = q.subject_id
+     WHERE w.child_id = $1
+     GROUP BY s.id, s.name
+     ORDER BY wrong_count DESC`,
+    [childId]
+  );
+  return result.rows;
+};
+
+/**
+ * 获取薄弱知识点：错题最多的前 5 个知识点
+ * JOIN topics + subjects 获取知识点与科目名称
+ *
+ * @param {number} childId - 儿童 ID
+ * @returns {Promise<Array>} 薄弱知识点数组 [{ topic_id, topic_name, subject_name, wrong_count, mastered_count }]
+ */
+const getWeakTopics = async (childId) => {
+  const result = await pool.query(
+    `SELECT
+       t.id AS topic_id,
+       t.name AS topic_name,
+       s.name AS subject_name,
+       COUNT(w.id)::int AS wrong_count,
+       COUNT(w.id) FILTER (WHERE w.is_mastered = true)::int AS mastered_count,
+       COUNT(w.id) FILTER (WHERE w.is_mastered = false)::int AS unmastered_count
+     FROM wrong_questions w
+     JOIN questions q ON q.id = w.question_id
+     LEFT JOIN topics t ON t.id = q.topic_id
+     LEFT JOIN subjects s ON s.id = t.subject_id
+     WHERE w.child_id = $1
+       AND t.id IS NOT NULL
+     GROUP BY t.id, t.name, s.name
+     ORDER BY wrong_count DESC, unmastered_count DESC
+     LIMIT 5`,
+    [childId]
+  );
+  return result.rows;
+};
+
+/**
+ * 获取习惯打卡连续天数：每个习惯的连续打卡数
+ * 从今天往前推算连续打卡记录
+ *
+ * @param {number} childId - 儿童 ID
+ * @returns {Promise<Array>} 习惯连续天数数组 [{ habit_id, habit_name, streak_days }]
+ */
+const getHabitStreaks = async (childId) => {
+  // 先获取该儿童打卡过的所有习惯
+  const habitsResult = await pool.query(
+    `SELECT DISTINCT h.id AS habit_id, h.name AS habit_name
+     FROM habit_checkins hc
+     JOIN habits h ON h.id = hc.habit_id
+     WHERE hc.child_id = $1
+     ORDER BY h.id`,
+    [childId]
+  );
+
+  const streaks = [];
+  for (const habit of habitsResult.rows) {
+    // 获取该习惯的所有打卡日期，降序排列
+    const checkinsResult = await pool.query(
+      `SELECT checkin_date::text
+       FROM habit_checkins
+       WHERE child_id = $1 AND habit_id = $2
+       ORDER BY checkin_date DESC`,
+      [childId, habit.habit_id]
+    );
+
+    // 从今天（或最近一天）开始往前推算连续天数
+    let streak = 0;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    for (const row of checkinsResult.rows) {
+      const expectedDate = new Date(today);
+      expectedDate.setDate(expectedDate.getDate() - streak);
+      const checkinDate = new Date(row.checkin_date);
+      checkinDate.setHours(0, 0, 0, 0);
+
+      if (checkinDate.getTime() === expectedDate.getTime()) {
+        streak += 1;
+      } else {
+        break;
+      }
+    }
+
+    streaks.push({
+      habit_id: habit.habit_id,
+      habit_name: habit.habit_name,
+      streak_days: streak,
+    });
+  }
+
+  return streaks;
+};
+
+/**
+ * 获取宠物成长状态：当前等级和经验
+ *
+ * @param {number} childId - 儿童 ID
+ * @returns {Promise<object|null>} 宠物状态对象
+ */
+const getPetStatus = async (childId) => {
+  const result = await pool.query(
+    `SELECT name, level, exp, hunger, mood
+     FROM pets
+     WHERE child_id = $1`,
+    [childId]
+  );
+  return result.rows.length > 0 ? result.rows[0] : null;
+};
+
+/**
+ * GET /api/reports/weekly — 每周学习报告
+ *
+ * query: ?child_id=<int>（家长可指定）
+ * 儿童只能看自己的周报
+ * 家长可指定 child_id 查看绑定儿童的周报
+ *
+ * 响应:
+ *   { success: true, data: {
+ *       daily_reports: [...],        // 近 7 天每天的汇总数据
+ *       wrong_question_stats: [...], // 按科目分组的错题统计
+ *       weak_topics: [...],          // 薄弱知识点（前 5）
+ *       habit_streaks: [...],        // 习惯连续打卡天数
+ *       pet_status: {...}            // 宠物成长状态
+ *   } }
+ */
+export const getWeeklyReport = async (req, res, next) => {
+  try {
+    const { role, id: userId } = req.user;
+
+    // 确定目标儿童 ID
+    let childId;
+    if (role === 'child') {
+      childId = userId;
+    } else {
+      // 家长视角
+      const childIdParam = req.query.child_id;
+      if (childIdParam === undefined) {
+        throw new ValidationError(
+          '家长查看周报时必须指定 child_id',
+          'CHILD_ID_REQUIRED'
+        );
+      }
+      childId = parseInt(childIdParam, 10);
+      if (Number.isNaN(childId) || childId <= 0) {
+        throw new ValidationError('child_id 必须为正整数', 'INVALID_CHILD_ID');
+      }
+      await assertParentOwnsChild(userId, childId);
+    }
+
+    // 计算近 7 天日期列表（含今天，最早日期在前）
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const dailyReports = [];
+    const dateList = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      const dateStr = d.toISOString().slice(0, 10);
+      dateList.push(dateStr);
+    }
+
+    // 并发聚合 7 天数据
+    const reportPromises = dateList.map((dateStr) =>
+      aggregateDailyData(childId, dateStr)
+    );
+    dailyReports.push(...(await Promise.all(reportPromises)));
+
+    // 并发获取错题统计、薄弱知识点、习惯连续天数、宠物状态
+    const [wrongQuestionStats, weakTopics, habitStreaks, petStatus] =
+      await Promise.all([
+        getWrongQuestionStats(childId),
+        getWeakTopics(childId),
+        getHabitStreaks(childId),
+        getPetStatus(childId),
+      ]);
+
+    return res.json({
+      success: true,
+      data: {
+        daily_reports: dailyReports,
+        wrong_question_stats: wrongQuestionStats,
+        weak_topics: weakTopics,
+        habit_streaks: habitStreaks,
+        pet_status: petStatus,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export default {
+  getDailyReport,
+  getWeeklyReport,
+};

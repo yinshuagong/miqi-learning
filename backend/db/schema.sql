@@ -1,0 +1,340 @@
+-- ============================================================================
+-- 米奇学习大闯关 - 数据库建表脚本
+-- Database: PostgreSQL 16
+-- 
+-- 本脚本创建「米奇学习大闯关」应用所需的全部数据表，包含：
+--   1. 用户与关系      (users, parent_children)
+--   2. 科目与知识点    (subjects, topics)
+--   3. 题库与答题记录  (questions, question_attempts, wrong_questions)
+--   4. 学习任务        (tasks, task_completions)
+--   5. 习惯打卡        (habits, habit_checkins)
+--   6. 宠物系统        (pets, pet_items, pet_purchases)
+--   7. 徽章系统        (badges, user_badges)
+--   8. 学习报告        (learning_reports)
+--   9. 系统设置        (system_settings)
+--
+-- 所有表均包含 created_at / updated_at 时间戳字段。
+-- 表名与字段名统一使用 snake_case 命名规范。
+-- ============================================================================
+
+-- 扩展：uuid-ossp（提供 uuid 生成函数，供应用层按需使用）
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- ----------------------------------------------------------------------------
+-- 1. users - 家长和儿童账号
+-- ----------------------------------------------------------------------------
+CREATE TABLE users (
+    id              SERIAL PRIMARY KEY,
+    username        VARCHAR(50) UNIQUE NOT NULL,
+    password_hash   VARCHAR(255) NOT NULL,
+    role            VARCHAR(10) NOT NULL CHECK (role IN ('parent', 'child')),
+    nickname        VARCHAR(50),
+    avatar_color    VARCHAR(7) DEFAULT '#5DC7F5',
+    grade_level     INT CHECK (grade_level BETWEEN 1 AND 6),
+    points          INT DEFAULT 0,
+    is_active       BOOLEAN DEFAULT true,
+    created_at      TIMESTAMP DEFAULT NOW(),
+    updated_at      TIMESTAMP DEFAULT NOW()
+);
+
+-- ----------------------------------------------------------------------------
+-- 2. parent_children - 家长与儿童关系
+-- ----------------------------------------------------------------------------
+CREATE TABLE parent_children (
+    id          SERIAL PRIMARY KEY,
+    parent_id   INT REFERENCES users(id) ON DELETE CASCADE,
+    child_id    INT REFERENCES users(id) ON DELETE CASCADE,
+    created_at  TIMESTAMP DEFAULT NOW(),
+    updated_at  TIMESTAMP DEFAULT NOW(),
+    UNIQUE(parent_id, child_id)
+);
+
+-- ----------------------------------------------------------------------------
+-- 3. subjects - 科目
+-- ----------------------------------------------------------------------------
+CREATE TABLE subjects (
+    id          SERIAL PRIMARY KEY,
+    name        VARCHAR(50) NOT NULL,
+    icon        VARCHAR(100),
+    sort_order  INT DEFAULT 0,
+    created_at  TIMESTAMP DEFAULT NOW(),
+    updated_at  TIMESTAMP DEFAULT NOW()
+);
+
+-- ----------------------------------------------------------------------------
+-- 4. topics - 知识点
+-- ----------------------------------------------------------------------------
+CREATE TABLE topics (
+    id           SERIAL PRIMARY KEY,
+    subject_id   INT REFERENCES subjects(id) ON DELETE CASCADE,
+    name         VARCHAR(100) NOT NULL,
+    grade_level  INT CHECK (grade_level BETWEEN 1 AND 6),
+    created_at   TIMESTAMP DEFAULT NOW(),
+    updated_at   TIMESTAMP DEFAULT NOW()
+);
+
+-- ----------------------------------------------------------------------------
+-- 5. questions - 题库
+--    content: 题目结构 JSONB（如选择题 {question, options:[...]}）
+--    answer:  正确答案 JSONB
+-- ----------------------------------------------------------------------------
+CREATE TABLE questions (
+    id           SERIAL PRIMARY KEY,
+    subject_id   INT REFERENCES subjects(id),
+    topic_id     INT REFERENCES topics(id) ON DELETE SET NULL,
+    grade_level  INT CHECK (grade_level BETWEEN 1 AND 6),
+    difficulty   VARCHAR(10) CHECK (difficulty IN ('basic', 'challenge')),
+    type         VARCHAR(20) NOT NULL CHECK (type IN ('single_choice', 'true_false', 'fill_blank', 'matching', 'reading', 'dictation', 'speaking')),
+    content      JSONB NOT NULL,
+    answer       JSONB NOT NULL,
+    explanation  TEXT,
+    points       INT DEFAULT 10,
+    is_active    BOOLEAN DEFAULT true,
+    created_at   TIMESTAMP DEFAULT NOW(),
+    updated_at   TIMESTAMP DEFAULT NOW()
+);
+
+-- ----------------------------------------------------------------------------
+-- 6. question_attempts - 答题记录
+-- ----------------------------------------------------------------------------
+CREATE TABLE question_attempts (
+    id               SERIAL PRIMARY KEY,
+    question_id      INT REFERENCES questions(id) ON DELETE CASCADE,
+    child_id         INT REFERENCES users(id) ON DELETE CASCADE,
+    submitted_answer JSONB,
+    is_correct       BOOLEAN,
+    attempted_at     TIMESTAMP DEFAULT NOW(),
+    created_at       TIMESTAMP DEFAULT NOW(),
+    updated_at       TIMESTAMP DEFAULT NOW()
+);
+
+-- ----------------------------------------------------------------------------
+-- 7. wrong_questions - 错题记录
+-- ----------------------------------------------------------------------------
+CREATE TABLE wrong_questions (
+    id                SERIAL PRIMARY KEY,
+    question_id       INT REFERENCES questions(id) ON DELETE CASCADE,
+    child_id          INT REFERENCES users(id) ON DELETE CASCADE,
+    source            VARCHAR(10) DEFAULT 'auto' CHECK (source IN ('auto', 'manual')),
+    error_date        DATE NOT NULL DEFAULT CURRENT_DATE,
+    review_count      INT DEFAULT 0,
+    next_review_date  DATE,
+    is_mastered       BOOLEAN DEFAULT false,
+    mastery_level     INT DEFAULT 0,
+    created_at        TIMESTAMP DEFAULT NOW(),
+    updated_at        TIMESTAMP DEFAULT NOW()
+);
+
+-- ----------------------------------------------------------------------------
+-- 8. tasks - 学习任务
+-- ----------------------------------------------------------------------------
+CREATE TABLE tasks (
+    id           SERIAL PRIMARY KEY,
+    parent_id    INT REFERENCES users(id) ON DELETE CASCADE,
+    title        VARCHAR(200) NOT NULL,
+    description  TEXT,
+    points       INT DEFAULT 5,
+    repeat_type  VARCHAR(10) DEFAULT 'daily' CHECK (repeat_type IN ('daily', 'once')),
+    category     VARCHAR(50) DEFAULT 'study',
+    is_active    BOOLEAN DEFAULT true,
+    created_at   TIMESTAMP DEFAULT NOW(),
+    updated_at   TIMESTAMP DEFAULT NOW()
+);
+
+-- ----------------------------------------------------------------------------
+-- 9. task_completions - 任务完成记录
+--    UNIQUE(task_id, child_id, completed_date) 防止同一天重复领取
+-- ----------------------------------------------------------------------------
+CREATE TABLE task_completions (
+    id             SERIAL PRIMARY KEY,
+    task_id        INT REFERENCES tasks(id) ON DELETE CASCADE,
+    child_id       INT REFERENCES users(id) ON DELETE CASCADE,
+    completed_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    points_earned  INT NOT NULL,
+    created_at     TIMESTAMP DEFAULT NOW(),
+    updated_at     TIMESTAMP DEFAULT NOW(),
+    UNIQUE(task_id, child_id, completed_date)
+);
+
+-- ----------------------------------------------------------------------------
+-- 10. habits - 习惯项目
+-- ----------------------------------------------------------------------------
+CREATE TABLE habits (
+    id          SERIAL PRIMARY KEY,
+    name        VARCHAR(100) NOT NULL,
+    category    VARCHAR(10) NOT NULL CHECK (category IN ('study', 'life', 'sport')),
+    icon        VARCHAR(100),
+    description TEXT,
+    sort_order  INT DEFAULT 0,
+    created_at  TIMESTAMP DEFAULT NOW(),
+    updated_at  TIMESTAMP DEFAULT NOW()
+);
+
+-- ----------------------------------------------------------------------------
+-- 11. habit_checkins - 习惯打卡记录
+--     UNIQUE(habit_id, child_id, checkin_date) 防止重复打卡
+-- ----------------------------------------------------------------------------
+CREATE TABLE habit_checkins (
+    id           SERIAL PRIMARY KEY,
+    habit_id     INT REFERENCES habits(id) ON DELETE CASCADE,
+    child_id     INT REFERENCES users(id) ON DELETE CASCADE,
+    checkin_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    created_at   TIMESTAMP DEFAULT NOW(),
+    updated_at   TIMESTAMP DEFAULT NOW(),
+    UNIQUE(habit_id, child_id, checkin_date)
+);
+
+-- ----------------------------------------------------------------------------
+-- 12. pets - 宠物状态
+--     child_id UNIQUE：一个儿童对应一只宠物
+-- ----------------------------------------------------------------------------
+CREATE TABLE pets (
+    id                   SERIAL PRIMARY KEY,
+    child_id             INT REFERENCES users(id) ON DELETE CASCADE UNIQUE,
+    name                 VARCHAR(50) DEFAULT '小奇',
+    level                INT DEFAULT 1,
+    exp                  INT DEFAULT 0,
+    hunger               INT DEFAULT 80 CHECK (hunger BETWEEN 0 AND 100),
+    mood                 INT DEFAULT 80 CHECK (mood BETWEEN 0 AND 100),
+    today_interactions   INT DEFAULT 0,
+    last_interaction_date DATE DEFAULT CURRENT_DATE,
+    last_updated         TIMESTAMP DEFAULT NOW(),
+    created_at           TIMESTAMP DEFAULT NOW(),
+    updated_at           TIMESTAMP DEFAULT NOW()
+);
+
+-- ----------------------------------------------------------------------------
+-- 13. pet_items - 宠物商品
+-- ----------------------------------------------------------------------------
+CREATE TABLE pet_items (
+    id          SERIAL PRIMARY KEY,
+    name        VARCHAR(100) NOT NULL,
+    type        VARCHAR(20) NOT NULL CHECK (type IN ('food', 'skin', 'accessory')),
+    price       INT NOT NULL,
+    description TEXT,
+    min_level   INT DEFAULT 1,
+    effect      JSONB,
+    icon_color  VARCHAR(7),
+    is_active   BOOLEAN DEFAULT true,
+    created_at  TIMESTAMP DEFAULT NOW(),
+    updated_at  TIMESTAMP DEFAULT NOW()
+);
+
+-- ----------------------------------------------------------------------------
+-- 14. pet_purchases - 购买记录
+-- ----------------------------------------------------------------------------
+CREATE TABLE pet_purchases (
+    id           SERIAL PRIMARY KEY,
+    child_id     INT REFERENCES users(id) ON DELETE CASCADE,
+    item_id      INT REFERENCES pet_items(id) ON DELETE CASCADE,
+    is_equipped  BOOLEAN DEFAULT false,
+    purchased_at TIMESTAMP DEFAULT NOW(),
+    created_at   TIMESTAMP DEFAULT NOW(),
+    updated_at   TIMESTAMP DEFAULT NOW()
+);
+
+-- ----------------------------------------------------------------------------
+-- 15. badges - 徽章
+-- ----------------------------------------------------------------------------
+CREATE TABLE badges (
+    id                SERIAL PRIMARY KEY,
+    name              VARCHAR(100) NOT NULL,
+    description       TEXT,
+    icon              VARCHAR(100),
+    requirement_type  VARCHAR(50) NOT NULL,
+    requirement_value INT NOT NULL,
+    points_reward     INT DEFAULT 20,
+    created_at        TIMESTAMP DEFAULT NOW(),
+    updated_at        TIMESTAMP DEFAULT NOW()
+);
+
+-- ----------------------------------------------------------------------------
+-- 16. user_badges - 用户徽章
+--     UNIQUE(child_id, badge_id) 防止重复授予同一徽章
+-- ----------------------------------------------------------------------------
+CREATE TABLE user_badges (
+    id        SERIAL PRIMARY KEY,
+    child_id  INT REFERENCES users(id) ON DELETE CASCADE,
+    badge_id  INT REFERENCES badges(id) ON DELETE CASCADE,
+    earned_at TIMESTAMP DEFAULT NOW(),
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW(),
+    UNIQUE(child_id, badge_id)
+);
+
+-- ----------------------------------------------------------------------------
+-- 17. learning_reports - 学习报告
+--     UNIQUE(child_id, report_date) 每天每儿童一份报告
+-- ----------------------------------------------------------------------------
+CREATE TABLE learning_reports (
+    id                 SERIAL PRIMARY KEY,
+    child_id           INT REFERENCES users(id) ON DELETE CASCADE,
+    report_date        DATE NOT NULL,
+    study_minutes      INT DEFAULT 0,
+    questions_answered INT DEFAULT 0,
+    correct_count      INT DEFAULT 0,
+    points_earned      INT DEFAULT 0,
+    tasks_completed    INT DEFAULT 0,
+    habits_checked     INT DEFAULT 0,
+    created_at         TIMESTAMP DEFAULT NOW(),
+    updated_at         TIMESTAMP DEFAULT NOW(),
+    UNIQUE(child_id, report_date)
+);
+
+-- ----------------------------------------------------------------------------
+-- 18. system_settings - 系统设置
+--     UNIQUE(parent_id, setting_key) 每个家长每个设置键唯一
+-- ----------------------------------------------------------------------------
+CREATE TABLE system_settings (
+    id            SERIAL PRIMARY KEY,
+    parent_id     INT REFERENCES users(id) ON DELETE CASCADE,
+    setting_key   VARCHAR(100) NOT NULL,
+    setting_value TEXT,
+    created_at    TIMESTAMP DEFAULT NOW(),
+    updated_at    TIMESTAMP DEFAULT NOW(),
+    UNIQUE(parent_id, setting_key)
+);
+
+-- ============================================================================
+-- 索引
+-- ============================================================================
+CREATE INDEX idx_questions_subject          ON questions(subject_id);
+CREATE INDEX idx_questions_grade            ON questions(grade_level);
+CREATE INDEX idx_wrong_questions_child      ON wrong_questions(child_id);
+CREATE INDEX idx_wrong_questions_review     ON wrong_questions(next_review_date) WHERE is_mastered = false;
+CREATE INDEX idx_task_completions_child     ON task_completions(child_id);
+CREATE INDEX idx_habit_checkins_child       ON habit_checkins(child_id);
+CREATE INDEX idx_question_attempts_child   ON question_attempts(child_id);
+
+-- ----------------------------------------------------------------------------
+-- 19. reward_items - 家长自定义积分兑换奖励
+--    家长创建，儿童用积分兑换（如"兑换30分钟动画片"）
+-- ----------------------------------------------------------------------------
+CREATE TABLE reward_items (
+    id          SERIAL PRIMARY KEY,
+    parent_id   INT REFERENCES users(id) ON DELETE CASCADE,
+    title       VARCHAR(100) NOT NULL,
+    description TEXT,
+    points      INT NOT NULL CHECK (points >= 1),
+    icon        VARCHAR(10) DEFAULT '🎁',
+    is_active   BOOLEAN DEFAULT true,
+    created_at  TIMESTAMP DEFAULT NOW(),
+    updated_at  TIMESTAMP DEFAULT NOW()
+);
+
+-- ----------------------------------------------------------------------------
+-- 20. reward_redemptions - 兑换记录
+--    status: pending(待兑现) / done(已兑现) / cancelled(已取消)
+-- ----------------------------------------------------------------------------
+CREATE TABLE reward_redemptions (
+    id            SERIAL PRIMARY KEY,
+    child_id      INT REFERENCES users(id) ON DELETE CASCADE,
+    reward_id     INT REFERENCES reward_items(id) ON DELETE CASCADE,
+    points_spent  INT NOT NULL,
+    status        VARCHAR(10) DEFAULT 'pending' CHECK (status IN ('pending', 'done', 'cancelled')),
+    redeemed_at   TIMESTAMP DEFAULT NOW(),
+    completed_at  TIMESTAMP
+);
+
+CREATE INDEX idx_reward_redemptions_child ON reward_redemptions(child_id);
+CREATE INDEX idx_reward_redemptions_status ON reward_redemptions(status);
