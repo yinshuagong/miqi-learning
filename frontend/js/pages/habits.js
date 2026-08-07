@@ -194,6 +194,7 @@
           </div>
           <div class="habit-content">
             <div class="habit-name">${esc(name)}</div>
+            <div class="habit-points-info" style="font-size:13px;color:#FF8A65;margin-top:3px;font-weight:600;">⭐ 每次 +${habitPoints} 积分 · 每日上限 ${dailyLimit} 次</div>
             ${habit.description ? `<div class="habit-desc" style="font-size:12px;color:#999;margin-top:2px;">${esc(habit.description)}</div>` : ''}
           </div>
           <div class="habit-manage-actions" style="display:flex;gap:6px;">
