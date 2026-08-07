@@ -845,9 +845,9 @@
 
   /* ============ 移动端底部 Tab 导航（替代顶部横向导航） ============ */
   .navbar {
-    /* 顶部高度 = 导航52px + 3px兜底 + 系统状态栏(safe-area) */
-    height: calc(52px + 3px + var(--safe-top, 0px));
-    padding: calc(3px + var(--safe-top, 0px)) 10px 0;
+    /* 顶部高度 = 导航52px + 1px兜底 + 系统状态栏(safe-area) */
+    height: calc(52px + 1px + var(--safe-top, 0px));
+    padding: calc(1px + var(--safe-top, 0px)) 10px 0;
     /* 深色顶部导航：状态栏区域同为深色，白色状态栏文字清晰可见（适配打包App强制白字） */
     background-color: #2D3A4B;
     color: #ffffff;
