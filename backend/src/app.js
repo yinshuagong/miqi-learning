@@ -76,7 +76,14 @@ app.use(
 
 // 静态文件服务：托管前端构建产物
 // 前端目录位于 backend 同级的 frontend 文件夹
-app.use(express.static(path.join(__dirname, '..', '..', 'frontend')));
+// 静态文件：协商缓存（ETag/Last-Modified），确保更新后客户端自动拉到新版
+app.use(
+  express.static(path.join(__dirname, '..', '..', 'frontend'), {
+    setHeaders: (res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+    },
+  })
+);
 
 // favicon：返回 204 空响应，避免浏览器请求 /favicon.ico 产生 404 噪音
 app.get('/favicon.ico', (req, res) => res.status(204).end());
