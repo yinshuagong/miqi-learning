@@ -897,7 +897,7 @@
   .main-content,
   .container {
     padding-bottom: calc(72px + var(--safe-bottom, 0px));
-    /* PWA 全屏：顶部避开刘海/状态栏（移动端无顶部导航时） */
-    padding-top: calc(8px + var(--safe-top, 0px));
+    /* 顶部留白：24px 兜底避开状态栏/挖孔屏，safe-area 再叠加（全屏时自动加高） */
+    padding-top: calc(24px + var(--safe-top, 0px));
   }
 }
