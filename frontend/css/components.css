@@ -845,9 +845,9 @@
 
   /* ============ 移动端底部 Tab 导航（替代顶部横向导航） ============ */
   .navbar {
-    /* 顶部高度 = 导航52px + 1px兜底 + 系统状态栏(safe-area) */
-    height: calc(52px + 1px + var(--safe-top, 0px));
-    padding: calc(1px + var(--safe-top, 0px)) 10px 0;
+    /* 顶部高度 = 导航40px + 1px兜底 + 系统状态栏(safe-area) */
+    height: calc(40px + 1px + var(--safe-top, 0px));
+    padding: calc(1px + var(--safe-top, 0px)) 8px 0;
     /* 深色顶部导航：状态栏区域同为深色，白色状态栏文字清晰可见（适配打包App强制白字） */
     background-color: #2D3A4B;
     color: #ffffff;
@@ -855,17 +855,27 @@
     /* 关键：backdrop-filter 会创建包含块，导致 fixed 子元素(.navbar-nav)相对 navbar 定位而非视口 */
     backdrop-filter: none;
   }
-  /* 深色导航内元素适配 */
+  /* 深色导航内元素适配 + 紧凑化（高度40px，隐藏用户名，缩小按钮） */
   .navbar .navbar-username {
-    color: #ffffff;
+    display: none;
+  }
+  .navbar .navbar-right {
+    gap: 6px;
   }
   .navbar .navbar-logout {
+    width: 32px;
+    height: 32px;
     background-color: rgba(255, 255, 255, 0.15);
     color: #ffffff;
   }
   .navbar .navbar-mode-switch {
+    padding: 4px 10px;
+    font-size: 0.7rem;
     background-color: rgba(255, 255, 255, 0.15);
     color: #ffffff;
+  }
+  .navbar .navbar-logo {
+    padding: 2px 6px;
   }
   /* Logo 只留狐狸图标，省宽度 */
   .navbar-logo {
