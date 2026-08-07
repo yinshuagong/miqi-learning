@@ -339,10 +339,10 @@ export const checkinHabit = async (req, res, next) => {
       success: true,
       data: {
         message:
-          newBadges.length > 0 ? '打卡成功，解锁了新徽章！' : `打卡成功，+${habitPoints} 积分`,
+          newBadges.length > 0 ? '打卡成功，解锁了新徽章！' : `打卡成功，家长审核通过后 +${habitPoints} 积分`,
         streak,
         new_badges: newBadges,
-        points_earned: pointsEarned + habitPoints,
+        points_earned: pointsEarned,
         habit_points: habitPoints,
         total_points: totalPoints,
       },

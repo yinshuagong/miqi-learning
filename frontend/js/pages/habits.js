@@ -456,10 +456,11 @@
         burstParticles(card);
       }
 
-      // 提示成功
+      // 提示成功（审核模式：打卡积分待家长审核后到账）
+      const habitPoints = res.habit_points || 0;
       const msg = pointsEarned > 0
-        ? `打卡成功！获得 ${pointsEarned} 积分${streak > 1 ? `，已连续${streak}天` : ''}`
-        : '打卡成功！';
+        ? `打卡成功！徽章+${pointsEarned}分，打卡${habitPoints}分待家长审核${streak > 1 ? `，已连续${streak}天` : ''}`
+        : `打卡成功！${habitPoints}分待家长审核${streak > 1 ? `，已连续${streak}天` : ''}`;
       showToast(msg, 'success');
 
       // 新徽章解锁弹窗

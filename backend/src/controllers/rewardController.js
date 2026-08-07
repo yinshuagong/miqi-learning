@@ -141,7 +141,7 @@ export const redeemReward = async (req, res, next) => {
     if (currentPoints < reward.points) {
       throw new ValidationError(`积分不足，需要 ${reward.points} 积分，当前 ${currentPoints}`, 'INSUFFICIENT_POINTS');
     }
-    await deductPoints(childId, reward.points, client);
+    await deductPoints(childId, reward.points, client, `兑换奖励: ${reward.title}`, 'reward');
 
     // 3. 写兑换记录
     const insertRes = await client.query(

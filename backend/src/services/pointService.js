@@ -44,7 +44,7 @@ export const getPoints = async (childId) => {
  * @throws {ValidationError} 积分数无效
  * @throws {NotFoundError} 儿童用户不存在
  */
-export const awardPoints = async (childId, points, description = '', client = null) => {
+export const awardPoints = async (childId, points, description = '', client = null, sourceType = 'other') => {
   // 参数校验：积分必须为正整数
   if (!Number.isInteger(points) || points <= 0) {
     throw new ValidationError('发放积分必须为正整数', 'INVALID_POINTS');
@@ -75,6 +75,13 @@ export const awardPoints = async (childId, points, description = '', client = nu
     await conn.query(
       'UPDATE users SET points = $1, updated_at = NOW() WHERE id = $2',
       [newPoints, childId]
+    );
+
+    // 写入积分流水（同一事务）
+    await conn.query(
+      `INSERT INTO point_ledger (child_id, change_amount, balance_after, source_type, description)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [childId, points, newPoints, sourceType, description.slice(0, 200)]
     );
 
     if (selfManaged) {
@@ -111,7 +118,7 @@ export const awardPoints = async (childId, points, description = '', client = nu
  * @throws {ValidationError} 积分数无效或余额不足
  * @throws {NotFoundError} 儿童用户不存在
  */
-export const deductPoints = async (childId, points, client = null) => {
+export const deductPoints = async (childId, points, client = null, description = '', sourceType = 'other') => {
   // 参数校验：积分必须为正整数
   if (!Number.isInteger(points) || points <= 0) {
     throw new ValidationError('扣减积分必须为正整数', 'INVALID_POINTS');
@@ -150,6 +157,13 @@ export const deductPoints = async (childId, points, client = null) => {
     await conn.query(
       'UPDATE users SET points = $1, updated_at = NOW() WHERE id = $2',
       [newPoints, childId]
+    );
+
+    // 写入积分流水（同一事务）
+    await conn.query(
+      `INSERT INTO point_ledger (child_id, change_amount, balance_after, source_type, description)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [childId, -points, newPoints, sourceType, description.slice(0, 200)]
     );
 
     if (selfManaged) {

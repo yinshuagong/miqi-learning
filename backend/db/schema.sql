@@ -343,3 +343,19 @@ CREATE TABLE reward_redemptions (
 
 CREATE INDEX idx_reward_redemptions_child ON reward_redemptions(child_id);
 CREATE INDEX idx_reward_redemptions_status ON reward_redemptions(status);
+
+-- ----------------------------------------------------------------------------
+-- 25. point_ledger - 积分流水明细
+--     记录每次积分变更（加分/扣分），支持积分明细查询
+-- ----------------------------------------------------------------------------
+CREATE TABLE point_ledger (
+    id            SERIAL PRIMARY KEY,
+    child_id      INT REFERENCES users(id) ON DELETE CASCADE,
+    change_amount INT NOT NULL,
+    balance_after INT NOT NULL,
+    source_type   VARCHAR(30) DEFAULT 'other',
+    description   VARCHAR(200),
+    created_at    TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX idx_point_ledger_child ON point_ledger(child_id, created_at DESC);

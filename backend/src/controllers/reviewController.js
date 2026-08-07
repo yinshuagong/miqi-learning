@@ -82,7 +82,7 @@ const approveTask = async (client, recordId) => {
     `UPDATE task_completions SET status = 'approved', updated_at = NOW() WHERE id = $1`,
     [recordId]
   );
-  const total = await awardPoints(r.child_id, r.points, `任务完成审核通过: ${r.title}`, client);
+  const total = await awardPoints(r.child_id, r.points, `任务完成审核通过: ${r.title}`, client, 'task');
   return { points: r.points, total };
 };
 
@@ -100,7 +100,7 @@ const approveHabit = async (client, recordId) => {
     `UPDATE habit_checkins SET status = 'approved', updated_at = NOW() WHERE id = $1`,
     [recordId]
   );
-  const total = await awardPoints(r.child_id, r.points, `习惯打卡审核通过: ${r.name}`, client);
+  const total = await awardPoints(r.child_id, r.points, `习惯打卡审核通过: ${r.name}`, client, 'habit');
   return { points: r.points, total };
 };
 
