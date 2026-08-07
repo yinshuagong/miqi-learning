@@ -161,11 +161,13 @@ CREATE TABLE task_completions (
 -- ----------------------------------------------------------------------------
 CREATE TABLE habits (
     id          SERIAL PRIMARY KEY,
+    parent_id   INT REFERENCES users(id) ON DELETE CASCADE,
     name        VARCHAR(100) NOT NULL,
     category    VARCHAR(10) NOT NULL CHECK (category IN ('study', 'life', 'sport')),
     icon        VARCHAR(100),
     description TEXT,
     sort_order  INT DEFAULT 0,
+    is_active   BOOLEAN DEFAULT true,
     created_at  TIMESTAMP DEFAULT NOW(),
     updated_at  TIMESTAMP DEFAULT NOW()
 );

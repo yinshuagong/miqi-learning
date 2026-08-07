@@ -93,17 +93,35 @@ export const getHabits = async (req, res, next) => {
   try {
     const { role, id: userId } = req.user;
     const { category } = req.query;
+    // 注意：AND 前必须有空格，否则拼接成 trueAND 导致 SQL 语法错误
+    // 两个分支中 category 都是第 2 个参数（$1=userId/childId）
+    const categoryFilter = category ? ' AND h.category = $2' : '';
 
-    // 构建 WHERE 条件：可选的分类筛选
-    const categoryFilter = category ? 'WHERE category = $1' : '';
-    const params = category ? [category] : [];
-
-    // 查询所有习惯（按 sort_order 和 id 排序）
-    const habitsResult = await pool.query(
-      `SELECT * FROM habits ${categoryFilter} ORDER BY sort_order ASC, id ASC`,
-      params
-    );
-    const habits = habitsResult.rows;
+    let habits;
+    if (role === 'child') {
+      // ---- 儿童视角：只显示自己家长创建的习惯 ----
+      const params = [userId];
+      if (category) params.push(category);
+      const habitsResult = await pool.query(
+        `SELECT h.* FROM habits h
+         INNER JOIN parent_children pc ON pc.parent_id = h.parent_id
+         WHERE pc.child_id = $1 AND h.is_active = true${categoryFilter}
+         ORDER BY h.sort_order ASC, h.id ASC`,
+        params
+      );
+      habits = habitsResult.rows;
+    } else {
+      // ---- 家长视角：只显示自己创建的习惯 ----
+      const params = [userId];
+      if (category) params.push(category);
+      const habitsResult = await pool.query(
+        `SELECT h.* FROM habits h
+         WHERE h.parent_id = $1 AND h.is_active = true${categoryFilter}
+         ORDER BY h.sort_order ASC, h.id ASC`,
+        params
+      );
+      habits = habitsResult.rows;
+    }
 
     if (role === 'child') {
       // ---- 儿童视角：附加自己的今日打卡状态 + 连续打卡天数 ----
@@ -414,9 +432,13 @@ export const getStatistics = async (req, res, next) => {
       );
     }
 
-    // 查询每个习惯的连续打卡天数和总打卡天数
+    // 查询每个习惯的连续打卡天数和总打卡天数（限定该儿童家长创建的习惯）
     const habitsResult = await pool.query(
-      `SELECT * FROM habits ORDER BY sort_order ASC, id ASC`
+      `SELECT h.* FROM habits h
+       INNER JOIN parent_children pc ON pc.parent_id = h.parent_id
+       WHERE pc.child_id = $1 AND h.is_active = true
+       ORDER BY h.sort_order ASC, h.id ASC`,
+      [childId]
     );
 
     const habitStats = [];
@@ -472,8 +494,82 @@ export const getStatistics = async (req, res, next) => {
   }
 };
 
+/**
+ * 家长创建习惯
+ * body: { name, category, icon?, description?, sort_order? }
+ */
+export const createHabit = async (req, res, next) => {
+  try {
+    const { name, category, icon = 'star', description = '', sort_order = 0 } = req.body;
+    const result = await pool.query(
+      `INSERT INTO habits (parent_id, name, category, icon, description, sort_order)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [req.user.id, name, category, icon, description, sort_order]
+    );
+    res.status(201).json({ success: true, data: result.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * 家长编辑习惯
+ */
+export const updateHabit = async (req, res, next) => {
+  try {
+    const habitId = parseInt(req.params.id, 10);
+    const { name, category, icon, description, sort_order } = req.body;
+
+    const exists = await pool.query(
+      'SELECT id FROM habits WHERE id = $1 AND parent_id = $2',
+      [habitId, req.user.id]
+    );
+    if (exists.rows.length === 0) {
+      throw new NotFoundError('习惯不存在或无权修改');
+    }
+
+    const result = await pool.query(
+      `UPDATE habits
+       SET name = COALESCE($1, name),
+           category = COALESCE($2, category),
+           icon = COALESCE($3, icon),
+           description = COALESCE($4, description),
+           sort_order = COALESCE($5, sort_order),
+           updated_at = NOW()
+       WHERE id = $6 RETURNING *`,
+      [name ?? null, category ?? null, icon ?? null, description ?? null, sort_order ?? null, habitId]
+    );
+    res.json({ success: true, data: result.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * 家长删除习惯（软删）
+ */
+export const deleteHabit = async (req, res, next) => {
+  try {
+    const habitId = parseInt(req.params.id, 10);
+    const result = await pool.query(
+      `UPDATE habits SET is_active = false, updated_at = NOW()
+       WHERE id = $1 AND parent_id = $2 RETURNING id`,
+      [habitId, req.user.id]
+    );
+    if (result.rows.length === 0) {
+      throw new NotFoundError('习惯不存在或无权删除');
+    }
+    res.json({ success: true, data: { id: habitId, deleted: true } });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export default {
   getHabits,
   checkinHabit,
   getStatistics,
+  createHabit,
+  updateHabit,
+  deleteHabit,
 };

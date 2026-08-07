@@ -24,6 +24,7 @@
     weekStats: [],             // 周打卡统计
     badges: [],                // 徽章列表
     checkinIngIds: new Set(),  // 正在打卡的习惯ID（防重复）
+    isParent: false,           // 当前用户是否为家长（家长显示管理操作）
   };
 
   /* ============================================================
@@ -179,6 +180,25 @@
       const checkedToday = habit.checked_today || habit.isChecked || habit.is_checked_today || false;
       const iconSvg = habit.icon || config.icon;
 
+      // 家长模式：管理操作（编辑/删除）；儿童模式：打卡按钮
+      if (state.isParent) {
+        return `
+        <div class="habit-card" data-habit-id="${habitId}">
+          <div class="habit-icon ${config.iconClass}">
+            ${iconSvg}
+          </div>
+          <div class="habit-content">
+            <div class="habit-name">${esc(name)}</div>
+            ${habit.description ? `<div class="habit-desc" style="font-size:12px;color:#999;margin-top:2px;">${esc(habit.description)}</div>` : ''}
+          </div>
+          <div class="habit-manage-actions" style="display:flex;gap:6px;">
+            <button class="btn-mini-primary" data-action="edit" data-habit-id="${habitId}">编辑</button>
+            <button class="btn-mini-danger" data-action="del" data-habit-id="${habitId}">删除</button>
+          </div>
+        </div>
+      `;
+      }
+
       // 打卡按钮状态
       let btnClass = 'habit-checkin-btn ';
       let btnText = '';
@@ -222,6 +242,20 @@
 
     // 绑定打卡按钮事件
     bindCheckinEvents();
+    // 绑定家长管理按钮事件
+    bindManageEvents();
+  }
+
+  /**
+   * 绑定家长管理按钮事件（编辑/删除）
+   */
+  function bindManageEvents() {
+    el.habitsList.querySelectorAll('[data-action="edit"]').forEach((btn) => {
+      btn.addEventListener('click', () => showEditHabitModal(parseInt(btn.dataset.habitId, 10)));
+    });
+    el.habitsList.querySelectorAll('[data-action="del"]').forEach((btn) => {
+      btn.addEventListener('click', () => deleteHabit(parseInt(btn.dataset.habitId, 10)));
+    });
   }
 
   /**
@@ -234,6 +268,118 @@
         checkinHabit(habitId, btn);
       });
     });
+  }
+
+  /* ============================================================
+     家长管理：添加/编辑/删除习惯
+     ============================================================ */
+
+  /**
+   * 家长：显示添加习惯弹窗
+   */
+  function showAddHabitModal() {
+    showHabitFormModal(null);
+  }
+
+  /**
+   * 家长：显示编辑习惯弹窗
+   */
+  function showEditHabitModal(habitId) {
+    const habit = state.habits.find((h) => h.id === habitId);
+    if (!habit) return;
+    showHabitFormModal(habit);
+  }
+
+  /**
+   * 家长：习惯表单弹窗（添加/编辑共用）
+   * @param {Object|null} habit - 编辑时传入，新增传 null
+   */
+  function showHabitFormModal(habit) {
+    const isEdit = !!habit;
+    const formHtml = `
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <label style="font-size:13px;color:#666;">习惯名称 <span style="color:#E53935;">*</span></label>
+          <input type="text" class="input-field" id="habitName" value="${esc(habit?.name || '')}" maxlength="100" placeholder="如：每天练琴 20 分钟">
+        </div>
+        <div>
+          <label style="font-size:13px;color:#666;">分类 <span style="color:#E53935;">*</span></label>
+          <select class="input-field" id="habitCategory">
+            <option value="study" ${habit?.category === 'study' ? 'selected' : ''}>📚 学习</option>
+            <option value="life" ${habit?.category === 'life' ? 'selected' : ''}>🍽 生活</option>
+            <option value="sport" ${habit?.category === 'sport' ? 'selected' : ''}>🏃 运动</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:13px;color:#666;">图标（emoji）</label>
+          <input type="text" class="input-field" id="habitIcon" value="${esc(habit?.icon || '⭐')}" maxlength="50" placeholder="⭐">
+        </div>
+        <div>
+          <label style="font-size:13px;color:#666;">说明（选填）</label>
+          <textarea class="input-field" id="habitDesc" rows="2" maxlength="500" placeholder="习惯的具体要求">${esc(habit?.description || '')}</textarea>
+        </div>
+      </div>
+    `;
+    showModal({
+      title: isEdit ? '编辑习惯' : '添加习惯',
+      content: formHtml,
+      confirmText: isEdit ? '保存' : '添加',
+      onConfirm: () => submitHabitForm(habit),
+    });
+  }
+
+  /**
+   * 家长：提交习惯表单
+   */
+  async function submitHabitForm(habit) {
+    const name = document.getElementById('habitName').value.trim();
+    const category = document.getElementById('habitCategory').value;
+    const icon = document.getElementById('habitIcon').value.trim() || '⭐';
+    const description = document.getElementById('habitDesc').value.trim();
+    if (!name) {
+      showToast('请填写习惯名称', 'error');
+      return;
+    }
+    try {
+      showLoading('保存中...');
+      if (habit) {
+        await api.put(`/habits/${habit.id}`, { name, category, icon, description });
+      } else {
+        await api.post('/habits', { name, category, icon, description });
+      }
+      hideLoading();
+      closeModal();
+      showToast(habit ? '习惯已更新' : '习惯已添加', 'success');
+      loadHabits();
+    } catch (error) {
+      hideLoading();
+      showToast(error.message || '保存失败', 'error');
+    }
+  }
+
+  /**
+   * 家长：删除习惯
+   */
+  async function deleteHabit(habitId) {
+    const habit = state.habits.find((h) => h.id === habitId);
+    if (!habit) return;
+    const confirmed = await new Promise((resolve) => {
+      showModal({
+        title: '删除习惯',
+        content: `<p style="text-align:center;">确定删除「${esc(habit.name)}」吗？孩子的打卡记录会保留。</p>`,
+        confirmText: '删除',
+        onConfirm: () => resolve(true),
+        onCancel: () => resolve(false),
+      });
+    });
+    if (!confirmed) return;
+    try {
+      await api.del(`/habits/${habitId}`);
+      showToast('习惯已删除', 'success');
+      loadHabits();
+    } catch (error) {
+      showToast(error.message || '删除失败', 'error');
+    }
   }
 
   /* ============================================================
@@ -569,6 +715,19 @@
 
     // 渲染导航栏
     renderNav({ container: '#nav-container' });
+
+    // 家长模式：显示添加习惯按钮；隐藏儿童统计/徽章区
+    const isParent = auth.isParent();
+    state.isParent = isParent;
+    const bar = document.getElementById('habitManageBar');
+    if (bar) bar.style.display = isParent ? 'block' : 'none';
+    if (isParent) {
+      document.getElementById('btnAddHabit')?.addEventListener('click', showAddHabitModal);
+      const statsSection = document.getElementById('statsCard');
+      if (statsSection) statsSection.style.display = 'none';
+      const badgesSection = document.getElementById('badgesSection');
+      if (badgesSection) badgesSection.style.display = 'none';
+    }
 
     // 分类Tab切换事件
     el.categoryTabs.querySelectorAll('.category-tab').forEach((tab) => {

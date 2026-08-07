@@ -7,9 +7,9 @@
 //   POST   /api/habits/:id/checkin  习惯打卡（仅儿童，防重复 + 徽章解锁）
 
 import { Router } from 'express';
-import { param, query } from 'express-validator';
+import { body, param, query } from 'express-validator';
 import { authenticate } from '../middleware/auth.js';
-import { requireChild } from '../middleware/role.js';
+import { requireChild, requireParent } from '../middleware/role.js';
 import { validateRequest } from '../middleware/validator.js';
 import habitController from '../controllers/habitController.js';
 
@@ -81,6 +81,55 @@ router.post(
   checkinValidation,
   validateRequest,
   habitController.checkinHabit
+);
+
+// ============ 家长管理习惯 ============
+
+/**
+ * 创建习惯（仅家长）
+ * body: { name, category, icon?, description?, sort_order? }
+ */
+const createHabitValidation = [
+  body('name').trim().isLength({ min: 1, max: 100 }).withMessage('习惯名称必填，最多 100 字'),
+  body('category').isIn(['study', 'life', 'sport']).withMessage('分类必须是 study、life 或 sport'),
+  body('icon').optional({ nullable: true }).isLength({ max: 50 }).withMessage('图标最多 50 字符'),
+  body('description').optional({ nullable: true }).isLength({ max: 500 }).withMessage('描述最多 500 字'),
+];
+
+const updateHabitValidation = [
+  param('id').isInt({ min: 1 }).withMessage('习惯 ID 必须为正整数'),
+  body('name').optional().trim().isLength({ min: 1, max: 100 }).withMessage('习惯名称最多 100 字'),
+  body('category').optional().isIn(['study', 'life', 'sport']).withMessage('分类必须是 study、life 或 sport'),
+];
+
+// 家长创建习惯
+router.post(
+  '/',
+  authenticate,
+  requireParent(),
+  createHabitValidation,
+  validateRequest,
+  habitController.createHabit
+);
+
+// 家长编辑习惯
+router.put(
+  '/:id',
+  authenticate,
+  requireParent(),
+  updateHabitValidation,
+  validateRequest,
+  habitController.updateHabit
+);
+
+// 家长删除习惯（软删）
+router.delete(
+  '/:id',
+  authenticate,
+  requireParent(),
+  param('id').isInt({ min: 1 }).withMessage('习惯 ID 必须为正整数'),
+  validateRequest,
+  habitController.deleteHabit
 );
 
 export default router;
