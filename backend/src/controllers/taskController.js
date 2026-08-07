@@ -286,7 +286,7 @@ export const completeTask = async (req, res, next) => {
     // 2. 查今日已通过审核的完成次数（多次完成：每天最多 daily_limit 次；待审核/被拒不计）
     const countResult = await client.query(
       `SELECT COUNT(*) AS cnt FROM task_completions
-       WHERE task_id = $1 AND child_id = $2 AND completed_date = $3 AND status = 'approved'`,
+       WHERE task_id = $1 AND child_id = $2 AND completed_date = $3 AND status IN ('pending', 'approved')`,
       [taskId, childId, today]
     );
 

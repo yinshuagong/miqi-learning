@@ -298,12 +298,13 @@
       const pointsEarned = res.points_earned != null ? res.points_earned : (res.points || 0);
       const totalPoints = res.total_points != null ? res.total_points : null;
 
-      // 更新本地任务状态
+      // 更新本地任务状态（完成→pending 待审核，计入次数防继续点）
       const task = state.tasks.find((t) => t.id === taskId);
       if (task) {
         task.completed = true;
         task.status = 'completed';
         task.is_completed = true;
+        task.pending_count = (task.pending_count || 0) + 1;
       }
 
       // 重新渲染

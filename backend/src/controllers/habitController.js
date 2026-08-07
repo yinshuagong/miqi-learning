@@ -253,10 +253,10 @@ export const checkinHabit = async (req, res, next) => {
 
     const habit = habitResult.rows[0];
 
-    // 2. 查今日已通过审核的打卡次数（待审核/被拒不计）
+    // 2. 查今日打卡次数（pending 也占额度，防止无限刷；rejected 不占可重打）
     const countResult = await client.query(
       `SELECT COUNT(*) AS cnt FROM habit_checkins
-       WHERE habit_id = $1 AND child_id = $2 AND checkin_date = CURRENT_DATE AND status = 'approved'`,
+       WHERE habit_id = $1 AND child_id = $2 AND checkin_date = CURRENT_DATE AND status IN ('pending', 'approved')`,
       [habitId, childId]
     );
 

@@ -436,12 +436,13 @@
       const pointsEarned = res.points_earned != null ? res.points_earned : (res.points || 0);
       const totalPoints = res.total_points != null ? res.total_points : null;
 
-      // 更新本地习惯状态
+      // 更新本地习惯状态（打卡→pending 待审核，计入次数防继续点）
       const habit = state.habits.find((h) => h.id === habitId);
       if (habit) {
         habit.checked_today = true;
         habit.isChecked = true;
         habit.is_checked_today = true;
+        habit.pending_count = (habit.pending_count || 0) + 1;
         habit.streak = streak;
         habit.current_streak = streak;
       }
