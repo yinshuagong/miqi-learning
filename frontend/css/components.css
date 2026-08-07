@@ -845,8 +845,8 @@
 
   /* ============ 移动端底部 Tab 导航（替代顶部横向导航） ============ */
   .navbar {
-    height: 52px;
-    padding: 0 10px;
+    height: calc(52px + 24px + var(--safe-top, 0px));
+    padding: calc(24px + var(--safe-top, 0px)) 10px 0;
     /* 关键：backdrop-filter 会创建包含块，导致 fixed 子元素(.navbar-nav)相对 navbar 定位而非视口 */
     backdrop-filter: none;
   }

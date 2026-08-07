@@ -2,6 +2,7 @@
 // 配置全局中间件、挂载路由、注册错误处理
 
 import express from 'express';
+import compression from 'compression';
 import helmet from 'helmet';
 import cors from 'cors';
 import morgan from 'morgan';
@@ -65,6 +66,9 @@ app.use(
 
 // 解析 JSON 请求体，限制大小为 10mb（学习内容可能包含图片 base64）
 app.use(express.json({ limit: '10mb' }));
+
+// gzip 压缩响应（静态资源+API，显著提升移动端加载速度）
+app.use(compression());
 
 // 解析 URL 编码的请求体
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
