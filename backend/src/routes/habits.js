@@ -48,8 +48,8 @@ const statisticsValidation = [
     .withMessage('child_id 必须为正整数'),
   query('period')
     .optional()
-    .isIn(['week', 'month'])
-    .withMessage('period 必须是 week 或 month'),
+    .isIn(['week', 'month', 'all'])
+    .withMessage('period 必须是 week、month 或 all'),
 ];
 
 // ============ 路由定义 ============

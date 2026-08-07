@@ -401,10 +401,10 @@ export const getStatistics = async (req, res, next) => {
       }
     }
 
-    // 校验 period 参数
-    if (!['week', 'month'].includes(period)) {
+    // 校验 period 参数（all = 全部时间，用于徽章统计）
+    if (!['week', 'month', 'all'].includes(period)) {
       throw new ValidationError(
-        'period 参数仅支持 week 或 month',
+        'period 参数仅支持 week、month 或 all',
         'INVALID_PERIOD'
       );
     }
