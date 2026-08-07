@@ -3,6 +3,9 @@
 // 复习调度委托给 ebbinghaus 服务，积分变更委托给 pointService
 
 import { pool } from '../config/database.js';
+
+/** 本地时区日期格式化（不能用 toISOString，UTC 会错位一天） */
+const fmtLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 import { awardPoints } from '../services/pointService.js';
 import {
   calculateNextReview,
@@ -249,7 +252,7 @@ export const createWrongQuestion = async (req, res, next) => {
          (question_id, child_id, source, error_date, review_count, next_review_date, is_mastered, mastery_level)
        VALUES ($1, $2, 'manual', CURRENT_DATE, 0, $3, false, 0)
        RETURNING *`,
-      [finalQuestionId, child_id, firstReviewDate.toISOString().slice(0, 10)]
+      [finalQuestionId, child_id, fmtLocal(firstReviewDate)]
     );
 
     await client.query('COMMIT');
@@ -490,7 +493,7 @@ export const reviewWrongQuestion = async (req, res, next) => {
       // 4. 回答错误：重置到第一步，明天重新复习
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
-      nextReviewDate = tomorrow.toISOString().slice(0, 10);
+      nextReviewDate = fmtLocal(tomorrow);
 
       await client.query(
         `UPDATE wrong_questions

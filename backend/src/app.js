@@ -17,6 +17,7 @@ import reportRouter from './routes/reports.js';
 import petRouter from './routes/pet.js';
 import questionRouter from './routes/questions.js';
 import rewardRouter from './routes/rewards.js';
+import reviewRouter from './routes/reviews.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 // 获取当前模块的文件路径（ES 模块中没有 __dirname）
@@ -112,6 +113,9 @@ app.use('/api/questions', questionRouter);
 
 // 奖励路由（家长自定义积分兑换奖励：创建/编辑/删除、儿童兑换、家长兑现）
 app.use('/api/rewards', rewardRouter);
+
+// 审核路由（家长审核孩子的任务完成/习惯打卡）
+app.use('/api/reviews', reviewRouter);
 
 // 学习记录路由（孩子答题记录）
 // app.use('/api/records', recordRouter);

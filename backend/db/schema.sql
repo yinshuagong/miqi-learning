@@ -136,6 +136,7 @@ CREATE TABLE tasks (
     points       INT DEFAULT 5,
     repeat_type  VARCHAR(10) DEFAULT 'daily' CHECK (repeat_type IN ('daily', 'once')),
     category     VARCHAR(50) DEFAULT 'study',
+    daily_limit  INT DEFAULT 3,
     is_active    BOOLEAN DEFAULT true,
     created_at   TIMESTAMP DEFAULT NOW(),
     updated_at   TIMESTAMP DEFAULT NOW()
@@ -151,9 +152,9 @@ CREATE TABLE task_completions (
     child_id       INT REFERENCES users(id) ON DELETE CASCADE,
     completed_date DATE NOT NULL DEFAULT CURRENT_DATE,
     points_earned  INT NOT NULL,
+    status         VARCHAR(10) DEFAULT 'approved' CHECK (status IN ('pending', 'approved', 'rejected')),
     created_at     TIMESTAMP DEFAULT NOW(),
-    updated_at     TIMESTAMP DEFAULT NOW(),
-    UNIQUE(task_id, child_id, completed_date)
+    updated_at     TIMESTAMP DEFAULT NOW()
 );
 
 -- ----------------------------------------------------------------------------
@@ -166,6 +167,8 @@ CREATE TABLE habits (
     category    VARCHAR(10) NOT NULL CHECK (category IN ('study', 'life', 'sport')),
     icon        VARCHAR(100),
     description TEXT,
+    points      INT DEFAULT 10,
+    daily_limit INT DEFAULT 3,
     sort_order  INT DEFAULT 0,
     is_active   BOOLEAN DEFAULT true,
     created_at  TIMESTAMP DEFAULT NOW(),
@@ -181,9 +184,9 @@ CREATE TABLE habit_checkins (
     habit_id     INT REFERENCES habits(id) ON DELETE CASCADE,
     child_id     INT REFERENCES users(id) ON DELETE CASCADE,
     checkin_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    status       VARCHAR(10) DEFAULT 'approved' CHECK (status IN ('pending', 'approved', 'rejected')),
     created_at   TIMESTAMP DEFAULT NOW(),
-    updated_at   TIMESTAMP DEFAULT NOW(),
-    UNIQUE(habit_id, child_id, checkin_date)
+    updated_at   TIMESTAMP DEFAULT NOW()
 );
 
 -- ----------------------------------------------------------------------------

@@ -17,7 +17,8 @@ import {
  */
 const formatDateStr = (date) => {
   if (typeof date === 'string') return date.slice(0, 10);
-  return date.toISOString().slice(0, 10);
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
 /**
@@ -46,10 +47,10 @@ const calculateStreak = async (conn, childId, habitId) => {
     return 0;
   }
 
-  // 将日期统一转为 YYYY-MM-DD 字符串便于比较
+  // 将日期统一转为 YYYY-MM-DD 字符串便于比较（本地时区）
   const checkinDates = result.rows.map((r) => formatDateStr(r.checkin_date));
-  const today = new Date().toISOString().slice(0, 10);
-  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const today = formatDateStr(new Date());
+  const yesterday = formatDateStr(new Date(Date.now() - 86400000));
 
   // 确定连续打卡的起始日期：今天或昨天
   let cursor;
@@ -68,10 +69,10 @@ const calculateStreak = async (conn, childId, habitId) => {
   for (const dateStr of checkinDates) {
     if (dateStr === cursor) {
       streak += 1;
-      // cursor 前移一天
-      const d = new Date(cursor + 'T00:00:00.000Z');
-      d.setUTCDate(d.getUTCDate() - 1);
-      cursor = d.toISOString().slice(0, 10);
+      // cursor 前移一天（本地日期运算）
+      const d = new Date(cursor + 'T00:00:00');
+      d.setDate(d.getDate() - 1);
+      cursor = formatDateStr(d);
     } else {
       // 日期不连续，停止计数
       break;
@@ -129,13 +130,18 @@ export const getHabits = async (req, res, next) => {
       const habitsWithData = [];
 
       for (const habit of habits) {
-        // 查询今日是否已打卡
+        // 查询今日已通过审核的打卡次数 + 待审核次数（多次打卡 + 审核模式）
         const checkinResult = await pool.query(
-          `SELECT id FROM habit_checkins
+          `SELECT
+             COALESCE(SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END), 0)::int AS approved_cnt,
+             COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0)::int AS pending_cnt
+           FROM habit_checkins
            WHERE habit_id = $1 AND child_id = $2 AND checkin_date = CURRENT_DATE`,
           [habit.id, childId]
         );
-        const checkedToday = checkinResult.rows.length > 0;
+        const todayCount = parseInt(checkinResult.rows[0].approved_cnt, 10);
+        const pendingCount = parseInt(checkinResult.rows[0].pending_cnt, 10);
+        const checkedToday = todayCount > 0;
 
         // 计算连续打卡天数
         const streak = await calculateStreak(pool, childId, habit.id);
@@ -143,6 +149,10 @@ export const getHabits = async (req, res, next) => {
         habitsWithData.push({
           ...habit,
           checked_today: checkedToday,
+          today_count: todayCount,
+          pending_count: pendingCount,
+          daily_limit: habit.daily_limit ?? 3,
+          points: habit.points ?? 10,
           streak,
         });
       }
@@ -233,7 +243,7 @@ export const checkinHabit = async (req, res, next) => {
 
     // 1. 查习惯是否存在（行锁防止并发修改）
     const habitResult = await client.query(
-      'SELECT id, name FROM habits WHERE id = $1 FOR UPDATE',
+      'SELECT id, name, points, daily_limit FROM habits WHERE id = $1 FOR UPDATE',
       [habitId]
     );
 
@@ -241,24 +251,29 @@ export const checkinHabit = async (req, res, next) => {
       throw new NotFoundError('习惯不存在', 'HABIT_NOT_FOUND');
     }
 
-    // 2. 防重复：查今日是否已打卡
-    const existing = await client.query(
-      `SELECT id FROM habit_checkins
-       WHERE habit_id = $1 AND child_id = $2 AND checkin_date = CURRENT_DATE`,
+    const habit = habitResult.rows[0];
+
+    // 2. 查今日已通过审核的打卡次数（待审核/被拒不计）
+    const countResult = await client.query(
+      `SELECT COUNT(*) AS cnt FROM habit_checkins
+       WHERE habit_id = $1 AND child_id = $2 AND checkin_date = CURRENT_DATE AND status = 'approved'`,
       [habitId, childId]
     );
 
-    if (existing.rows.length > 0) {
-      // 3. 今日已打卡，拒绝重复
-      throw new ValidationError('今日已打卡', 'HABIT_ALREADY_CHECKED_IN');
+    const dailyLimit = habit.daily_limit ?? 3;
+    if (parseInt(countResult.rows[0].cnt, 10) >= dailyLimit) {
+      // 3. 今日已达上限，拒绝继续打卡
+      throw new ValidationError(`今日打卡已达上限（${dailyLimit} 次）`, 'HABIT_LIMIT_REACHED');
     }
 
-    // 4. 插入打卡记录
+    // 4. 插入打卡记录（pending，待家长审核；打卡积分在审核通过后发放）
     await client.query(
-      `INSERT INTO habit_checkins (habit_id, child_id, checkin_date)
-       VALUES ($1, $2, CURRENT_DATE)`,
+      `INSERT INTO habit_checkins (habit_id, child_id, checkin_date, status)
+       VALUES ($1, $2, CURRENT_DATE, 'pending')`,
       [habitId, childId]
     );
+
+    const habitPoints = habit.points ?? 10;
 
     // 5. 计算该习惯的连续打卡天数（此时今日记录已插入，streak 包含今天）
     const streak = await calculateStreak(client, childId, habitId);
@@ -324,10 +339,11 @@ export const checkinHabit = async (req, res, next) => {
       success: true,
       data: {
         message:
-          newBadges.length > 0 ? '打卡成功，解锁了新徽章！' : '打卡成功',
+          newBadges.length > 0 ? '打卡成功，解锁了新徽章！' : `打卡成功，+${habitPoints} 积分`,
         streak,
         new_badges: newBadges,
-        points_earned: pointsEarned,
+        points_earned: pointsEarned + habitPoints,
+        habit_points: habitPoints,
         total_points: totalPoints,
       },
     });
@@ -500,11 +516,11 @@ export const getStatistics = async (req, res, next) => {
  */
 export const createHabit = async (req, res, next) => {
   try {
-    const { name, category, icon = 'star', description = '', sort_order = 0 } = req.body;
+    const { name, category, icon = 'star', description = '', sort_order = 0, points = 10, daily_limit = 3 } = req.body;
     const result = await pool.query(
-      `INSERT INTO habits (parent_id, name, category, icon, description, sort_order)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [req.user.id, name, category, icon, description, sort_order]
+      `INSERT INTO habits (parent_id, name, category, icon, description, points, daily_limit, sort_order)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [req.user.id, name, category, icon, description, points, daily_limit, sort_order]
     );
     res.status(201).json({ success: true, data: result.rows[0] });
   } catch (err) {
@@ -534,10 +550,12 @@ export const updateHabit = async (req, res, next) => {
            category = COALESCE($2, category),
            icon = COALESCE($3, icon),
            description = COALESCE($4, description),
-           sort_order = COALESCE($5, sort_order),
+           points = COALESCE($5, points),
+           daily_limit = COALESCE($6, daily_limit),
+           sort_order = COALESCE($7, sort_order),
            updated_at = NOW()
-       WHERE id = $6 RETURNING *`,
-      [name ?? null, category ?? null, icon ?? null, description ?? null, sort_order ?? null, habitId]
+       WHERE id = $8 RETURNING *`,
+      [name ?? null, category ?? null, icon ?? null, description ?? null, points ?? null, daily_limit ?? null, sort_order ?? null, habitId]
     );
     res.json({ success: true, data: result.rows[0] });
   } catch (err) {

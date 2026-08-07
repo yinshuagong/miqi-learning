@@ -16,8 +16,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 64px;
-  padding: 0 20px;
+  height: calc(64px + var(--safe-top, 0px));
+  padding: var(--safe-top, 0px) 20px 0;
   background-color: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -865,8 +865,8 @@
     right: 0;
     bottom: 0;
     top: auto;
-    height: 58px;
-    padding: 4px 0;
+    height: calc(58px + var(--safe-bottom, 0px));
+    padding: 4px 0 var(--safe-bottom, 0px);
     gap: 0;
     background: rgba(255, 255, 255, 0.97);
     border-top: 1px solid rgba(0, 0, 0, 0.06);
@@ -893,10 +893,10 @@
   .nav-item.active {
     background: linear-gradient(135deg, var(--color-bg-blue), var(--color-bg-green));
   }
-  /* 页面底部留白，避免内容被 Tab 栏遮挡 */
+  /* 页面底部留白，避免内容被 Tab 栏遮挡（含安全区） */
   .page-main,
   .main-content,
   .container {
-    padding-bottom: 72px;
+    padding-bottom: calc(72px + var(--safe-bottom, 0px));
   }
 }

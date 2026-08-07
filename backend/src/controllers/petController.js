@@ -17,10 +17,23 @@ import {
 
 /**
  * 工具函数：将日期对象转为 YYYY-MM-DD 格式字符串（本地日期）
+ * 注意：不能用 toISOString()（那是 UTC，东八区 08:00 前会得到昨天）
  *
  * @returns {string} 今天的日期字符串
  */
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/**
+ * 工具函数：将 pg 返回的 DATE（本地 00:00 的 Date 对象）转本地日期字符串
+ * 不能用 toISOString()（UTC 转换会让日期倒退一天）
+ */
+const fmtLocalDate = (d) => {
+  const dt = new Date(d);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+};
 
 /**
  * 获取儿童已购买的装扮列表及当前已装备的装扮
@@ -216,7 +229,7 @@ export const interactPet = async (req, res, next) => {
     // 2. 跨天重置互动次数
     const todayStr = today();
     const lastDate = pet.last_interaction_date
-      ? new Date(pet.last_interaction_date).toISOString().slice(0, 10)
+      ? fmtLocalDate(pet.last_interaction_date)
       : null;
 
     let interactionsToday = pet.today_interactions || 0;

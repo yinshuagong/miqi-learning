@@ -177,7 +177,12 @@
       const habitId = habit.id;
       const name = habit.name || habit.title || '未命名习惯';
       const streak = habit.streak || habit.current_streak || 0;
-      const checkedToday = habit.checked_today || habit.isChecked || habit.is_checked_today || false;
+      const todayCount = habit.today_count || 0;
+      const pendingCount = habit.pending_count || 0;
+      const dailyLimit = habit.daily_limit || 3;
+      const habitPoints = habit.points || 10;
+      const checkedToday = todayCount > 0;
+      const isPending = pendingCount > 0;
       const iconSvg = habit.icon || config.icon;
 
       // 家长模式：管理操作（编辑/删除）；儿童模式：打卡按钮
@@ -199,17 +204,25 @@
       `;
       }
 
-      // 打卡按钮状态
+      // 打卡按钮状态（待审核 > 多次打卡上限）
       let btnClass = 'habit-checkin-btn ';
       let btnText = '';
       let btnIcon = '';
-      if (checkedToday) {
+      if (isPending) {
         btnClass += 'btn-checked';
-        btnText = '已打卡';
+        btnText = '⏳ 待审核';
+        btnIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+      } else if (todayCount >= dailyLimit) {
+        btnClass += 'btn-checked';
+        btnText = `已满 ${dailyLimit}/${dailyLimit}`;
+        btnIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+      } else if (checkedToday) {
+        btnClass += 'btn-checked';
+        btnText = `打卡 ${todayCount}/${dailyLimit}`;
         btnIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
       } else {
         btnClass += 'btn-unchecked';
-        btnText = '打卡';
+        btnText = `打卡 +${habitPoints}`;
         btnIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
       }
 
@@ -230,7 +243,7 @@
             <div class="habit-name">${esc(name)}</div>
             ${streakHtml}
           </div>
-          <button class="${btnClass}" data-habit-id="${habitId}" ${checkedToday ? 'disabled' : ''}>
+          <button class="${btnClass}" data-habit-id="${habitId}" ${(isPending || todayCount >= dailyLimit) ? 'disabled' : ''}>
             ${btnIcon}
             <span>${btnText}</span>
           </button>
@@ -262,7 +275,8 @@
    * 绑定打卡按钮事件
    */
   function bindCheckinEvents() {
-    el.habitsList.querySelectorAll('.habit-checkin-btn.btn-unchecked').forEach((btn) => {
+    // 多次打卡：所有未禁用（未达上限）的打卡按钮都可点
+    el.habitsList.querySelectorAll('.habit-checkin-btn:not([disabled])').forEach((btn) => {
       btn.addEventListener('click', () => {
         const habitId = parseInt(btn.dataset.habitId, 10);
         checkinHabit(habitId, btn);
@@ -318,6 +332,16 @@
           <label style="font-size:13px;color:#666;">说明（选填）</label>
           <textarea class="input-field" id="habitDesc" rows="2" maxlength="500" placeholder="习惯的具体要求">${esc(habit?.description || '')}</textarea>
         </div>
+        <div style="display:flex;gap:12px;">
+          <div style="flex:1;">
+            <label style="font-size:13px;color:#666;">每次积分</label>
+            <input type="number" class="input-field" id="habitPoints" value="${habit?.points ?? 10}" min="1" max="100">
+          </div>
+          <div style="flex:1;">
+            <label style="font-size:13px;color:#666;">每日上限（次）</label>
+            <input type="number" class="input-field" id="habitDailyLimit" value="${habit?.daily_limit ?? 3}" min="1" max="20">
+          </div>
+        </div>
       </div>
     `;
     showModal({
@@ -336,6 +360,8 @@
     const category = document.getElementById('habitCategory').value;
     const icon = document.getElementById('habitIcon').value.trim() || '⭐';
     const description = document.getElementById('habitDesc').value.trim();
+    const points = parseInt(document.getElementById('habitPoints').value, 10) || 10;
+    const daily_limit = parseInt(document.getElementById('habitDailyLimit').value, 10) || 3;
     if (!name) {
       showToast('请填写习惯名称', 'error');
       return;
@@ -343,9 +369,9 @@
     try {
       showLoading('保存中...');
       if (habit) {
-        await api.put(`/habits/${habit.id}`, { name, category, icon, description });
+        await api.put(`/habits/${habit.id}`, { name, category, icon, description, points, daily_limit });
       } else {
-        await api.post('/habits', { name, category, icon, description });
+        await api.post('/habits', { name, category, icon, description, points, daily_limit });
       }
       hideLoading();
       closeModal();

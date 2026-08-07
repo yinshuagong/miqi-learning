@@ -5,6 +5,10 @@
 
 /* ---------- CSS 变量：全局设计令牌 ---------- */
 :root {
+  /* 安全区（PWA 全屏适配）：刘海/状态栏与底部手势条 */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
   /* 背景色 */
   --color-bg-cream: #FFF9F0;       /* 暖奶油背景 */
   --color-bg-blue: #E8F4FD;        /* 浅蓝背景 */

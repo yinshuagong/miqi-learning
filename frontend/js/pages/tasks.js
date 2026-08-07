@@ -179,7 +179,11 @@
    * 渲染单个任务卡片
    */
   function renderTaskCard(task) {
-    const isCompleted = task.completed || task.status === 'completed' || task.is_completed;
+    const todayCount = task.today_count || 0;
+    const pendingCount = task.pending_count || 0;
+    const dailyLimit = task.daily_limit || 3;
+    const isCompleted = todayCount > 0;
+    const isPending = pendingCount > 0;
     const taskId = task.id;
     const title = task.title || task.name || '未命名任务';
     const desc = task.description || task.desc || '';
@@ -187,8 +191,8 @@
     const category = task.category || 'other';
     const repeatType = task.repeat_type || task.repeatType || 'none';
 
-    // 勾选框：家长不可操作，已完成的也不可操作
-    const checkboxDisabled = state.isParent || isCompleted;
+    // 勾选框：家长不可操作；儿童待审核或达上限时禁用
+    const checkboxDisabled = state.isParent || isPending || todayCount >= dailyLimit;
     const checkboxClass = `task-checkbox ${isCompleted ? 'checked' : ''} ${checkboxDisabled ? 'disabled' : ''}`;
 
     // 家长操作按钮
@@ -209,8 +213,13 @@
       </div>
     ` : '';
 
-    // 完成徽章（仅已完成时显示）
-    const statusBadge = isCompleted ? '<span class="task-status-badge">✓ 已完成</span>' : '';
+    // 状态徽章：待审核 > 已完成次数 > 无
+    let statusBadge = '';
+    if (isPending) {
+      statusBadge = '<span class="task-status-badge" style="background:#FFF3CD;color:#8a6d3b;">⏳ 待审核</span>';
+    } else if (isCompleted) {
+      statusBadge = `<span class="task-status-badge">✓ 今日已完成 ${todayCount}/${dailyLimit} 次</span>`;
+    }
 
     return `
       <div class="task-card ${isCompleted ? 'completed' : ''}" data-task-id="${taskId}">

@@ -18,15 +18,17 @@ import {
  * @returns {string} YYYY-MM-DD 格式日期
  */
 const normalizeDate = (input) => {
+  // 本地时区日期格式化（不能用 toISOString，UTC 会错位一天）
+  const fmtLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   if (!input) {
     // 未指定时使用当天
-    return new Date().toISOString().slice(0, 10);
+    return fmtLocal(new Date());
   }
   const date = new Date(input);
   if (Number.isNaN(date.getTime())) {
     throw new ValidationError('日期格式无效，请使用 YYYY-MM-DD', 'INVALID_DATE');
   }
-  return date.toISOString().slice(0, 10);
+  return fmtLocal(date);
 };
 
 /**
@@ -76,18 +78,16 @@ export const getTasks = async (req, res, next) => {
         : `
           SELECT
             t.*,
-            CASE
-              WHEN tc.id IS NOT NULL THEN true
-              ELSE false
-            END AS is_completed,
-            tc.points_earned,
-            tc.completed_date
+            COALESCE(SUM(CASE WHEN tc.id IS NOT NULL AND tc.status = 'approved' THEN 1 ELSE 0 END), 0)::int AS today_count,
+            COALESCE(SUM(CASE WHEN tc.id IS NOT NULL AND tc.status = 'pending' THEN 1 ELSE 0 END), 0)::int AS pending_count,
+            COALESCE(MAX(tc.points_earned), 0) AS points_earned
           FROM tasks t
           LEFT JOIN task_completions tc
             ON tc.task_id = t.id
             AND tc.child_id = $1
             AND tc.completed_date = $2
           WHERE t.is_active = true
+          GROUP BY t.id
           ORDER BY t.created_at DESC
         `;
 
@@ -98,9 +98,9 @@ export const getTasks = async (req, res, next) => {
     // 按 status 过滤（仅对儿童视角有意义：completed/pending）
     if (status && role === 'child') {
       if (status === 'completed') {
-        tasks = tasks.filter((t) => t.is_completed);
+        tasks = tasks.filter((t) => t.today_count > 0);
       } else if (status === 'pending') {
-        tasks = tasks.filter((t) => !t.is_completed);
+        tasks = tasks.filter((t) => !(t.today_count > 0));
       } else {
         throw new ValidationError('status 参数仅支持 completed 或 pending', 'INVALID_STATUS');
       }
@@ -264,7 +264,7 @@ export const completeTask = async (req, res, next) => {
     }
 
     const childId = req.user.id;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = normalizeDate();
 
     await client.query('BEGIN');
 
@@ -283,41 +283,34 @@ export const completeTask = async (req, res, next) => {
       throw new ForbiddenError('该任务已停用，无法完成', 'TASK_INACTIVE');
     }
 
-    // 2. 查是否已有完成记录（防重复领取）
-    const existing = await client.query(
-      `SELECT id FROM task_completions
-       WHERE task_id = $1 AND child_id = $2 AND completed_date = $3`,
+    // 2. 查今日已通过审核的完成次数（多次完成：每天最多 daily_limit 次；待审核/被拒不计）
+    const countResult = await client.query(
+      `SELECT COUNT(*) AS cnt FROM task_completions
+       WHERE task_id = $1 AND child_id = $2 AND completed_date = $3 AND status = 'approved'`,
       [taskId, childId, today]
     );
 
-    if (existing.rows.length > 0) {
-      // 3. 今日已完成，拒绝重复领取
-      throw new ValidationError('今日已完成该任务', 'TASK_ALREADY_COMPLETED');
+    const dailyLimit = task.daily_limit ?? 3;
+    if (parseInt(countResult.rows[0].cnt, 10) >= dailyLimit) {
+      // 3. 今日已达上限，拒绝继续完成
+      throw new ValidationError(`今日已完成 ${dailyLimit} 次，已达上限`, 'TASK_LIMIT_REACHED');
     }
 
-    // 4. 插入完成记录，积分由后端从 tasks 表读取
+    // 4. 插入完成记录（pending，待家长审核，审核通过后才发积分）
     await client.query(
-      `INSERT INTO task_completions (task_id, child_id, completed_date, points_earned)
-       VALUES ($1, $2, $3, $4)`,
+      `INSERT INTO task_completions (task_id, child_id, completed_date, points_earned, status)
+       VALUES ($1, $2, $3, $4, 'pending')`,
       [taskId, childId, today, task.points]
     );
 
-    // 5. 发放积分（复用当前事务，保证原子性）
-    const totalPoints = await awardPoints(
-      childId,
-      task.points,
-      `完成任务: ${taskId}`,
-      client
-    );
-
-    // 6. 提交事务
+    // 5. 提交事务（积分在家长审核通过时发放）
     await client.query('COMMIT');
 
     return res.json({
       success: true,
       data: {
-        points_earned: task.points,
-        total_points: totalPoints,
+        status: 'pending',
+        message: '已完成，等待家长审核',
       },
     });
   } catch (err) {
