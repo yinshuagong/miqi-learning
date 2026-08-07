@@ -847,8 +847,24 @@
   .navbar {
     height: calc(52px + 24px + var(--safe-top, 0px));
     padding: calc(24px + var(--safe-top, 0px)) 10px 0;
+    /* 深色顶部导航：状态栏区域同为深色，白色状态栏文字清晰可见（适配打包App强制白字） */
+    background-color: #2D3A4B;
+    color: #ffffff;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     /* 关键：backdrop-filter 会创建包含块，导致 fixed 子元素(.navbar-nav)相对 navbar 定位而非视口 */
     backdrop-filter: none;
+  }
+  /* 深色导航内元素适配 */
+  .navbar .navbar-username {
+    color: #ffffff;
+  }
+  .navbar .navbar-logout {
+    background-color: rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+  }
+  .navbar .navbar-mode-switch {
+    background-color: rgba(255, 255, 255, 0.15);
+    color: #ffffff;
   }
   /* Logo 只留狐狸图标，省宽度 */
   .navbar-logo {
