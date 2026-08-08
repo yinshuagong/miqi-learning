@@ -394,7 +394,7 @@
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 768px) {
-  .page-main { padding-top: 76px; }
+  .page-main { padding-top: calc(48px + var(--safe-top, 0px)); }
   .pet-bg-circle { width: 200px; height: 200px; }
   .pet-sprite-wrap { width: 200px; height: 200px; }
   .pet-actions { gap: 16px; }

@@ -964,10 +964,13 @@
   }
   /* 页面底部留白，避免内容被 Tab 栏遮挡（含安全区） */
   .page-main,
-  .main-content,
+  .main-content {
+    padding-bottom: calc(72px + var(--safe-bottom, 0px));
+    /* 顶部留白：对齐深色顶部导航高度(40+1+safe)，避免内容被遮挡 */
+    padding-top: calc(52px + var(--safe-top, 0px));
+  }
+  /* .container 只留底部（顶部由页面自己的 main padding 控制，避免双重叠加） */
   .container {
     padding-bottom: calc(72px + var(--safe-bottom, 0px));
-    /* 顶部留白：对齐深色顶部导航高度(52+8+safe)，避免内容被遮挡 */
-    padding-top: calc(60px + var(--safe-top, 0px));
   }
 }

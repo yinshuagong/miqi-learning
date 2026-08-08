@@ -468,7 +468,7 @@
 }
 
 @media (max-width: 768px) {
-  .page-main { padding-top: 76px; }
+  .page-main { padding-top: calc(48px + var(--safe-top, 0px)); }
   .child-switcher { flex-direction: column; align-items: flex-start; }
   .stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
   .stat-card { padding: 14px; }
