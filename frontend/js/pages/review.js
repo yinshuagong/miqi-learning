@@ -49,23 +49,23 @@
       const kind = KIND_META[r.kind] || KIND_META.task;
       const st = STATUS_META[r.status] || STATUS_META.pending;
       const actions = r.status === 'pending'
-        ? `<div style="display:flex;gap:8px;">
-             <button class="btn-mini-primary" data-act="approve" data-kind="${r.kind}" data-id="${r.id}">✅ 通过</button>
-             <button class="btn-mini-danger" data-act="reject" data-kind="${r.kind}" data-id="${r.id}">❌ 拒绝</button>
+        ? `<div style="display:flex;gap:6px;flex-shrink:0;">
+             <button class="btn-mini-primary" data-act="approve" data-kind="${r.kind}" data-id="${r.id}">通过</button>
+             <button class="btn-mini-danger" data-act="reject" data-kind="${r.kind}" data-id="${r.id}">拒绝</button>
            </div>`
         : '';
       return `
-        <div class="card" style="padding:14px 16px;margin-bottom:12px;display:flex;align-items:center;gap:12px;">
-          <div style="font-size:26px;">${kind.icon}</div>
+        <div class="card" style="padding:9px 12px;margin-bottom:8px;display:flex;align-items:center;gap:10px;">
+          <div style="font-size:20px;flex-shrink:0;">${kind.icon}</div>
           <div style="flex:1;min-width:0;">
-            <div style="font-weight:600;">${esc(r.name)}</div>
-            <div style="font-size:12px;color:#999;margin-top:2px;">
-              ${esc(r.child_name || '孩子')} · ${r.kind === 'task' ? esc(r.completed_date || '') : esc(r.checkin_date || '')} · ${fmtTime(r.created_at)}
+            <div style="font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.name)}</div>
+            <div style="font-size:12px;color:#999;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              ${esc(r.child_name || '孩子')} · ${fmtTime(r.created_at)} 提交
             </div>
           </div>
-          <div style="text-align:right;">
-            <div style="font-weight:700;color:#FF8A65;white-space:nowrap;">+${r.points || r.points_earned || 0} 分</div>
-            <span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:10px;font-size:12px;background:${st.bg};color:${st.color};">${st.label}</span>
+          <div style="text-align:right;flex-shrink:0;">
+            <div style="font-weight:700;color:#FF8A65;font-size:14px;white-space:nowrap;">+${r.points || r.points_earned || 0}分</div>
+            <span style="display:inline-block;margin-top:2px;padding:1px 8px;border-radius:10px;font-size:11px;background:${st.bg};color:${st.color};">${st.label}</span>
           </div>
           ${actions}
         </div>
