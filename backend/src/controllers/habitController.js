@@ -534,7 +534,7 @@ export const createHabit = async (req, res, next) => {
 export const updateHabit = async (req, res, next) => {
   try {
     const habitId = parseInt(req.params.id, 10);
-    const { name, category, icon, description, sort_order } = req.body;
+    const { name, category, icon, description, points, daily_limit, sort_order } = req.body;
 
     const exists = await pool.query(
       'SELECT id FROM habits WHERE id = $1 AND parent_id = $2',
