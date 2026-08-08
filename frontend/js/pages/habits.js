@@ -52,6 +52,7 @@
   };
 
   const PRESET_ICONS = ['📚', '✏️', '📖', '🎹', '🏀', '🏃', '💧', '🦷', '🍎', '🛏️', '🌙', '🧹'];
+  const BADGE_PRESET_ICONS = ['🏅', '🥇', '🎖️', '🌟', '⭐', '🎯', '🔥', '⚡', '🏆', '👑', '💎', '🚀'];
 
   /* ============================================================
      DOM 元素引用
@@ -735,12 +736,11 @@
               <span style="font-size:24px;">${esc(b.icon || '🏅')}</span>
               <div style="flex:1;">
                 <div style="font-weight:600;font-size:14px;">${esc(b.name)} ${b.custom ? '<span style="font-size:11px;color:#5DC7F5;border:1px solid #5DC7F5;border-radius:4px;padding:0 4px;">自定义</span>' : ''}</div>
-                <div style="font-size:12px;color:#999;">${esc(b.description || '')} · ${esc(b.requirement_type)}≥${b.requirement_value} · +${b.points_reward}分</div>
-              </div>
-              ${b.custom ? `
-                <button class="btn-mini-primary" onclick="window.__editBadge(${b.id})">编辑</button>
-                <button class="btn-mini-danger" onclick="window.__delBadge(${b.id})">删除</button>` : ''}
-            </div>`).join('');
+   <div style="font-size:12px;color:#999;">${esc(b.description || '')} · ${esc(b.requirement_type)}≥${b.requirement_value} · +${b.points_reward}分</div>
+ </div>
+ <button class="btn-mini-primary" onclick="window.__editBadge(${b.id})">编辑</button>
+ <button class="btn-mini-danger" onclick="window.__delBadge(${b.id})">删除</button>
+ </div>`).join('');
       const formHtml = `
         <div style="display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow-y:auto;padding-right:4px;">
           <div style="background:#f7f9fc;border-radius:8px;padding:10px;font-size:12px;color:#666;">
@@ -773,7 +773,15 @@
       <div style="background:#f7f9fc;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;">
         <div style="font-weight:600;font-size:14px;">${badge ? '编辑徽章' : '创建自定义徽章'}</div>
         <input type="text" class="input-field" id="bdgName" value="${esc(badge?.name || '')}" placeholder="徽章名称，如：早起冠军" maxlength="50">
-        <input type="text" class="input-field" id="bdgIcon" value="${esc(badge?.icon || '')}" placeholder="图标（表情符号），如：🌟" maxlength="10">
+        <div>
+          <label style="font-size:12px;color:#666;">图标（点选或自定义）</label>
+          <div id="bdgIconPresets" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;">
+            ${BADGE_PRESET_ICONS.map((ic) => `
+              <button type="button" data-bicon="${ic}" onclick="window.__pickBadgeIcon('${ic}')"
+                style="width:34px;height:34px;font-size:18px;border:2px solid #E0E0E0;border-radius:8px;background:#fff;cursor:pointer;${badge?.icon === ic ? 'border-color:#5DC7F5;background:#EAF6FE;' : ''}">${ic}</button>`).join('')}
+          </div>
+          <input type="text" class="input-field" id="bdgIcon" value="${esc(badge?.icon || '')}" placeholder="也可以自己输入，如：🌟" maxlength="10">
+        </div>
         <input type="text" class="input-field" id="bdgDesc" value="${esc(badge?.description || '')}" placeholder="说明，如：连续7天早起" maxlength="100">
         <div style="display:flex;gap:8px;">
           <select class="input-field" id="bdgType" style="flex:1;">
@@ -846,6 +854,17 @@
     if (input) input.value = icon;
     document.querySelectorAll('#habitIconPresets button').forEach((btn) => {
       const active = btn.dataset.icon === icon;
+      btn.style.borderColor = active ? '#5DC7F5' : '#E0E0E0';
+      btn.style.background = active ? '#EAF6FE' : '#fff';
+    });
+  };
+
+  // 徽章图标选择（点选写入 bdgIcon 输入框 + 高亮）
+  window.__pickBadgeIcon = (icon) => {
+    const input = document.getElementById('bdgIcon');
+    if (input) input.value = icon;
+    document.querySelectorAll('#bdgIconPresets button').forEach((btn) => {
+      const active = btn.dataset.bicon === icon;
       btn.style.borderColor = active ? '#5DC7F5' : '#E0E0E0';
       btn.style.background = active ? '#EAF6FE' : '#fff';
     });

@@ -106,7 +106,7 @@ export const createBadge = async (req, res, next) => {
   }
 };
 
-/** PUT /api/badges/:id — 家长编辑自己的徽章 */
+/** PUT /api/badges/:id — 家长编辑徽章（自己的自定义徽章 + 系统预设） */
 export const updateBadge = async (req, res, next) => {
   try {
     if (req.user.role !== 'parent') {
@@ -114,7 +114,7 @@ export const updateBadge = async (req, res, next) => {
     }
     const badgeId = parseInt(req.params.id, 10);
     const exists = await pool.query(
-      'SELECT id FROM badges WHERE id = $1 AND parent_id = $2',
+      'SELECT id FROM badges WHERE id = $1 AND (parent_id = $2 OR parent_id IS NULL)',
       [badgeId, req.user.id]
     );
     if (exists.rows.length === 0) {
@@ -141,7 +141,7 @@ export const updateBadge = async (req, res, next) => {
   }
 };
 
-/** DELETE /api/badges/:id — 家长删除自己的徽章 */
+/** DELETE /api/badges/:id — 家长删除徽章（自己的自定义徽章 + 系统预设） */
 export const deleteBadge = async (req, res, next) => {
   try {
     if (req.user.role !== 'parent') {
@@ -149,7 +149,7 @@ export const deleteBadge = async (req, res, next) => {
     }
     const badgeId = parseInt(req.params.id, 10);
     const result = await pool.query(
-      'DELETE FROM badges WHERE id = $1 AND parent_id = $2 RETURNING id',
+      'DELETE FROM badges WHERE id = $1 AND (parent_id = $2 OR parent_id IS NULL) RETURNING id',
       [badgeId, req.user.id]
     );
     if (result.rows.length === 0) {
