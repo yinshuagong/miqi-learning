@@ -7,7 +7,7 @@ import { ForbiddenError, ValidationError } from '../middleware/errorHandler.js';
 export const getLedger = async (req, res, next) => {
   try {
     const { role, id: userId } = req.user;
-    const { child_id: childIdParam, limit = 50 } = req.query;
+    const { child_id: childIdParam, limit = 500 } = req.query;
 
     let childId;
     if (role === 'parent') {

@@ -52,18 +52,6 @@
   };
 
   /* ============================================================
-     预设徽章配置
-     ============================================================ */
-  const BADGE_TEMPLATES = [
-    { code: 'first_checkin', name: '初次打卡', desc: '完成第一次打卡', icon: '🎯', threshold: 1 },
-    { code: 'streak_3', name: '坚持三天', desc: '连续打卡3天', icon: '🔥', threshold: 3 },
-    { code: 'streak_7', name: '一周达人', desc: '连续打卡7天', icon: '⚡', threshold: 7 },
-    { code: 'streak_21', name: '习惯养成', desc: '连续打卡21天', icon: '🏆', threshold: 21 },
-    { code: 'streak_30', name: '月度王者', desc: '连续打卡30天', icon: '👑', threshold: 30 },
-    { code: 'streak_100', name: '百日坚持', desc: '连续打卡100天', icon: '💎', threshold: 100 },
-  ];
-
-  /* ============================================================
      DOM 元素引用
      ============================================================ */
   const el = {
@@ -235,6 +223,9 @@
            </span>`
         : (checkedToday ? '<span class="habit-checked-text">今日已完成 ✓</span>' : '');
 
+      // 每日次数/积分标注（儿童可见）
+      const limitHtml = `<div class="habit-limit-info" style="font-size:12px;color:#999;margin-top:2px;">每日 ${dailyLimit} 次 · 每次 +${habitPoints} 积分</div>`;
+
       return `
         <div class="habit-card" data-habit-id="${habitId}">
           <div class="habit-icon ${config.iconClass}">
@@ -242,6 +233,7 @@
           </div>
           <div class="habit-content">
             <div class="habit-name">${esc(name)}</div>
+            ${limitHtml}
             ${streakHtml}
           </div>
           <button class="${btnClass}" data-habit-id="${habitId}" ${(isPending || todayCount >= dailyLimit) ? 'disabled' : ''}>
@@ -634,39 +626,40 @@
    */
   async function loadBadges() {
     try {
-      // 尝试从习惯列表中获取徽章信息，或单独请求
-      // 这里使用预设徽章模板 + 用户解锁状态
-      // GET /api/habits/statistics 获取最大连续天数来判断解锁
+      // 统一从后端徽章接口获取（系统预设 + 家长自定义，含解锁状态）
       const user = auth.getUser();
       const childId = user ? user.id : null;
 
-      let maxStreak = 0;
-      let totalCheckins = 0;
-
-      try {
-        const res = await api.get('/habits/statistics', {
-          child_id: childId,
-          period: 'all',
-        });
-
-        if (res) {
-          maxStreak = res.max_streak || res.maxStreak || 0;
-          totalCheckins = res.total_checkins || res.totalCheckins || 0;
-        }
-      } catch (e) {
-        // 静默处理
+      const params = {};
+      if (state.isParent && childId) {
+        // 家长：默认第一个孩子（调用方传入）
+        params.child_id = childId;
       }
 
-      // 构建徽章列表
-      state.badges = BADGE_TEMPLATES.map((template) => {
-        const unlocked = maxStreak >= template.threshold || totalCheckins >= template.threshold;
-        return { ...template, unlocked };
-      });
-
+      const res = await api.get('/badges', params);
+      const data = res?.data || res || {};
+      const badges = data.badges || [];
+      if (badges.length === 0) {
+        // 兜底：无徽章配置时显示空
+        state.badges = [];
+        renderBadges();
+        return;
+      }
+      state.badges = badges.map((b) => ({
+        id: b.id,
+        name: b.name,
+        desc: b.description,
+        icon: b.icon || '🏅',
+        threshold: b.requirement_value,
+        type: b.requirement_type,
+        unlocked: !!b.unlocked,
+        custom: !!b.custom,
+        points_reward: b.points_reward,
+      }));
       renderBadges();
     } catch (error) {
       // 徽章加载失败，使用全部未解锁状态
-      state.badges = BADGE_TEMPLATES.map((t) => ({ ...t, unlocked: false }));
+      state.badges = [];
       renderBadges();
     }
   }
@@ -719,6 +712,127 @@
     });
   }
 
+  /**
+   * 家长：徽章管理弹窗（列表 + 自定义徽章增删改）
+   */
+  async function showBadgeManageModal() {
+    try {
+      const res = await api.get('/badges', {});
+      const data = res?.data || res || {};
+      const badges = data.badges || [];
+      const customBadges = badges.filter((b) => b.custom);
+      const listHtml = badges.length === 0
+        ? '<p style="text-align:center;color:#999;padding:20px;">暂无徽章</p>'
+        : badges.map((b) => `
+            <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f0f0f0;">
+              <span style="font-size:24px;">${esc(b.icon || '🏅')}</span>
+              <div style="flex:1;">
+                <div style="font-weight:600;font-size:14px;">${esc(b.name)} ${b.custom ? '<span style="font-size:11px;color:#5DC7F5;border:1px solid #5DC7F5;border-radius:4px;padding:0 4px;">自定义</span>' : ''}</div>
+                <div style="font-size:12px;color:#999;">${esc(b.description || '')} · ${esc(b.requirement_type)}≥${b.requirement_value} · +${b.points_reward}分</div>
+              </div>
+              ${b.custom ? `
+                <button class="btn-mini-primary" onclick="window.__editBadge(${b.id})">编辑</button>
+                <button class="btn-mini-danger" onclick="window.__delBadge(${b.id})">删除</button>` : ''}
+            </div>`).join('');
+      const formHtml = `
+        <div style="display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow-y:auto;padding-right:4px;">
+          <div style="background:#f7f9fc;border-radius:8px;padding:10px;font-size:12px;color:#666;">
+            系统徽章自动解锁；您创建的<b>自定义徽章</b>只对您的孩子生效，孩子打卡/做任务达到条件后自动解锁。
+          </div>
+          <div style="font-weight:600;font-size:14px;margin-top:4px;">全部徽章（${badges.length}）</div>
+          ${listHtml}
+          <button class="btn-primary btn-sm" id="badgeAddBtn" style="margin-top:6px;">➕ 创建自定义徽章</button>
+          <div id="badgeFormWrap"></div>
+        </div>`;
+      showModal({
+        title: '🏅 徽章管理',
+        content: formHtml,
+        confirmText: '完成',
+        showCancel: false,
+      });
+      document.getElementById('badgeAddBtn')?.addEventListener('click', () => renderBadgeForm());
+    } catch (e) {
+      showToast('徽章加载失败: ' + (e.message || ''), 'error');
+    }
+  }
+
+  /**
+   * 渲染徽章创建/编辑表单
+   */
+  function renderBadgeForm(badge) {
+    const wrap = document.getElementById('badgeFormWrap');
+    if (!wrap) return;
+    wrap.innerHTML = `
+      <div style="background:#f7f9fc;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+        <div style="font-weight:600;font-size:14px;">${badge ? '编辑徽章' : '创建自定义徽章'}</div>
+        <input type="text" class="input-field" id="bdgName" value="${esc(badge?.name || '')}" placeholder="徽章名称，如：早起冠军" maxlength="50">
+        <input type="text" class="input-field" id="bdgIcon" value="${esc(badge?.icon || '')}" placeholder="图标（表情符号），如：🌟" maxlength="10">
+        <input type="text" class="input-field" id="bdgDesc" value="${esc(badge?.description || '')}" placeholder="说明，如：连续7天早起" maxlength="100">
+        <div style="display:flex;gap:8px;">
+          <select class="input-field" id="bdgType" style="flex:1;">
+            <option value="habit_streak" ${badge?.requirement_type === 'habit_streak' ? 'selected' : ''}>习惯连续打卡(天)</option>
+            <option value="questions_answered" ${badge?.requirement_type === 'questions_answered' ? 'selected' : ''}>答题数量(道)</option>
+            <option value="tasks_completed" ${badge?.requirement_type === 'tasks_completed' ? 'selected' : ''}>完成任务(次)</option>
+            <option value="wrong_questions_mastered" ${badge?.requirement_type === 'wrong_questions_mastered' ? 'selected' : ''}>错题攻克(道)</option>
+            <option value="pet_level" ${badge?.requirement_type === 'pet_level' ? 'selected' : ''}>宠物等级(级)</option>
+          </select>
+          <input type="number" class="input-field" id="bdgValue" value="${badge?.requirement_value || 1}" min="1" style="width:80px;" placeholder="条件值">
+        </div>
+        <input type="number" class="input-field" id="bdgPoints" value="${badge?.points_reward || 20}" min="1" placeholder="奖励积分" style="width:120px;">
+        <div style="display:flex;gap:8px;">
+          <button class="btn-primary btn-sm" id="bdgSave" style="flex:1;">${badge ? '保存修改' : '创建'}</button>
+          <button class="btn-secondary btn-sm" id="bdgCancel">取消</button>
+        </div>
+      </div>`;
+    document.getElementById('bdgSave')?.addEventListener('click', async () => {
+      const payload = {
+        name: document.getElementById('bdgName').value.trim(),
+        icon: document.getElementById('bdgIcon').value.trim() || '🏅',
+        description: document.getElementById('bdgDesc').value.trim(),
+        requirement_type: document.getElementById('bdgType').value,
+        requirement_value: parseInt(document.getElementById('bdgValue').value, 10) || 1,
+        points_reward: parseInt(document.getElementById('bdgPoints').value, 10) || 20,
+      };
+      if (!payload.name) { showToast('请填写徽章名称', 'error'); return; }
+      try {
+        if (badge) {
+          await api.put(`/badges/${badge.id}`, payload);
+        } else {
+          await api.post('/badges', payload);
+        }
+        showToast(badge ? '徽章已更新' : '徽章已创建', 'success');
+        closeModal();
+        showBadgeManageModal();
+      } catch (e) {
+        showToast('保存失败: ' + (e.message || ''), 'error');
+      }
+    });
+    document.getElementById('bdgCancel')?.addEventListener('click', () => {
+      const wrap2 = document.getElementById('badgeFormWrap');
+      if (wrap2) wrap2.innerHTML = '';
+    });
+  }
+
+  // 全局编辑/删除入口（弹窗内联 onclick 使用）
+  window.__editBadge = (id) => {
+    api.get('/badges', {}).then((res) => {
+      const data = res?.data || res || {};
+      const badge = (data.badges || []).find((b) => b.id === id);
+      if (badge) renderBadgeForm(badge);
+    });
+  };
+  window.__delBadge = async (id) => {
+    if (!confirm('确定删除该自定义徽章吗？')) return;
+    try {
+      await api.delete(`/badges/${id}`);
+      showToast('徽章已删除', 'success');
+      closeModal();
+      showBadgeManageModal();
+    } catch (e) {
+      showToast('删除失败: ' + (e.message || ''), 'error');
+    }
+  };
+
   /* ============================================================
      分类切换
      ============================================================ */
@@ -752,6 +866,7 @@
     if (bar) bar.style.display = isParent ? 'block' : 'none';
     if (isParent) {
       document.getElementById('btnAddHabit')?.addEventListener('click', showAddHabitModal);
+      document.getElementById('btnManageBadges')?.addEventListener('click', showBadgeManageModal);
       const statsSection = document.getElementById('statsCard');
       if (statsSection) statsSection.style.display = 'none';
       const badgesSection = document.getElementById('badgesSection');

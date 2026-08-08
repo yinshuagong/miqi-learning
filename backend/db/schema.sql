@@ -249,6 +249,7 @@ CREATE TABLE badges (
     requirement_type  VARCHAR(50) NOT NULL,
     requirement_value INT NOT NULL,
     points_reward     INT DEFAULT 20,
+    parent_id         INT REFERENCES users(id) ON DELETE CASCADE,  -- NULL=系统预设，非NULL=家长自定义
     created_at        TIMESTAMP DEFAULT NOW(),
     updated_at        TIMESTAMP DEFAULT NOW()
 );

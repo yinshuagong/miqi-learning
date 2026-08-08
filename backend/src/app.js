@@ -20,6 +20,7 @@ import questionRouter from './routes/questions.js';
 import rewardRouter from './routes/rewards.js';
 import reviewRouter from './routes/reviews.js';
 import pointRouter from './routes/points.js';
+import badgeRouter from './routes/badges.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 // 获取当前模块的文件路径（ES 模块中没有 __dirname）
@@ -131,6 +132,9 @@ app.use('/api/reviews', reviewRouter);
 
 // 积分明细路由（儿童查自己，家长查孩子）
 app.use('/api/points', pointRouter);
+
+// 徽章路由（列表 + 家长自定义徽章 CRUD）
+app.use('/api/badges', badgeRouter);
 
 // 学习记录路由（孩子答题记录）
 // app.use('/api/records', recordRouter);

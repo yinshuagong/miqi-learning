@@ -282,8 +282,10 @@ export const checkinHabit = async (req, res, next) => {
     // 查找所有 requirement_type='habit_streak' 且 requirement_value <= 当前连续天数的徽章
     const badgeResult = await client.query(
       `SELECT * FROM badges
-       WHERE requirement_type = 'habit_streak' AND requirement_value <= $1`,
-      [streak]
+       WHERE requirement_type = 'habit_streak' AND requirement_value <= $1
+         AND (parent_id IS NULL
+              OR parent_id IN (SELECT parent_id FROM parent_children WHERE child_id = $2))`,
+      [streak, childId]
     );
 
     const newBadges = [];
