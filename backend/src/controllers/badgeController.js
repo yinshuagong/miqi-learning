@@ -14,39 +14,43 @@ const REQUIREMENT_TYPES = ['habit_streak', 'questions_answered', 'tasks_complete
 export const listBadges = async (req, res, next) => {
   try {
     const { role, id: userId } = req.user;
-    let childId;
+    let childId = null;
     if (role === 'parent') {
       const { child_id } = req.query;
       childId = child_id ? parseInt(child_id, 10) : null;
-      if (!childId) {
-        throw new ValidationError('家长查询徽章必须指定 child_id');
-      }
-      const bind = await pool.query(
-        'SELECT 1 FROM parent_children WHERE parent_id = $1 AND child_id = $2',
-        [userId, childId]
-      );
-      if (bind.rows.length === 0) {
-        throw new ForbiddenError('该儿童不在您的绑定列表中');
+      if (childId) {
+        const bind = await pool.query(
+          'SELECT 1 FROM parent_children WHERE parent_id = $1 AND child_id = $2',
+          [userId, childId]
+        );
+        if (bind.rows.length === 0) {
+          throw new ForbiddenError('该儿童不在您的绑定列表中');
+        }
       }
     } else {
       childId = userId;
     }
 
-    // 可见徽章：系统预设(parent_id IS NULL) + 该儿童绑定的家长自定义的
+    // 可见徽章：系统预设(parent_id IS NULL) + 当前家长自定义的（管理模式）
+    // 或：系统预设 + 指定儿童绑定的家长自定义的（带 child_id 时）
     const badgesRes = await pool.query(
       `SELECT b.* FROM badges b
        WHERE b.parent_id IS NULL
-          OR b.parent_id IN (SELECT parent_id FROM parent_children WHERE child_id = $1)
+          OR ($1::int IS NOT NULL AND b.parent_id IN (SELECT parent_id FROM parent_children WHERE child_id = $1))
+          OR ($1::int IS NULL AND b.parent_id = $2)
        ORDER BY b.requirement_value ASC, b.id ASC`,
-      [childId]
+      [childId, userId]
     );
 
-    // 解锁状态
-    const unlockedRes = await pool.query(
-      'SELECT badge_id FROM user_badges WHERE child_id = $1',
-      [childId]
-    );
-    const unlockedIds = new Set(unlockedRes.rows.map((r) => r.badge_id));
+    // 解锁状态（仅指定了儿童时查询）
+    const unlockedIds = new Set();
+    if (childId && role !== 'parent') {
+      const unlockedRes = await pool.query(
+        'SELECT badge_id FROM user_badges WHERE child_id = $1',
+        [childId]
+      );
+      unlockedRes.rows.forEach((r) => unlockedIds.add(r.badge_id));
+    }
 
     const badges = badgesRes.rows.map((b) => ({
       id: b.id,
