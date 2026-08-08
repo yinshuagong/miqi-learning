@@ -49,7 +49,7 @@
       const kind = KIND_META[r.kind] || KIND_META.task;
       const st = STATUS_META[r.status] || STATUS_META.pending;
       const actions = r.status === 'pending'
-        ? `<div style="display:flex;gap:6px;flex-shrink:0;">
+        ? `<div style="display:flex;gap:6px;flex-shrink:0;border:1px solid #DEE2E6;border-radius:8px;padding:3px;background:#FAFBFC;">
              <button class="btn-mini-primary" data-act="approve" data-kind="${r.kind}" data-id="${r.id}">通过</button>
              <button class="btn-mini-danger" data-act="reject" data-kind="${r.kind}" data-id="${r.id}">拒绝</button>
            </div>`
