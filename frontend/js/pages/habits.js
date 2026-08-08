@@ -749,7 +749,6 @@
           <div style="font-weight:600;font-size:14px;margin-top:4px;">全部徽章（${badges.length}）</div>
           ${listHtml}
           <button class="btn-primary btn-sm" id="badgeAddBtn" style="margin-top:6px;">➕ 创建自定义徽章</button>
-          <div id="badgeFormWrap"></div>
         </div>`;
       showModal({
         title: '🏅 徽章管理',
@@ -757,21 +756,19 @@
         confirmText: '完成',
         showCancel: false,
       });
-      document.getElementById('badgeAddBtn')?.addEventListener('click', () => renderBadgeForm());
+      document.getElementById('badgeAddBtn')?.addEventListener('click', () => showBadgeEditModal(null));
     } catch (e) {
       showToast('徽章加载失败: ' + (e.message || ''), 'error');
     }
   }
 
   /**
-   * 渲染徽章创建/编辑表单
+   * 徽章创建/编辑：独立弹窗（二级菜单）
    */
-  function renderBadgeForm(badge) {
-    const wrap = document.getElementById('badgeFormWrap');
-    if (!wrap) return;
-    wrap.innerHTML = `
-      <div style="background:#f7f9fc;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;">
-        <div style="font-weight:600;font-size:14px;">${badge ? '编辑徽章' : '创建自定义徽章'}</div>
+  function showBadgeEditModal(badge) {
+    const isEdit = !!badge;
+    const formHtml = `
+      <div style="display:flex;flex-direction:column;gap:8px;">
         <input type="text" class="input-field" id="bdgName" value="${esc(badge?.name || '')}" placeholder="徽章名称，如：早起冠军" maxlength="50">
         <div>
           <label style="font-size:12px;color:#666;">图标（点选或自定义）</label>
@@ -794,37 +791,38 @@
           <input type="number" class="input-field" id="bdgValue" value="${badge?.requirement_value || 1}" min="1" style="width:80px;" placeholder="条件值">
         </div>
         <input type="number" class="input-field" id="bdgPoints" value="${badge?.points_reward || 20}" min="1" placeholder="奖励积分" style="width:120px;">
-        <div style="display:flex;gap:8px;">
-          <button class="btn-primary btn-sm" id="bdgSave" style="flex:1;">${badge ? '保存修改' : '创建'}</button>
-          <button class="btn-secondary btn-sm" id="bdgCancel">取消</button>
-        </div>
       </div>`;
-    document.getElementById('bdgSave')?.addEventListener('click', async () => {
-      const payload = {
-        name: document.getElementById('bdgName').value.trim(),
-        icon: document.getElementById('bdgIcon').value.trim() || '🏅',
-        description: document.getElementById('bdgDesc').value.trim(),
-        requirement_type: document.getElementById('bdgType').value,
-        requirement_value: parseInt(document.getElementById('bdgValue').value, 10) || 1,
-        points_reward: parseInt(document.getElementById('bdgPoints').value, 10) || 20,
-      };
-      if (!payload.name) { showToast('请填写徽章名称', 'error'); return; }
-      try {
-        if (badge) {
-          await api.put(`/badges/${badge.id}`, payload);
-        } else {
-          await api.post('/badges', payload);
+    showModal({
+      title: isEdit ? '✏️ 编辑徽章' : '🏅 创建自定义徽章',
+      content: formHtml,
+      confirmText: isEdit ? '保存修改' : '创建',
+      onConfirm: async () => {
+        const payload = {
+          name: document.getElementById('bdgName')?.value.trim() || '',
+          icon: document.getElementById('bdgIcon')?.value.trim() || '🏅',
+          description: document.getElementById('bdgDesc')?.value.trim() || '',
+          requirement_type: document.getElementById('bdgType')?.value || 'habit_streak',
+          requirement_value: parseInt(document.getElementById('bdgValue')?.value, 10) || 1,
+          points_reward: parseInt(document.getElementById('bdgPoints')?.value, 10) || 20,
+        };
+        if (!payload.name) {
+          showToast('请填写徽章名称', 'error');
+          setTimeout(() => showBadgeEditModal(badge), 300);
+          return;
         }
-        showToast(badge ? '徽章已更新' : '徽章已创建', 'success');
-        closeModal();
-        showBadgeManageModal();
-      } catch (e) {
-        showToast('保存失败: ' + (e.message || ''), 'error');
-      }
-    });
-    document.getElementById('bdgCancel')?.addEventListener('click', () => {
-      const wrap2 = document.getElementById('badgeFormWrap');
-      if (wrap2) wrap2.innerHTML = '';
+        try {
+          if (badge) {
+            await api.put(`/badges/${badge.id}`, payload);
+          } else {
+            await api.post('/badges', payload);
+          }
+          showToast(badge ? '徽章已更新' : '徽章已创建', 'success');
+          showBadgeManageModal();
+        } catch (e) {
+          showToast('保存失败: ' + (e.message || ''), 'error');
+          setTimeout(() => showBadgeEditModal(badge), 300);
+        }
+      },
     });
   }
 
@@ -833,11 +831,12 @@
     api.get('/badges', {}).then((res) => {
       const data = res?.data || res || {};
       const badge = (data.badges || []).find((b) => b.id === id);
-      if (badge) renderBadgeForm(badge);
+      if (badge) showBadgeEditModal(badge);
+      else showToast('徽章不存在', 'error');
     });
   };
   window.__delBadge = async (id) => {
-    if (!confirm('确定删除该自定义徽章吗？')) return;
+    if (!confirm('确定删除该徽章吗？删除后孩子无法再解锁它。')) return;
     try {
       await api.delete(`/badges/${id}`);
       showToast('徽章已删除', 'success');
