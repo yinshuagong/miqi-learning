@@ -51,6 +51,8 @@
     },
   };
 
+  const PRESET_ICONS = ['📚', '✏️', '📖', '🎹', '🏀', '🏃', '💧', '🦷', '🍎', '🛏️', '🌙', '🧹'];
+
   /* ============================================================
      DOM 元素引用
      ============================================================ */
@@ -318,8 +320,13 @@
           </select>
         </div>
         <div>
-          <label style="font-size:13px;color:#666;">图标（emoji）</label>
-          <input type="text" class="input-field" id="habitIcon" value="${esc(habit?.icon || '⭐')}" maxlength="50" placeholder="⭐">
+          <label style="font-size:13px;color:#666;">图标（点选或自定义）</label>
+          <div id="habitIconPresets" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+            ${PRESET_ICONS.map((ic) => `
+              <button type="button" data-icon="${ic}" onclick="window.__pickHabitIcon('${ic}')"
+                style="width:38px;height:38px;font-size:20px;border:2px solid #E0E0E0;border-radius:8px;background:#fff;cursor:pointer;${habit?.icon === ic ? 'border-color:#5DC7F5;background:#EAF6FE;' : ''}">${ic}</button>`).join('')}
+          </div>
+          <input type="text" class="input-field" id="habitIcon" value="${esc(habit?.icon || '⭐')}" maxlength="50" placeholder="⭐ 也可以自己输入">
         </div>
         <div>
           <label style="font-size:13px;color:#666;">说明（选填）</label>
@@ -831,6 +838,17 @@
     } catch (e) {
       showToast('删除失败: ' + (e.message || ''), 'error');
     }
+  };
+
+  // 全局图标选择（表单内联 onclick 使用）：更新输入框 + 高亮选中
+  window.__pickHabitIcon = (icon) => {
+    const input = document.getElementById('habitIcon');
+    if (input) input.value = icon;
+    document.querySelectorAll('#habitIconPresets button').forEach((btn) => {
+      const active = btn.dataset.icon === icon;
+      btn.style.borderColor = active ? '#5DC7F5' : '#E0E0E0';
+      btn.style.background = active ? '#EAF6FE' : '#fff';
+    });
   };
 
   /* ============================================================
