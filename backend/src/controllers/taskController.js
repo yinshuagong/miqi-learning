@@ -4,6 +4,7 @@
 
 import { pool } from '../config/database.js';
 import { awardPoints } from '../services/pointService.js';
+import { notifyParents } from '../services/notificationService.js';
 import {
   NotFoundError,
   ForbiddenError,
@@ -270,7 +271,7 @@ export const completeTask = async (req, res, next) => {
 
     // 1. 查任务是否存在且活跃（行锁，防止任务在完成过程中被修改）
     const taskResult = await client.query(
-      'SELECT id, points, is_active FROM tasks WHERE id = $1 FOR UPDATE',
+      'SELECT id, title, points, is_active FROM tasks WHERE id = $1 FOR UPDATE',
       [taskId]
     );
 
@@ -302,6 +303,22 @@ export const completeTask = async (req, res, next) => {
        VALUES ($1, $2, $3, $4, 'pending')`,
       [taskId, childId, today, task.points]
     );
+
+    // 5. 通知绑定家长：有任务待审核
+    try {
+      const child = await client.query('SELECT nickname FROM users WHERE id = $1', [childId]);
+      const childName = child.rows[0]?.nickname || '孩子';
+      await notifyParents(
+        childId,
+        'review',
+        `${childName} 完成了任务「${task.title}」（+${task.points}积分），等待审核`,
+        null,
+        client
+      );
+    } catch (notifErr) {
+      // 通知失败不影响主流程
+      console.error('[notify] 任务通知失败:', notifErr.message);
+    }
 
     // 5. 提交事务（积分在家长审核通过时发放）
     await client.query('COMMIT');

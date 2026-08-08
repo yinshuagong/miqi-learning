@@ -4,6 +4,7 @@
 
 import { pool } from '../config/database.js';
 import { awardPoints } from '../services/pointService.js';
+import { notifyParents } from '../services/notificationService.js';
 import {
   NotFoundError,
   ForbiddenError,
@@ -272,6 +273,23 @@ export const checkinHabit = async (req, res, next) => {
        VALUES ($1, $2, CURRENT_DATE, 'pending')`,
       [habitId, childId]
     );
+
+    // 通知绑定家长：有习惯打卡待审核
+    try {
+      const child = await client.query('SELECT nickname FROM users WHERE id = $1', [childId]);
+      const childName = child.rows[0]?.nickname || '孩子';
+      const habitPoints = habit.points ?? 10;
+      await notifyParents(
+        childId,
+        'review',
+        `${childName} 打卡了习惯「${habit.name}」（+${habitPoints}积分），等待审核`,
+        null,
+        client
+      );
+    } catch (notifErr) {
+      // 通知失败不影响主流程
+      console.error('[notify] 习惯通知失败:', notifErr.message);
+    }
 
     const habitPoints = habit.points ?? 10;
 

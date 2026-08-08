@@ -147,6 +147,11 @@ function renderNav(options = {}) {
       <span class="navbar-username">${displayName}</span>
       ${pointsHtml}
       ${modeSwitchHtml}
+      ${user.role === 'parent' ? `
+      <button class="navbar-notif" id="navNotif" title="通知">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span class="navbar-notif-badge" id="navNotifBadge" style="display:none;">0</span>
+      </button>` : ''}
       <button class="navbar-logout" id="navLogout" title="退出登录">
         ${NAV_ICONS.logout}
       </button>
@@ -171,6 +176,114 @@ function renderNav(options = {}) {
         });
       } else {
         auth.logout();
+      }
+    });
+  }
+
+  // ===== 通知铃铛（仅家长）：角标 + 下拉列表 + 30s 轮询 =====
+  let notifOpen = false;
+  let lastNotifCount = 0;
+  const notifBtn = mountEl.querySelector('#navNotif');
+  const notifBadge = mountEl.querySelector('#navNotifBadge');
+
+  function updateNotifBadge(count) {
+    if (!notifBadge) return;
+    if (count > 0) {
+      notifBadge.style.display = 'inline-flex';
+      notifBadge.textContent = count > 99 ? '99+' : count;
+    } else {
+      notifBadge.style.display = 'none';
+    }
+    // 新通知到达且面板未打开：toast 提示
+    if (count > lastNotifCount && !notifOpen && window.ui && ui.showToast) {
+      ui.showToast(`您有 ${count} 条新通知待处理`, 'info');
+    }
+    lastNotifCount = count;
+  }
+
+  async function refreshNotifCount() {
+    try {
+      const res = await window.api.get('/notifications/unread-count');
+      const data = res?.data || res || {};
+      updateNotifBadge(data.count || 0);
+    } catch (e) { /* 静默 */ }
+  }
+
+  async function loadNotifList() {
+    if (!notifBtn) return;
+    const panel = document.getElementById('notifPanel');
+    if (!panel) return;
+    try {
+      const res = await window.api.get('/notifications', { limit: 10 });
+      const data = res?.data || res || {};
+      const notifs = data.notifications || [];
+      const escFn = (window.helpers && window.helpers.escapeHtml) ? window.helpers.escapeHtml : (s) => String(s ?? '');
+      const fmtFn = (window.helpers && window.helpers.formatTime) ? window.helpers.formatTime : (s) => (s ? String(s).slice(0, 16) : '');
+      const items = notifs.length === 0
+        ? '<div style="text-align:center;color:#999;padding:24px;">暂无通知</div>'
+        : notifs.map((n) => `
+            <div style="padding:10px 12px;border-bottom:1px solid #f0f0f0;${n.is_read ? 'opacity:.6;' : 'background:#FFFDF5;'}">
+              <div style="font-size:13px;line-height:1.5;">🔔 ${escFn(n.content)}</div>
+              <div style="font-size:11px;color:#999;margin-top:3px;">${escFn(n.child_name || '')} · ${fmtFn(n.created_at)}</div>
+            </div>`).join('');
+      panel.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid #eee;font-weight:600;font-size:13px;">
+          <span>🔔 通知</span>
+          <button id="notifReadAll" style="font-size:12px;color:#5DC7F5;background:none;border:none;cursor:pointer;">全部已读</button>
+        </div>
+        ${items}`;
+      const readAll = panel.querySelector('#notifReadAll');
+      if (readAll) {
+        readAll.addEventListener('click', async () => {
+          await window.api.post('/notifications/read-all', {});
+          updateNotifBadge(0);
+          loadNotifList();
+        });
+      }
+      // 打开面板即标记已读（逐个）
+      const unreadIds = notifs.filter((n) => !n.is_read).map((n) => n.id);
+      if (unreadIds.length > 0) {
+        await window.api.post('/notifications/read', { ids: unreadIds });
+        updateNotifBadge(0);
+      }
+    } catch (e) {
+      panel.innerHTML = '<div style="text-align:center;color:#c62828;padding:20px;">通知加载失败</div>';
+    }
+  }
+
+  function toggleNotifPanel() {
+    if (!notifBtn) return;
+    let panel = document.getElementById('notifPanel');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'notifPanel';
+      panel.style.cssText = 'position:fixed;top:calc(64px + var(--safe-top,0px) + 6px);right:12px;width:320px;max-width:calc(100vw - 24px);max-height:70vh;overflow-y:auto;background:#fff;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.18);z-index:10001;';
+      document.body.appendChild(panel);
+      panel.addEventListener('click', (e) => e.stopPropagation());
+    }
+    if (notifOpen) {
+      panel.style.display = 'none';
+      notifOpen = false;
+    } else {
+      panel.style.display = 'block';
+      notifOpen = true;
+      loadNotifList();
+    }
+  }
+
+  if (notifBtn) {
+    notifBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleNotifPanel();
+    });
+    // 初始加载 + 30s 轮询
+    refreshNotifCount();
+    setInterval(refreshNotifCount, 30000);
+    document.addEventListener('click', () => {
+      if (notifOpen) {
+        const panel = document.getElementById('notifPanel');
+        if (panel) panel.style.display = 'none';
+        notifOpen = false;
       }
     });
   }

@@ -136,6 +136,43 @@
   transition: var(--transition);
 }
 
+/* 通知铃铛（家长） */
+.navbar-notif {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: var(--color-bg-blue);
+  color: var(--color-text-light);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.navbar-notif:hover {
+  background-color: var(--color-accent-orange);
+  color: var(--color-white);
+}
+
+.navbar-notif-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background-color: var(--color-accent-red);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  align-items: center;
+  justify-content: center;
+  line-height: 16px;
+}
+
 .navbar-logout:hover {
   background-color: var(--color-accent-red);
   color: var(--color-white);
@@ -863,6 +900,12 @@
     gap: 6px;
   }
   .navbar .navbar-logout {
+    width: 32px;
+    height: 32px;
+    background-color: rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+  }
+  .navbar .navbar-notif {
     width: 32px;
     height: 32px;
     background-color: rgba(255, 255, 255, 0.15);

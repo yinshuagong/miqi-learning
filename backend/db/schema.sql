@@ -360,3 +360,19 @@ CREATE TABLE point_ledger (
 );
 
 CREATE INDEX idx_point_ledger_child ON point_ledger(child_id, created_at DESC);
+
+-- ----------------------------------------------------------------------------
+-- 26. notifications - 应用内通知（家长审核提醒）
+--     儿童提交任务/习惯打卡后，自动通知绑定家长
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS notifications (
+    id         SERIAL PRIMARY KEY,
+    parent_id  INT REFERENCES users(id) ON DELETE CASCADE,
+    child_id   INT REFERENCES users(id) ON DELETE CASCADE,
+    type       VARCHAR(20) NOT NULL DEFAULT 'review',
+    content    VARCHAR(300) NOT NULL,
+    related_id INT,
+    is_read    BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_notif_parent_unread ON notifications (parent_id, is_read, created_at DESC);
