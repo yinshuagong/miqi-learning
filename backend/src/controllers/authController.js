@@ -278,6 +278,59 @@ export const listChildren = async (req, res, next) => {
 };
 
 /**
+ * PUT /api/auth/children/:id — 家长更新儿童账号（昵称/年级）
+ */
+export const updateChild = async (req, res, next) => {
+  try {
+    const parentId = req.user.id;
+    const childId = parseInt(req.params.id, 10);
+    if (Number.isNaN(childId)) {
+      throw new ValidationError('儿童 ID 格式不正确', 'INVALID_ID');
+    }
+
+    const { nickname, grade_level } = req.body || {};
+
+    // 校验归属关系
+    const relRes = await query(
+      'SELECT 1 FROM parent_children WHERE parent_id = $1 AND child_id = $2',
+      [parentId, childId]
+    );
+    if (relRes.rows.length === 0) {
+      throw new ForbiddenError('无权操作此儿童账号，或该儿童不存在', 'CHILD_NOT_OWNED');
+    }
+
+    // 校验年级范围（1-6）
+    if (grade_level !== undefined && grade_level !== null) {
+      const gl = parseInt(grade_level, 10);
+      if (Number.isNaN(gl) || gl < 1 || gl > 6) {
+        throw new ValidationError('年级必须是 1-6 的整数', 'INVALID_GRADE');
+      }
+    }
+
+    const result = await query(
+      `UPDATE users SET
+         nickname = COALESCE($1, nickname),
+         grade_level = COALESCE($2, grade_level),
+         updated_at = NOW()
+       WHERE id = $3 RETURNING id, username, nickname, grade_level, points`,
+      [
+        nickname !== undefined && nickname !== null ? String(nickname).trim() : null,
+        grade_level !== undefined && grade_level !== null ? parseInt(grade_level, 10) : null,
+        childId,
+      ]
+    );
+
+    if (result.rows.length === 0) {
+      throw new NotFoundError('儿童账号不存在', 'CHILD_NOT_FOUND');
+    }
+
+    res.json({ success: true, data: result.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
  * DELETE /api/auth/children/:id
  * 删除儿童账号：
  * 1. 校验该儿童确实属于当前家长
@@ -369,6 +422,7 @@ export default {
   me,
   createChild,
   listChildren,
+  updateChild,
   deleteChild,
   switchToChild,
 };

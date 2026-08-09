@@ -99,10 +99,14 @@
       const active = String(c.id) === String(currentChildId) ? ' active' : '';
       const name = c.nickname || c.username || '儿童';
       const initial = name.charAt(0).toUpperCase();
+      const gradeHtml = c.grade_level
+        ? `<span style="font-size:11px;color:#5DC7F5;background:#EAF6FE;border-radius:8px;padding:1px 6px;margin-left:4px;">${c.grade_level}年级</span>`
+        : `<span style="font-size:11px;color:#999;background:#F5F5F5;border-radius:8px;padding:1px 6px;margin-left:4px;">未设年级</span>`;
       return `
         <div class="child-card${active}" data-id="${c.id}">
           <span class="child-avatar">${escapeHtml(initial)}</span>
-          <span>${escapeHtml(name)}</span>
+          <span>${escapeHtml(name)}${gradeHtml}</span>
+          <button class="child-edit-btn" data-edit-id="${c.id}" title="管理（设置年级）" style="margin-left:auto;background:none;border:none;cursor:pointer;font-size:14px;">✏️</button>
         </div>
       `;
     }).join('');
@@ -111,12 +115,66 @@
 
     // 绑定切换
     document.querySelectorAll('.child-card').forEach((card) => {
-      card.addEventListener('click', () => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.child-edit-btn')) return; // 点管理按钮不切换
         currentChildId = card.dataset.id;
         renderChildCards();
         loadAllData();
       });
     });
+
+    // 绑定管理按钮
+    document.querySelectorAll('.child-edit-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = parseInt(btn.dataset.editId, 10);
+        const child = children.find((c) => c.id === id);
+        if (child) showChildManageModal(child);
+      });
+    });
+  }
+
+  // ---------- 儿童管理弹窗（设置年级/昵称） ----------
+  function showChildManageModal(child) {
+    const gradeOptions = [1, 2, 3, 4, 5, 6].map((g) =>
+      `<option value="${g}" ${child.grade_level === g ? 'selected' : ''}>${g}年级</option>`
+    ).join('');
+    const formHtml = `
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <label style="font-size:13px;color:#666;">昵称</label>
+          <input type="text" class="input-field" id="childName" value="${escapeHtml(child.nickname || '')}" maxlength="50" placeholder="孩子昵称">
+        </div>
+        <div>
+          <label style="font-size:13px;color:#666;">年级 <span style="color:#999;font-size:12px;">（每日一练按年级出题）</span></label>
+          <select class="input-field" id="childGrade">
+            <option value="">未设置</option>
+            ${gradeOptions}
+          </select>
+        </div>
+      </div>`;
+    if (window.ui && ui.showModal) {
+      ui.showModal({
+        title: `✏️ 管理「${escapeHtml(child.nickname || child.username || '儿童')}」`,
+        content: formHtml,
+        confirmText: '保存',
+        onConfirm: async () => {
+          const nickname = document.getElementById('childName').value.trim();
+          const gradeVal = document.getElementById('childGrade').value;
+          const payload = {};
+          if (nickname) payload.nickname = nickname;
+          if (gradeVal !== '') payload.grade_level = parseInt(gradeVal, 10);
+          else payload.grade_level = null;
+          try {
+            await api.put(`/auth/children/${child.id}`, payload);
+            if (window.ui && ui.showToast) ui.showToast('已保存', 'success');
+            loadChildren();
+          } catch (e) {
+            if (window.ui && ui.showToast) ui.showToast('保存失败: ' + (e.message || ''), 'error');
+          }
+        },
+      });
+    }
   }
 
   // ---------- 加载所有数据 ----------

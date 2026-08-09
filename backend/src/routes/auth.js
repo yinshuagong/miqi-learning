@@ -86,6 +86,9 @@ router.post(
 // GET /api/auth/children — 获取儿童列表
 router.get('/children', authenticate, requireParent(), authController.listChildren);
 
+// PUT /api/auth/children/:id — 更新儿童账号（昵称/年级）
+router.put('/children/:id', authenticate, requireParent(), authController.updateChild);
+
 // DELETE /api/auth/children/:id — 删除儿童账号
 router.delete('/children/:id', authenticate, requireParent(), authController.deleteChild);
 

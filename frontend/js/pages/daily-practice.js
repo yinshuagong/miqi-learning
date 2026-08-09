@@ -184,6 +184,11 @@
         // 只出可答题题型（选择题/填空题/判断题），排除连线/阅读理解
         types: 'single_choice,fill_blank,true_false',
       };
+      // 按孩子年级出题（未设置年级则不限）
+      const gradeLevel = (window.auth && auth.getUser && auth.getUser()) ? auth.getUser().grade_level : null;
+      if (gradeLevel) {
+        params.grade_level = gradeLevel;
+      }
 
       const res = await api.get('/questions', params);
 
