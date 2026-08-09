@@ -19,14 +19,14 @@
      ============================================================ */
   const SUBJECTS = [
     {
-      id: 1,
+      id: 2,
       name: '语文',
       desc: '阅读与写作',
       color: 'blue',
       icon: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#5DC7F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
     },
     {
-      id: 2,
+      id: 1,
       name: '数学',
       desc: '计算与逻辑',
       color: 'green',
@@ -181,6 +181,8 @@
         difficulty: apiDifficulty,
         limit: 10,
         random: true,
+        // 只出可答题题型（选择题/填空题/判断题），排除连线/阅读理解
+        types: 'single_choice,fill_blank,true_false',
       };
 
       const res = await api.get('/questions', params);
@@ -299,11 +301,12 @@
 
     // 题目内容（兼容 content 为对象的情况：{ question, options, ... }）
     const rawQuestion = question.question || question.content || question.title || '';
+    const contentObj = (typeof question.content === 'object' && question.content !== null) ? question.content : {};
     const questionText = typeof rawQuestion === 'object'
       ? (rawQuestion.question || rawQuestion.text || JSON.stringify(rawQuestion))
       : rawQuestion;
-    // 选项数据（兼容不同字段名）
-    let options = question.options || question.choices || [];
+    // 选项数据（兼容顶层 + content 嵌套两种结构）
+    let options = question.options || question.choices || contentObj.options || contentObj.choices || [];
     // 兼容选项为对象数组或字符串数组
     const normalizedOptions = options.map((opt, idx) => {
       if (typeof opt === 'string') {
@@ -332,10 +335,16 @@
         </div>
       `;
     } else if (type === 'fill_blank') {
-      // 填空题：输入框
+      // 填空题：按题目中的 ___ 数量渲染多个输入框（多空题）
+      const blankCount = Math.max(1, (questionText.match(/_{3,}|＿{3,}/g) || []).length);
+      const inputsHtml = Array.from({ length: blankCount }, (_, i) => `
+        <input type="text" class="quiz-fill-input" id="fillInput_${i}"
+               placeholder="${blankCount > 1 ? `第${i + 1}个空` : '请输入你的答案...'}" autocomplete="off">
+      `).join('');
       optionsHtml = `
-        <input type="text" class="quiz-fill-input" id="fillInput"
-               placeholder="请输入你的答案..." autocomplete="off">
+        <div class="quiz-fill-wrap" style="display:flex;flex-wrap:wrap;gap:10px;">
+          ${inputsHtml}
+        </div>
       `;
     } else {
       // 单选题：选项列表
@@ -385,21 +394,41 @@
         });
       });
     } else if (type === 'fill_blank') {
-      // 填空题：输入即启用提交
-      const input = document.getElementById('fillInput');
-      if (input) {
+      // 填空题：多个输入框，全部填写后启用提交；答案收集为数组
+      const inputs = document.querySelectorAll('.quiz-fill-input');
+      const collectAnswers = () => {
+        const values = [...inputs].map((i) => i.value.trim());
+        return values;
+      };
+      const checkFilled = () => {
+        const values = collectAnswers();
+        const filled = values.every((v) => v !== '');
+        if (filled) {
+          state.selectedAnswer = values;
+          submitBtn.disabled = false;
+        } else {
+          state.selectedAnswer = null;
+          submitBtn.disabled = true;
+        }
+      };
+      inputs.forEach((input) => {
         input.addEventListener('input', () => {
           if (state.isAnswered) return;
-          state.selectedAnswer = input.value.trim();
-          submitBtn.disabled = !state.selectedAnswer;
+          checkFilled();
         });
-        // 回车提交
+        // 回车跳到下一个输入框或提交
         input.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' && !submitBtn.disabled && !state.isAnswered) {
-            submitBtn.click();
+          if (e.key === 'Enter' && !state.isAnswered) {
+            if (!submitBtn.disabled) {
+              submitBtn.click();
+            } else {
+              const idx = [...inputs].indexOf(input);
+              const next = inputs[idx + 1];
+              if (next) next.focus();
+            }
           }
         });
-      }
+      });
     } else {
       // 单选题
       document.querySelectorAll('.quiz-option').forEach((opt) => {

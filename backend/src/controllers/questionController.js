@@ -52,20 +52,26 @@ const checkAnswer = (questionType, userAnswer, correctAnswer) => {
     }
 
     case 'fill_blank': {
-      // 填空题：correctAnswer 为字符串数组，用户答案也应为数组（或单值转数组）
+      // 填空题：correctAnswer 为数组（多空时逐空对应；单空时可能是同义词列表）
       const correctArr = Array.isArray(correctAnswer) ? correctAnswer : [correctAnswer];
       const userArr = Array.isArray(userAnswer) ? userAnswer : [userAnswer];
 
-      // 数量不一致直接判错
-      if (userArr.length !== correctArr.length) {
-        return false;
+      // 用户答案与标准答案数量一致 → 逐空严格比对
+      if (userArr.length === correctArr.length) {
+        return correctArr.every((correct, idx) => {
+          const userItem = userArr[idx];
+          if (userItem === undefined || userItem === null) return false;
+          return String(userItem).trim().toLowerCase() === String(correct).trim().toLowerCase();
+        });
       }
 
-      // 逐空比对：不区分大小写、trim 空格
-      return correctArr.every((correct, idx) => {
-        const userItem = userArr[idx];
-        if (userItem === undefined || userItem === null) return false;
-        return String(userItem).trim().toLowerCase() === String(correct).trim().toLowerCase();
+      // 数量不一致 → 宽容模式：用户每个答案匹配任一标准答案即算对
+      // （覆盖单输入框答多空题、同义词列表等场景）
+      return userArr.every((u) => {
+        if (u === undefined || u === null || u === '') return false;
+        return correctArr.some((c) =>
+          String(u).trim().toLowerCase() === String(c).trim().toLowerCase()
+        );
       });
     }
 
@@ -129,7 +135,7 @@ const checkAnswer = (questionType, userAnswer, correctAnswer) => {
 export const getQuestions = async (req, res, next) => {
   try {
     // 解析查询参数
-    const { subject_id, grade_level, difficulty } = req.query;
+    const { subject_id, grade_level, difficulty, types } = req.query;
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 200);
     const random = req.query.random === undefined ? true : req.query.random === 'true';
 
@@ -164,6 +170,17 @@ export const getQuestions = async (req, res, next) => {
       }
       conditions.push(`difficulty = $${paramIndex}`);
       values.push(difficulty);
+      paramIndex += 1;
+    }
+
+    // types 参数：逗号分隔的题型白名单（如 single_choice,fill_blank,true_false）
+    if (types !== undefined) {
+      const typeList = String(types).split(',').map((t) => t.trim()).filter(Boolean);
+      if (typeList.length === 0) {
+        throw new ValidationError('types 不能为空', 'INVALID_TYPES');
+      }
+      conditions.push(`type = ANY($${paramIndex})`);
+      values.push(typeList);
       paramIndex += 1;
     }
 
