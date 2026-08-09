@@ -296,28 +296,12 @@ export const submitAnswer = async (req, res, next) => {
     let totalPoints = null;
 
     if (isCorrect) {
-      // 5. 答对：发放积分（复用当前事务）
-      // 题目积分可能为 0 或 null，做容错处理
-      const pointsToAward = Number.isInteger(question.points) && question.points > 0
-        ? question.points
-        : 0;
-
-      if (pointsToAward > 0) {
-        totalPoints = await awardPoints(
-          childId,
-          pointsToAward,
-          `答对题目: ${questionId}`,
-          client
-        );
-        pointsEarned = pointsToAward;
-      } else {
-        // 积分为 0 时仍需返回当前总积分，查询但不修改
-        const pointsRes = await client.query(
-          'SELECT points FROM users WHERE id = $1 AND role = $2',
-          [childId, 'child']
-        );
-        totalPoints = pointsRes.rows.length > 0 ? pointsRes.rows[0].points : 0;
-      }
+      // 5. 答对：不再发放积分（只记录正确率），查询当前总积分返回
+      const pointsRes = await client.query(
+        'SELECT points FROM users WHERE id = $1 AND role = $2',
+        [childId, 'child']
+      );
+      totalPoints = pointsRes.rows.length > 0 ? pointsRes.rows[0].points : 0;
     } else {
       // 6. 答错：自动写入错题表（source='auto'，next_review_date=明天）
       // 若已有该题错题记录，则更新 error_date 并重置复习状态（避免重复堆积）
