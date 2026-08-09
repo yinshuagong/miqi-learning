@@ -36,10 +36,27 @@ const REVIEW_REWARD_POINTS = 5;
  * @param {string} type - 题目类型
  * @returns {boolean} 是否正确
  */
-const checkAnswer = (submittedAnswer, correctAnswer, type) => {
+const checkAnswer = (submittedAnswer, correctAnswer, type, options = []) => {
   // 阅读和口语类型不自动判分，默认通过
   if (type === 'reading' || type === 'speaking') {
     return true;
+  }
+
+  // 单选：兼容答案存 label（'B'）/下标（1）/选项文本（'4'）三种格式
+  if (type === 'single_choice') {
+    const optionTexts = Array.isArray(options)
+      ? options.map((o) => (typeof o === 'object' && o !== null ? String(o.text ?? o.value ?? '') : String(o)))
+      : [];
+    const resolveOption = (val) => {
+      if (typeof val === 'string' && /^[A-D]$/i.test(val)) {
+        const idx = val.toUpperCase().charCodeAt(0) - 65;
+        if (optionTexts[idx] !== undefined) return optionTexts[idx];
+        return val;
+      }
+      if (typeof val === 'number' && optionTexts[val] !== undefined) return optionTexts[val];
+      return String(val);
+    };
+    return resolveOption(submittedAnswer) === resolveOption(correctAnswer);
   }
 
   // 布尔类型（判断题）
@@ -445,8 +462,9 @@ export const reviewWrongQuestion = async (req, res, next) => {
     const explanation = wrongQuestion.question_explanation;
     const questionType = wrongQuestion.question_type;
 
-    // 2. 判分
-    const isCorrect = checkAnswer(submittedAnswer, correctAnswer, questionType);
+    // 2. 判分（传选项列表，兼容答案存 label/下标/文本三种格式）
+    const options = (wrongQuestion.question_content && (wrongQuestion.question_content.options || wrongQuestion.question_content.choices)) || [];
+    const isCorrect = checkAnswer(submittedAnswer, correctAnswer, questionType, options);
 
     let nextReviewDate;
     let isNowMastered = false;

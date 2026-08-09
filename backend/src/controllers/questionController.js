@@ -36,19 +36,34 @@ const DUPLICATE_SUBMIT_WINDOW_SECONDS = 10;
  * @param {*} correctAnswer - 数据库中存储的正确答案（JSONB 已被 pg 自动解析）
  * @returns {boolean} 是否答对
  */
-const checkAnswer = (questionType, userAnswer, correctAnswer) => {
+const checkAnswer = (questionType, userAnswer, correctAnswer, options = []) => {
   // 答案为空直接判错
   if (userAnswer === undefined || userAnswer === null || userAnswer === '') {
     return false;
   }
 
+  // 将选项 label（A/B/C/D）或下标转换为选项文本，统一答案格式
+  const optionTexts = Array.isArray(options)
+    ? options.map((o) => (typeof o === 'object' && o !== null ? String(o.text ?? o.value ?? '') : String(o)))
+    : [];
+
+  const resolveOption = (val) => {
+    if (typeof val === 'string' && /^[A-D]$/i.test(val)) {
+      const idx = val.toUpperCase().charCodeAt(0) - 65;
+      if (optionTexts[idx] !== undefined) return optionTexts[idx];
+      return val;
+    }
+    if (typeof val === 'number' && optionTexts[val] !== undefined) return optionTexts[val];
+    return String(val);
+  };
+
   switch (questionType) {
     case 'single_choice':
     case 'true_false':
     case 'reading': {
-      // 单选 / 判断 / 阅读理解：直接比对值（兼容 'A' === 'A'、1 === 1、'1' == 1）
-      // eslint-disable-next-line eqeqeq
-      return userAnswer == correctAnswer;
+      // 单选 / 判断 / 阅读理解：统一转为选项文本后比对
+      // 兼容 answer 存 label（'B'）、下标（1）、选项文本（'4'）三种格式
+      return resolveOption(userAnswer) === resolveOption(correctAnswer);
     }
 
     case 'fill_blank': {
@@ -282,8 +297,9 @@ export const submitAnswer = async (req, res, next) => {
       );
     }
 
-    // 3. 自动判分
-    const isCorrect = checkAnswer(question.type, userAnswer, question.answer);
+    // 3. 自动判分（传入选项列表，兼容答案存 label/下标/文本三种格式）
+    const options = (question.content && (question.content.options || question.content.choices)) || [];
+    const isCorrect = checkAnswer(question.type, userAnswer, question.answer, options);
 
     // 4. 写入答题记录
     await client.query(

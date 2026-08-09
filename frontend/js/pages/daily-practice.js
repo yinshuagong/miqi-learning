@@ -560,11 +560,20 @@
       // 填空题不高亮选项
       return;
     } else {
-      // 单选题高亮
-      document.querySelectorAll('.quiz-option').forEach((opt) => {
+      // 单选题高亮（correctAnswer 可能是 label/下标/选项文本，统一映射到选项）
+      const optEls = [...document.querySelectorAll('.quiz-option')];
+      const optTexts = optEls.map((o) => (o.querySelector('.quiz-option-text')?.textContent || '').trim());
+      let correctLabel = String(correctAnswer);
+      // 若 correctAnswer 不是 label（如 "4"/下标），映射到对应选项的 label
+      if (!optEls.some((o) => o.dataset.answer === correctLabel)) {
+        const textIdx = optTexts.findIndex((t) => t === correctLabel);
+        if (textIdx >= 0) correctLabel = optEls[textIdx].dataset.answer;
+        else if (typeof correctAnswer === 'number' && optEls[correctAnswer]) correctLabel = optEls[correctAnswer].dataset.answer;
+      }
+      optEls.forEach((opt) => {
         const ans = opt.dataset.answer;
         // 正确答案标绿
-        if (ans === correctAnswer || String(ans) === String(correctAnswer)) {
+        if (ans === correctLabel) {
           opt.classList.add('correct');
           opt.querySelector('.quiz-option-label').insertAdjacentHTML('afterend',
             '<svg class="quiz-option-icon" viewBox="0 0 24 24" fill="#7DDBA8"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>'
