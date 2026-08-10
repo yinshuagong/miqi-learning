@@ -21,15 +21,27 @@ const MINUTES_PER_QUESTION = 2;
  * @param {string|undefined} input - 输入日期字符串
  * @returns {string} YYYY-MM-DD 格式日期
  */
+// 本地时区日期格式化（东八区，禁用 toISOString 避免日期错位一天）
+const localDateStr = (d) => {
+  const dt = d instanceof Date ? d : new Date(d);
+  if (Number.isNaN(dt.getTime())) return null;
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+};
+
 const normalizeDate = (input) => {
   if (!input) {
-    return new Date().toISOString().slice(0, 10);
+    return localDateStr(new Date());
   }
   const date = new Date(input);
   if (Number.isNaN(date.getTime())) {
     throw new ValidationError('日期格式无效，请使用 YYYY-MM-DD', 'INVALID_DATE');
   }
-  return date.toISOString().slice(0, 10);
+  // 解析 YYYY-MM-DD 时按本地时区解析，避免 new Date('2026-08-10') 被当作 UTC 零点
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(input))) {
+    const [y, m, d] = String(input).split('-').map(Number);
+    return localDateStr(new Date(y, m - 1, d));
+  }
+  return localDateStr(date);
 };
 
 /**
@@ -74,14 +86,14 @@ const getParentChildren = async (parentId) => {
  * @returns {Promise<object>} 当日报告对象
  */
 const aggregateDailyData = async (childId, date) => {
-  // 1. 答题数据：当天总答题数 + 正确数
+  // 1. 答题数据：当天总答题数 + 正确数（attempted_at 存 UTC 时间，转东八区日期比对）
   const attemptResult = await pool.query(
     `SELECT
        COUNT(*)::int AS questions_answered,
        COUNT(*) FILTER (WHERE is_correct = true)::int AS correct_count
      FROM question_attempts
      WHERE child_id = $1
-       AND attempted_at::date = $2`,
+       AND (attempted_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Shanghai')::date = $2`,
     [childId, date]
   );
 
@@ -358,7 +370,7 @@ export const getWeeklyReport = async (req, res, next) => {
     for (let i = 6; i >= 0; i -= 1) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
-      const dateStr = d.toISOString().slice(0, 10);
+      const dateStr = localDateStr(d);
       dateList.push(dateStr);
     }
 

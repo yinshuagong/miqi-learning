@@ -192,15 +192,10 @@
       });
       dailyReport = res.report || res.data || res;
       renderStatsCards();
-      renderWeakList();
-      renderHabitInfo();
-      renderPetGrowth();
-      renderSubjectChart();
       fillSettings();
     } catch (error) {
       console.error('加载每日报告失败:', error);
-      // 不阻塞，显示空状态
-      showEmpty('#statsGrid', '今日暂无学习数据');
+      showEmpty('#dailyReport', '暂无每日数据');
     }
   }
 
@@ -210,6 +205,11 @@
       const res = await api.get('/reports/weekly', { child_id: currentChildId });
       weeklyReport = res.report || res.data || res;
       renderWeeklyChart();
+      // 错题/薄弱/习惯/宠物数据来自 weekly 接口，加载完成后统一渲染
+      renderSubjectChart();
+      renderWeakList();
+      renderHabitInfo();
+      renderPetGrowth();
     } catch (error) {
       console.error('加载每周报告失败:', error);
       showEmpty('#weeklyChart', '暂无每周数据');
@@ -243,8 +243,8 @@
   // ---------- 渲染每周柱状图 ----------
   function renderWeeklyChart() {
     const r = weeklyReport || {};
-    // 兼容多种返回结构：{daily: [...]} 或 {days: [...]} 或数组
-    const days = r.daily || r.days || r.weekly || (Array.isArray(r) ? r : []);
+    // 兼容多种返回结构：{daily: [...]} 或 {days: [...]} 或 {daily_reports: [...]} 或数组
+    const days = r.daily || r.days || r.weekly || r.daily_reports || (Array.isArray(r) ? r : []);
     const container = $('#weeklyChart');
 
     if (!days.length) {
@@ -258,7 +258,7 @@
 
     container.innerHTML = days.map((d) => {
       const val = d.study_time ?? d.study_minutes ?? d.count ?? d.value ?? 0;
-      const date = d.date || d.day || '';
+      const date = d.date || d.day || d.report_date || '';
       const label = date ? formatDateChinese(date) : (d.label || '');
       const heightPct = (val / maxVal) * 100;
       return `
@@ -274,14 +274,17 @@
 
   // ---------- 渲染科目错题统计 ----------
   function renderSubjectChart() {
-    const r = dailyReport || {};
-    // 错题按科目分组：{subjects: {chinese: 5, math: 3, ...}} 或 {wrong_by_subject: {...}}
-    const subjects = r.subjects || r.wrong_by_subject || r.wrong_questions_by_subject || {};
+    const r = weeklyReport || dailyReport || {};
+    // 兼容：{subjects: {...}} 对象 或 wrong_question_stats 数组（后端 weekly 返回）
+    const subjectsObj = r.subjects || r.wrong_by_subject || r.wrong_questions_by_subject || {};
+    const statsArr = r.wrong_question_stats || r.wrong_subject_stats || [];
     const container = $('#subjectChart');
 
-    const entries = Object.entries(subjects);
+    let entries = Object.entries(subjectsObj);
+    if (!entries.length && statsArr.length) {
+      entries = statsArr.map((s) => [String(s.subject_name || s.subject_id || ''), s.wrong_count || 0]);
+    }
     if (!entries.length) {
-      // 尝试从错题统计接口数据构造（如果 dailyReport 含 wrong_subject_stats）
       showEmpty(container, '暂无错题数据');
       return;
     }
@@ -307,8 +310,8 @@
 
   // ---------- 渲染薄弱知识点排行 ----------
   function renderWeakList() {
-    const r = dailyReport || {};
-    const weakPoints = r.weak_points || r.weak_knowledge || r.weak_topics || [];
+    const r = weeklyReport || dailyReport || {};
+    const weakPoints = r.weak_topics || r.weak_points || r.weak_knowledge || [];
     const container = $('#weakList');
 
     if (!weakPoints.length) {
@@ -324,7 +327,7 @@
     }).slice(0, 5);
 
     container.innerHTML = sorted.map((w, i) => {
-      const name = w.name || w.knowledge_point || w.topic || '未知';
+      const name = w.name || w.knowledge_point || w.topic || w.topic_name || '未知';
       const rate = w.error_rate ?? w.wrong_rate ?? 0;
       const rank = i + 1;
       return `
@@ -343,7 +346,7 @@
 
   // ---------- 渲染习惯打卡 ----------
   function renderHabitInfo() {
-    const r = dailyReport || {};
+    const r = weeklyReport || dailyReport || {};
     const habit = r.habit || r.habits || {};
     const streak = habit.streak ?? habit.continuous_days ?? r.habit_streak ?? 0;
     // 最近 7 天打卡情况：[true, false, true, ...]
@@ -369,7 +372,7 @@
 
   // ---------- 渲染宠物成长 ----------
   function renderPetGrowth() {
-    const r = dailyReport || {};
+    const r = weeklyReport || dailyReport || {};
     const pet = r.pet || {};
     const level = pet.level ?? r.pet_level ?? 1;
     const exp = pet.exp ?? pet.experience ?? r.pet_exp ?? 0;

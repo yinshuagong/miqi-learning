@@ -137,8 +137,8 @@ export const getHabits = async (req, res, next) => {
              COALESCE(SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END), 0)::int AS approved_cnt,
              COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0)::int AS pending_cnt
            FROM habit_checkins
-           WHERE habit_id = $1 AND child_id = $2 AND checkin_date = CURRENT_DATE`,
-          [habit.id, childId]
+           WHERE habit_id = $1 AND child_id = $2 AND checkin_date = $3`,
+          [habit.id, childId, formatDateStr(new Date())]
         );
         const todayCount = parseInt(checkinResult.rows[0].approved_cnt, 10);
         const pendingCount = parseInt(checkinResult.rows[0].pending_cnt, 10);
@@ -185,8 +185,8 @@ export const getHabits = async (req, res, next) => {
         // 查询该儿童今日是否已打卡此习惯
         const checkinResult = await pool.query(
           `SELECT id FROM habit_checkins
-           WHERE habit_id = $1 AND child_id = $2 AND checkin_date = CURRENT_DATE`,
-          [habit.id, child.id]
+           WHERE habit_id = $1 AND child_id = $2 AND checkin_date = $3`,
+          [habit.id, child.id, formatDateStr(new Date())]
         );
         const checkedToday = checkinResult.rows.length > 0;
 
@@ -257,8 +257,8 @@ export const checkinHabit = async (req, res, next) => {
     // 2. 查今日打卡次数（pending 也占额度，防止无限刷；rejected 不占可重打）
     const countResult = await client.query(
       `SELECT COUNT(*) AS cnt FROM habit_checkins
-       WHERE habit_id = $1 AND child_id = $2 AND checkin_date = CURRENT_DATE AND status IN ('pending', 'approved')`,
-      [habitId, childId]
+       WHERE habit_id = $1 AND child_id = $2 AND checkin_date = $3 AND status IN ('pending', 'approved')`,
+      [habitId, childId, formatDateStr(new Date())]
     );
 
     const dailyLimit = habit.daily_limit ?? 3;
@@ -270,8 +270,8 @@ export const checkinHabit = async (req, res, next) => {
     // 4. 插入打卡记录（pending，待家长审核；打卡积分在审核通过后发放）
     await client.query(
       `INSERT INTO habit_checkins (habit_id, child_id, checkin_date, status)
-       VALUES ($1, $2, CURRENT_DATE, 'pending')`,
-      [habitId, childId]
+       VALUES ($1, $2, $3, 'pending')`,
+      [habitId, childId, formatDateStr(new Date())]
     );
 
     // 通知绑定家长：有习惯打卡待审核
@@ -438,15 +438,15 @@ export const getStatistics = async (req, res, next) => {
            d::date AS date,
            COALESCE(COUNT(hc.id), 0) AS count
          FROM generate_series(
-           CURRENT_DATE - INTERVAL '6 days',
-           CURRENT_DATE,
+           $2::date - INTERVAL '6 days',
+           $2::date,
            '1 day'
          ) AS d
          LEFT JOIN habit_checkins hc
            ON hc.checkin_date = d::date AND hc.child_id = $1
          GROUP BY d
          ORDER BY d ASC`,
-        [childId]
+        [childId, formatDateStr(new Date())]
       );
     } else {
       // 最近30天按周分组的打卡数
@@ -456,15 +456,15 @@ export const getStatistics = async (req, res, next) => {
            (date_trunc('week', d::date) + INTERVAL '6 days')::date AS week_end,
            COALESCE(COUNT(hc.id), 0) AS count
          FROM generate_series(
-           CURRENT_DATE - INTERVAL '29 days',
-           CURRENT_DATE,
+           $2::date - INTERVAL '29 days',
+           $2::date,
            '1 day'
          ) AS d
          LEFT JOIN habit_checkins hc
            ON hc.checkin_date = d::date AND hc.child_id = $1
          GROUP BY week_start, week_end
          ORDER BY week_start ASC`,
-        [childId]
+        [childId, formatDateStr(new Date())]
       );
     }
 
