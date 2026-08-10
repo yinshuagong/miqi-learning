@@ -199,6 +199,16 @@ export const getQuestions = async (req, res, next) => {
       paramIndex += 1;
     }
 
+    // exclude_ids 参数：逗号分隔的题目 ID（换组时排除已答过的题，避免重复）
+    if (req.query.exclude_ids !== undefined) {
+      const ids = String(req.query.exclude_ids).split(',').map((v) => parseInt(v.trim(), 10)).filter((v) => Number.isInteger(v) && v > 0);
+      if (ids.length > 0) {
+        conditions.push(`NOT (id = ANY($${paramIndex}))`);
+        values.push(ids);
+        paramIndex += 1;
+      }
+    }
+
     // random=true 时随机排序，否则按 id 升序
     const orderBy = random ? 'ORDER BY RANDOM()' : 'ORDER BY id ASC';
 
@@ -301,11 +311,13 @@ export const submitAnswer = async (req, res, next) => {
     const options = (question.content && (question.content.options || question.content.choices)) || [];
     const isCorrect = checkAnswer(question.type, userAnswer, question.answer, options);
 
-    // 4. 写入答题记录
+    // 4. 写入答题记录（attempted_at 显式存本地时间字符串，避免依赖数据库时区导致日期错位）
+    const now = new Date();
+    const localNow = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
     await client.query(
-      `INSERT INTO question_attempts (question_id, child_id, submitted_answer, is_correct)
-       VALUES ($1, $2, $3, $4)`,
-      [questionId, childId, JSON.stringify(userAnswer), isCorrect]
+      `INSERT INTO question_attempts (question_id, child_id, submitted_answer, is_correct, attempted_at)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [questionId, childId, JSON.stringify(userAnswer), isCorrect, localNow]
     );
 
     let pointsEarned = 0;

@@ -68,6 +68,7 @@
     answeredCount: 0,         // 已答题数
     isAnswered: false,        // 当前题是否已作答
     selectedAnswer: null,     // 用户选择的答案
+    seenQuestionIds: [],      // 本组会话已答过的题目 ID（换组时排除，避免重复）
   };
 
   /* ============================================================
@@ -152,6 +153,8 @@
    */
   function selectSubject(subject) {
     state.selectedSubject = subject;
+    // 新科目 = 全新会话，清空已答记录
+    state.seenQuestionIds = [];
     showStage('difficulty');
   }
 
@@ -188,6 +191,10 @@
       const gradeLevel = (window.auth && auth.getUser && auth.getUser()) ? auth.getUser().grade_level : null;
       if (gradeLevel) {
         params.grade_level = gradeLevel;
+      }
+      // 换组时排除本组会话已答过的题，避免重复出题/重复提交400
+      if (state.seenQuestionIds.length > 0) {
+        params.exclude_ids = state.seenQuestionIds.join(',');
       }
 
       const res = await api.get('/questions', params);
@@ -483,6 +490,10 @@
       // 标记已作答
       state.isAnswered = true;
       state.answeredCount++;
+      // 记录本题 ID（换组时排除）
+      if (!state.seenQuestionIds.includes(question.id)) {
+        state.seenQuestionIds.push(question.id);
+      }
       if (isCorrect) {
         state.correctCount++;
         state.score += pointsEarned;

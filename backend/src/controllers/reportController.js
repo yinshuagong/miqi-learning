@@ -86,14 +86,14 @@ const getParentChildren = async (parentId) => {
  * @returns {Promise<object>} 当日报告对象
  */
 const aggregateDailyData = async (childId, date) => {
-  // 1. 答题数据：当天总答题数 + 正确数（attempted_at 存 UTC 时间，转东八区日期比对）
+  // 1. 答题数据：当天总答题数 + 正确数（attempted_at 已存本地时间，直接按日期比对）
   const attemptResult = await pool.query(
     `SELECT
        COUNT(*)::int AS questions_answered,
        COUNT(*) FILTER (WHERE is_correct = true)::int AS correct_count
      FROM question_attempts
      WHERE child_id = $1
-       AND (attempted_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Shanghai')::date = $2`,
+       AND attempted_at::date = $2`,
     [childId, date]
   );
 
