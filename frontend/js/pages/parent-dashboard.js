@@ -106,7 +106,7 @@
         <div class="child-card${active}" data-id="${c.id}">
           <span class="child-avatar">${escapeHtml(initial)}</span>
           <span>${escapeHtml(name)}${gradeHtml}</span>
-          <button class="child-edit-btn" data-edit-id="${c.id}" title="管理（设置年级）" style="margin-left:auto;background:none;border:none;cursor:pointer;font-size:14px;">✏️</button>
+          <button class="child-edit-btn" data-edit-id="${c.id}" title="管理（设置年级）" style="margin-left:auto;background:none;border:none;cursor:pointer;font-size:13px;width:24px;height:24px;min-height:0;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;">✏️</button>
         </div>
       `;
     }).join('');

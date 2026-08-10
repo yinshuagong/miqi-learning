@@ -63,16 +63,17 @@
 .child-card {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
+  gap: 6px;
+  padding: 4px 10px;
   background-color: var(--color-white);
-  border: 2px solid #E0E0E0;
-  border-radius: var(--radius-button);
+  border: 1.5px solid #E0E0E0;
+  border-radius: 20px;
   cursor: pointer;
   transition: var(--transition);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--color-text-dark);
+  min-height: 30px;
 }
 
 .child-card:hover {
@@ -86,16 +87,31 @@
   color: var(--color-primary-blue);
 }
 
+/* 管理按钮：紧凑，避免撑高卡片 */
+.child-edit-btn {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+  margin-left: auto !important;
+  font-size: 13px !important;
+  line-height: 1 !important;
+  border-radius: 50%;
+}
+
 .child-avatar {
-  width: 32px;
-  height: 32px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
+  font-size: 0.7rem;
   background: linear-gradient(135deg, var(--color-accent-yellow), var(--color-accent-orange));
   color: var(--color-white);
-  font-size: 0.875rem;
   font-weight: 700;
 }
 
