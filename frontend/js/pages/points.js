@@ -15,6 +15,8 @@
     badge: ['🏅', '#FFF3CD'],
     reward: ['🎁', '#FDECEA'],
     daily: ['✏️', '#E8F4FD'],
+    food: ['🍎', '#FFF8E1'],
+    shop: ['🛍️', '#EDE7F6'],
     other: ['⭐', '#F0F0F0'],
   };
 

@@ -161,7 +161,10 @@ export const feedPet = async (req, res, next) => {
     }
 
     // 4. 扣积分（复用当前事务）
-    const remainingPoints = await deductPoints(childId, item.price, client);
+    const remainingPoints = await deductPoints(
+      childId, item.price, client,
+      `喂食: ${item.name}`, 'food'
+    );
 
     // 5. 提升饱食度（上限 100）
     const hungerGain = item.effect?.hunger || 0;
@@ -405,7 +408,10 @@ export const purchaseItem = async (req, res, next) => {
     }
 
     // 4. 扣积分（复用当前事务）
-    const remainingPoints = await deductPoints(childId, item.price, client);
+    const remainingPoints = await deductPoints(
+      childId, item.price, client,
+      `购买装扮: ${item.name}`, 'shop'
+    );
 
     // 5. 插入购买记录
     const purchaseResult = await client.query(
