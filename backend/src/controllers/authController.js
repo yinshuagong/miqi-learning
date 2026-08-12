@@ -41,21 +41,34 @@ const sanitizeUser = (user) => {
     avatar_color: user.avatar_color,
     grade_level: user.grade_level,
     points: user.points,
+    bind_code: user.bind_code,
     is_active: user.is_active,
     created_at: user.created_at,
     updated_at: user.updated_at,
   };
 };
 
-// ============ 注册（家长） ============
+// ============ 注册（家长/孩子） ============
+
+/**
+ * 生成6位绑定码（去除易混淆字符 I/O/0/1）
+ * @returns {string} 6位大写字母数字
+ */
+export const generateBindCode = () =>
+  Array.from({ length: 6 }, () =>
+    'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]
+  ).join('');
 
 /**
  * POST /api/auth/register
- * 家长注册：校验用户名唯一性 → 加密密码 → 写入 users 表 → 签发 JWT
+ * 个人注册：家长/孩子均可
+ *  - role='parent'（默认）：原逻辑，注册家长账号
+ *  - role='child'：注册孩子账号 + 生成绑定码 + 创建宠物
  */
 export const register = async (req, res, next) => {
   try {
-    const { username, password, nickname } = req.body;
+    const { username, password, nickname, role = 'parent' } = req.body;
+    const isChild = role === 'child';
 
     // 检查用户名是否已被占用
     const existsRes = await query('SELECT id FROM users WHERE username = $1', [username]);
@@ -66,15 +79,32 @@ export const register = async (req, res, next) => {
     // 加密密码
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
-    // 插入家长账号
-    const insertRes = await query(
-      `INSERT INTO users (username, password_hash, role, nickname)
-       VALUES ($1, $2, 'parent', $3)
-       RETURNING id, username, role, nickname, avatar_color, grade_level, points, is_active, created_at, updated_at`,
-      [username, passwordHash, nickname]
-    );
+    let user;
 
-    const user = insertRes.rows[0];
+    if (isChild) {
+      // 孩子注册：生成绑定码，插入后创建宠物
+      const bindCode = generateBindCode();
+      const insertRes = await query(
+        `INSERT INTO users (username, password_hash, role, nickname, bind_code)
+         VALUES ($1, $2, 'child', $3, $4)
+         RETURNING id, username, role, nickname, avatar_color, grade_level, points, is_active, bind_code, created_at, updated_at`,
+        [username, passwordHash, nickname, bindCode]
+      );
+      user = insertRes.rows[0];
+
+      // 为孩子创建宠物（pets.child_id 唯一）
+      await query('INSERT INTO pets (child_id) VALUES ($1)', [user.id]);
+    } else {
+      // 家长注册：原逻辑
+      const insertRes = await query(
+        `INSERT INTO users (username, password_hash, role, nickname)
+         VALUES ($1, $2, 'parent', $3)
+         RETURNING id, username, role, nickname, avatar_color, grade_level, points, is_active, bind_code, created_at, updated_at`,
+        [username, passwordHash, nickname]
+      );
+      user = insertRes.rows[0];
+    }
+
     const token = generateToken(user);
 
     res.status(201).json({
@@ -212,12 +242,15 @@ export const createChild = async (req, res, next) => {
     // 加密密码
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
+    // 生成绑定码（家长创建的孩子也自动生成，便于其他家长绑定）
+    const bindCode = generateBindCode();
+
     // 插入儿童账号
     const insertRes = await query(
-      `INSERT INTO users (username, password_hash, role, nickname, grade_level, avatar_color)
-       VALUES ($1, $2, 'child', $3, $4, $5)
-       RETURNING id, username, role, nickname, avatar_color, grade_level, points, is_active, created_at, updated_at`,
-      [username, passwordHash, nickname, grade_level, avatar_color || '#5DC7F5']
+      `INSERT INTO users (username, password_hash, role, nickname, grade_level, avatar_color, bind_code)
+       VALUES ($1, $2, 'child', $3, $4, $5, $6)
+       RETURNING id, username, role, nickname, avatar_color, grade_level, points, bind_code, is_active, created_at, updated_at`,
+      [username, passwordHash, nickname, grade_level, avatar_color || '#5DC7F5', bindCode]
     );
 
     const child = insertRes.rows[0];
@@ -258,7 +291,7 @@ export const listChildren = async (req, res, next) => {
     const parentId = req.user.id;
 
     const selectRes = await query(
-      `SELECT u.id, u.username, u.role, u.nickname, u.avatar_color, u.grade_level, u.points, u.is_active, u.created_at, u.updated_at
+      `SELECT u.id, u.username, u.role, u.nickname, u.avatar_color, u.grade_level, u.points, u.bind_code, u.is_active, u.created_at, u.updated_at
        FROM users u
        INNER JOIN parent_children pc ON pc.child_id = u.id
        WHERE pc.parent_id = $1
@@ -369,6 +402,140 @@ export const deleteChild = async (req, res, next) => {
   }
 };
 
+// ============ 绑定码机制 ============
+
+/**
+ * POST /api/auth/bind
+ * 家长绑定已有孩子：孩子用户名 + 绑定码
+ */
+export const bindChild = async (req, res, next) => {
+  try {
+    const parentId = req.user.id;
+    const { username, bind_code: bindCode } = req.body;
+
+    if (!username || !bindCode) {
+      throw new ValidationError('请填写孩子用户名和绑定码');
+    }
+
+    // 1. 按用户名查孩子（仅孩子角色、活跃账号）
+    const childRes = await query(
+      `SELECT id, username, role, nickname, avatar_color, grade_level, points, bind_code
+       FROM users
+       WHERE username = $1 AND role = 'child' AND is_active = true`,
+      [String(username).trim()]
+    );
+    if (childRes.rows.length === 0) {
+      throw new NotFoundError('未找到该孩子账号，请确认用户名是否正确', 'CHILD_NOT_FOUND');
+    }
+
+    const child = childRes.rows[0];
+
+    // 2. 校验绑定码（大小写不敏感比较）
+    if (!child.bind_code || child.bind_code.toUpperCase() !== String(bindCode).trim().toUpperCase()) {
+      throw new ValidationError('绑定码不正确，请向孩子确认绑定码', 'INVALID_BIND_CODE');
+    }
+
+    // 3. 检查是否已绑定
+    const relRes = await query(
+      'SELECT 1 FROM parent_children WHERE parent_id = $1 AND child_id = $2',
+      [parentId, child.id]
+    );
+    if (relRes.rows.length > 0) {
+      throw new ValidationError('该孩子已在您的绑定列表中', 'ALREADY_BOUND');
+    }
+
+    // 4. 建立绑定关系
+    await query(
+      'INSERT INTO parent_children (parent_id, child_id) VALUES ($1, $2)',
+      [parentId, child.id]
+    );
+
+    // 5. 若该孩子还没有宠物，补建（防老数据缺宠物）
+    const petRes = await query('SELECT 1 FROM pets WHERE child_id = $1', [child.id]);
+    if (petRes.rows.length === 0) {
+      await query('INSERT INTO pets (child_id) VALUES ($1)', [child.id]);
+    }
+
+    res.status(201).json({
+      success: true,
+      data: { child: sanitizeUser(child) },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ============ 绑定码查看/重置 ============
+
+/** 家长查看某孩子绑定码（需归属校验） */
+export const getChildBindCode = async (req, res, next) => {
+  try {
+    const parentId = req.user.id;
+    const childId = parseInt(req.params.id, 10);
+    if (Number.isNaN(childId)) throw new ValidationError('儿童 ID 格式不正确', 'INVALID_ID');
+
+    const relRes = await query(
+      'SELECT 1 FROM parent_children WHERE parent_id = $1 AND child_id = $2',
+      [parentId, childId]
+    );
+    if (relRes.rows.length === 0) {
+      throw new ForbiddenError('无权查看此儿童账号', 'CHILD_NOT_OWNED');
+    }
+
+    const res2 = await query('SELECT bind_code FROM users WHERE id = $1', [childId]);
+    if (res2.rows.length === 0) throw new NotFoundError('儿童账号不存在');
+
+    res.json({ success: true, data: { bind_code: res2.rows[0].bind_code } });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** 家长重置某孩子绑定码 */
+export const resetChildBindCode = async (req, res, next) => {
+  try {
+    const parentId = req.user.id;
+    const childId = parseInt(req.params.id, 10);
+    if (Number.isNaN(childId)) throw new ValidationError('儿童 ID 格式不正确', 'INVALID_ID');
+
+    const relRes = await query(
+      'SELECT 1 FROM parent_children WHERE parent_id = $1 AND child_id = $2',
+      [parentId, childId]
+    );
+    if (relRes.rows.length === 0) {
+      throw new ForbiddenError('无权操作此儿童账号', 'CHILD_NOT_OWNED');
+    }
+
+    const newCode = generateBindCode();
+    await query('UPDATE users SET bind_code = $1, updated_at = NOW() WHERE id = $2', [newCode, childId]);
+    res.json({ success: true, data: { bind_code: newCode } });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** 孩子查自己的绑定码 */
+export const getMyBindCode = async (req, res, next) => {
+  try {
+    const res2 = await query('SELECT bind_code FROM users WHERE id = $1', [req.user.id]);
+    if (res2.rows.length === 0) throw new NotFoundError('用户不存在');
+    res.json({ success: true, data: { bind_code: res2.rows[0].bind_code } });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** 孩子重置自己的绑定码 */
+export const resetMyBindCode = async (req, res, next) => {
+  try {
+    const newCode = generateBindCode();
+    await query('UPDATE users SET bind_code = $1, updated_at = NOW() WHERE id = $2', [newCode, req.user.id]);
+    res.json({ success: true, data: { bind_code: newCode } });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // ============ 模式切换 ============
 
 /**
@@ -424,5 +591,10 @@ export default {
   listChildren,
   updateChild,
   deleteChild,
+  bindChild,
+  getChildBindCode,
+  resetChildBindCode,
+  getMyBindCode,
+  resetMyBindCode,
   switchToChild,
 };

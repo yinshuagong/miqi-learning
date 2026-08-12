@@ -72,10 +72,47 @@
     $('#btnFeed').addEventListener('click', showFeedModal);
     $('#btnInteract').addEventListener('click', doInteract);
 
+    // 我的绑定码
+    const btnBindCode = document.getElementById('btnMyBindCode');
+    if (btnBindCode) btnBindCode.addEventListener('click', showMyBindCodeModal);
+
     // 标签切换
     document.querySelectorAll('.pet-tabs .tab').forEach((tab) => {
       tab.addEventListener('click', () => switchTab(tab.dataset.tab));
     });
+  }
+
+  // ---------- 我的绑定码弹窗（孩子端） ----------
+  async function showMyBindCodeModal() {
+    try {
+      const res = await api.get('/auth/my-bind-code');
+      const code = (res && res.bind_code) || '';
+      const formHtml = `
+        <div style="text-align:center;padding:8px 0;">
+          <div style="font-size:13px;color:#666;margin-bottom:8px;">告诉爸爸妈妈这个绑定码，他们就能绑定你的账号啦</div>
+          <div style="font-size:32px;font-weight:800;letter-spacing:8px;color:#1565C0;background:#E3F2FD;border-radius:12px;padding:12px 16px;font-family:monospace;display:inline-block;">${escapeHtml(code || '——')}</div>
+        </div>`;
+      if (window.ui && ui.showModal) {
+        ui.showModal({
+          title: '🔑 我的绑定码',
+          content: formHtml,
+          confirmText: '重新生成',
+          cancelText: '关闭',
+          onConfirm: async () => {
+            try {
+              const res2 = await api.post('/auth/my-bind-code/reset');
+              const newCode = (res2 && res2.bind_code) || '';
+              if (window.ui && ui.showToast) ui.showToast('绑定码已重新生成', 'success');
+              showMyBindCodeModal();
+            } catch (e) {
+              if (window.ui && ui.showToast) ui.showToast('生成失败: ' + (e.message || ''), 'error');
+            }
+          },
+        });
+      }
+    } catch (e) {
+      if (window.ui && ui.showToast) ui.showToast('加载绑定码失败: ' + (e.message || ''), 'error');
+    }
   }
 
   function switchTab(name) {

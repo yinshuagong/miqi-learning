@@ -64,6 +64,8 @@
     $('#btnSaveSettings').addEventListener('click', saveSettings);
     $('#btnExportReport').addEventListener('click', exportReport);
     $('#btnSwitchMode').addEventListener('click', switchToChildMode);
+    const btnBind = document.getElementById('btnBindChild');
+    if (btnBind) btnBind.addEventListener('click', showBindChildModal);
   }
 
   // ---------- 加载儿童列表 ----------
@@ -152,6 +154,13 @@
             ${gradeOptions}
           </select>
         </div>
+        <div style="background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:10px;padding:10px 12px;">
+          <label style="font-size:13px;color:#666;">🔑 绑定码 <span style="color:#999;font-size:12px;">（其他家长凭此码绑定孩子）</span></label>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
+            <span id="childBindCodeDisplay" style="font-size:18px;font-weight:800;letter-spacing:5px;color:#1565C0;background:#E3F2FD;border-radius:8px;padding:4px 12px;font-family:monospace;">${escapeHtml(child.bind_code || '——')}</span>
+            <button type="button" class="btn-secondary btn-sm" id="btnResetBindCode" style="margin-left:auto;">重新生成</button>
+          </div>
+        </div>
       </div>`;
     if (window.ui && ui.showModal) {
       ui.showModal({
@@ -171,6 +180,59 @@
             loadChildren();
           } catch (e) {
             if (window.ui && ui.showToast) ui.showToast('保存失败: ' + (e.message || ''), 'error');
+          }
+        },
+      });
+      // 绑定码重新生成
+      const resetBtn = document.getElementById('btnResetBindCode');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', async () => {
+          try {
+            const res = await api.post(`/auth/children/${child.id}/reset-bind-code`);
+            const newCode = (res && res.bind_code) || '';
+            const display = document.getElementById('childBindCodeDisplay');
+            if (display && newCode) display.textContent = newCode;
+            if (window.ui && ui.showToast) ui.showToast('绑定码已重新生成', 'success');
+          } catch (e) {
+            if (window.ui && ui.showToast) ui.showToast('重置失败: ' + (e.message || ''), 'error');
+          }
+        });
+      }
+    }
+  }
+
+  // ---------- 绑定已有孩子弹窗 ----------
+  function showBindChildModal() {
+    const formHtml = `
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <label style="font-size:13px;color:#666;">孩子用户名 <span style="color:#c62828;">*</span></label>
+          <input type="text" class="input-field" id="bindChildUsername" maxlength="50" placeholder="孩子注册时用的用户名" autocomplete="off">
+        </div>
+        <div>
+          <label style="font-size:13px;color:#666;">绑定码 <span style="color:#c62828;">*</span></label>
+          <input type="text" class="input-field" id="bindChildCode" maxlength="6" placeholder="6位绑定码（问孩子要）" style="text-transform:uppercase;letter-spacing:4px;text-align:center;font-weight:700;font-size:16px;" autocomplete="off">
+          <div style="font-size:12px;color:#999;margin-top:4px;">绑定码在孩子端「宠物页 → 我的绑定码」可查看</div>
+        </div>
+      </div>`;
+    if (window.ui && ui.showModal) {
+      ui.showModal({
+        title: '＋ 绑定已有孩子',
+        content: formHtml,
+        confirmText: '绑定',
+        onConfirm: async () => {
+          const username = document.getElementById('bindChildUsername').value.trim();
+          const bindCode = document.getElementById('bindChildCode').value.trim();
+          if (!username || !bindCode) {
+            if (window.ui && ui.showToast) ui.showToast('请填写用户名和绑定码', 'error');
+            return;
+          }
+          try {
+            await api.post('/auth/bind', { username, bind_code: bindCode });
+            if (window.ui && ui.showToast) ui.showToast('绑定成功！', 'success');
+            loadChildren();
+          } catch (e) {
+            if (window.ui && ui.showToast) ui.showToast('绑定失败: ' + (e.message || ''), 'error');
           }
         },
       });

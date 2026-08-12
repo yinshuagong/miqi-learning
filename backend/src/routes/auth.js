@@ -11,8 +11,8 @@ import authController from '../controllers/authController.js';
 
 const router = Router();
 
-// ============ 家长注册 ============
-// POST /api/auth/register
+// ============ 个人注册 ============
+// POST /api/auth/register （role: parent 默认 | child）
 router.post(
   '/register',
   [
@@ -27,6 +27,10 @@ router.post(
       .notEmpty()
       .withMessage('昵称不能为空')
       .trim(),
+    body('role')
+      .optional()
+      .isIn(['parent', 'child'])
+      .withMessage('角色只能是 parent 或 child'),
   ],
   validateRequest,
   authController.register
@@ -91,6 +95,23 @@ router.put('/children/:id', authenticate, requireParent(), authController.update
 
 // DELETE /api/auth/children/:id — 删除儿童账号
 router.delete('/children/:id', authenticate, requireParent(), authController.deleteChild);
+
+// ============ 绑定码机制 ============
+
+// POST /api/auth/bind — 家长绑定已有孩子（用户名+绑定码）
+router.post('/bind', authenticate, requireParent(), authController.bindChild);
+
+// GET /api/auth/children/:id/bind-code — 家长查看孩子绑定码
+router.get('/children/:id/bind-code', authenticate, requireParent(), authController.getChildBindCode);
+
+// POST /api/auth/children/:id/reset-bind-code — 家长重置孩子绑定码
+router.post('/children/:id/reset-bind-code', authenticate, requireParent(), authController.resetChildBindCode);
+
+// GET /api/auth/my-bind-code — 孩子查看自己的绑定码
+router.get('/my-bind-code', authenticate, authController.getMyBindCode);
+
+// POST /api/auth/my-bind-code/reset — 孩子重置自己的绑定码
+router.post('/my-bind-code/reset', authenticate, authController.resetMyBindCode);
 
 // ============ 模式切换 ============
 // POST /api/auth/switch/:childId — 家长切换至儿童模式
