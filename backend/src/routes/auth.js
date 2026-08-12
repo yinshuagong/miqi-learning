@@ -113,6 +113,9 @@ router.get('/my-bind-code', authenticate, authController.getMyBindCode);
 // POST /api/auth/my-bind-code/reset — 孩子重置自己的绑定码
 router.post('/my-bind-code/reset', authenticate, authController.resetMyBindCode);
 
+// POST /api/auth/verify-password — 密码验证（儿童模式切回家长用，传家长备份token）
+router.post('/verify-password', authenticate, authController.verifyPassword);
+
 // ============ 模式切换 ============
 // POST /api/auth/switch/:childId — 家长切换至儿童模式
 router.post('/switch/:childId', authenticate, requireParent(), authController.switchToChild);

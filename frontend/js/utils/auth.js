@@ -174,6 +174,14 @@ function hasParentSession() {
 }
 
 /**
+ * 获取备份的家长 token（儿童模式下验证密码用）
+ * @returns {string|null}
+ */
+function getParentToken() {
+  return localStorage.getItem(PARENT_TOKEN_KEY);
+}
+
+/**
  * 恢复家长会话（从儿童模式返回）：切换 token/user 并清除备份
  * @returns {boolean} 是否恢复成功
  */
@@ -210,5 +218,6 @@ window.auth = {
   updateUser,
   saveParentSession,
   hasParentSession,
+  getParentToken,
   restoreParentSession,
 };

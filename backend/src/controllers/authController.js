@@ -536,6 +536,52 @@ export const resetMyBindCode = async (req, res, next) => {
   }
 };
 
+// ============ 密码验证（儿童模式切回家长用） ============
+
+/**
+ * POST /api/auth/verify-password
+ * 校验当前登录用户（Authorization 头中的 token 对应的用户）的密码
+ * 前端在儿童模式下用备份的家长 token 调用，验证家长密码后才能切回家长模式
+ */
+export const verifyPassword = async (req, res, next) => {
+  try {
+    const { password } = req.body;
+
+    if (!password || typeof password !== 'string' || !password.length) {
+      throw new ValidationError('请输入密码', 'PASSWORD_REQUIRED');
+    }
+
+    // 查当前 token 用户的密码哈希
+    const selectRes = await query(
+      'SELECT id, password_hash, role FROM users WHERE id = $1',
+      [req.user.id]
+    );
+
+    if (selectRes.rows.length === 0) {
+      throw new NotFoundError('用户不存在');
+    }
+
+    const user = selectRes.rows[0];
+
+    // 比对密码
+    const isMatch = await bcrypt.compare(password, user.password_hash);
+    if (!isMatch) {
+      // 注意：不用 AuthError(401)——前端 api.js 对 401 会自动清会话跳登录页，
+      // 会误伤孩子当前会话。用 400 业务校验失败即可。
+      throw new ValidationError('密码错误，请重试', 'INVALID_PASSWORD');
+    }
+
+    res.json({
+      success: true,
+      data: {
+        verified: true,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // ============ 模式切换 ============
 
 /**
@@ -596,5 +642,6 @@ export default {
   resetChildBindCode,
   getMyBindCode,
   resetMyBindCode,
+  verifyPassword,
   switchToChild,
 };

@@ -112,8 +112,12 @@ async function _handleResponse(response) {
 
   // 非 2xx 状态码抛出错误
   if (!response.ok) {
-    const message = (data && data.message) ? data.message : `请求失败 (${response.status})`;
-    const error = new Error(message);
+    // 后端错误格式：{ success:false, error: { code, message, details } }
+    // 优先取 error.message，其次顶层 message
+    const msg = (data && data.error && data.error.message)
+      ? data.error.message
+      : ((data && data.message) ? data.message : `请求失败 (${response.status})`);
+    const error = new Error(msg);
     error.status = response.status;
     error.data = data;
     throw error;

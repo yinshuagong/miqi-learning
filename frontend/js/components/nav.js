@@ -303,18 +303,65 @@ function renderNav(options = {}) {
     });
   }
 
-  // 绑定返回家长模式按钮事件（儿童模式下恢复家长会话）
+  // 绑定返回家长模式按钮事件（儿童模式下恢复家长会话，需验证家长密码）
   const backParentBtn = mountEl.querySelector('#navBackParent');
   if (backParentBtn) {
     backParentBtn.addEventListener('click', () => {
-      if (window.auth && auth.restoreParentSession && auth.restoreParentSession()) {
-        showToast('已返回家长模式', 'success');
-        setTimeout(() => {
-          window.location.href = 'parent-dashboard.html';
-        }, 500);
-      } else {
+      if (!window.auth || !auth.hasParentSession || !auth.hasParentSession()) {
         showToast('未找到家长会话，请重新登录', 'error');
         auth.logout();
+        return;
+      }
+
+      // 弹窗输入家长密码
+      if (window.ui && ui.showModal) {
+        ui.showModal({
+          title: '🔒 返回家长模式',
+          content: `<div style="display:flex;flex-direction:column;gap:12px;">
+            <p style="font-size:13px;color:#666;margin:0;">请输入家长账号密码验证身份</p>
+            <input type="password" class="input-field" id="parentPwdInput" placeholder="家长密码" autocomplete="current-password" style="letter-spacing:2px;">
+          </div>`,
+          confirmText: '验证并返回',
+          cancelText: '取消',
+          onConfirm: async () => {
+            const pwd = document.getElementById('parentPwdInput')?.value || '';
+            if (!pwd) {
+              ui.showToast('请输入家长密码', 'error');
+              return;
+            }
+            try {
+              const parentToken = auth.getParentToken();
+              // 用备份的家长 token 调验证接口
+              await window.api.post('/auth/verify-password', { password: pwd }, {
+                headers: { Authorization: `Bearer ${parentToken}` },
+              });
+              if (auth.restoreParentSession()) {
+                ui.showToast('已返回家长模式', 'success');
+                setTimeout(() => {
+                  window.location.href = 'parent-dashboard.html';
+                }, 500);
+              } else {
+                ui.showToast('家长会话已失效，请重新登录', 'error');
+                auth.logout();
+              }
+            } catch (e) {
+              ui.showToast(e.message || '密码验证失败', 'error');
+            }
+          },
+        });
+        // 聚焦密码输入框
+        setTimeout(() => {
+          const input = document.getElementById('parentPwdInput');
+          if (input) input.focus();
+        }, 200);
+      } else {
+        // 兜底：无弹窗组件时直接恢复（老环境）
+        if (auth.restoreParentSession()) {
+          showToast('已返回家长模式', 'success');
+          setTimeout(() => {
+            window.location.href = 'parent-dashboard.html';
+          }, 500);
+        }
       }
     });
   }
