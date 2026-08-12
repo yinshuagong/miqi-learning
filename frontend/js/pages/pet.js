@@ -24,18 +24,11 @@
   /** 已拥有的装扮（用于装扮栏） */
   let ownedItems = [];
 
-  /** 食物列表（喂食用） */
-  const FOODS = [
-    { id: 'apple',  name: '苹果',  icon: '🍎', desc: '饱食度 +20' },
-    { id: 'fish',   name: '小鱼干', icon: '🐟', desc: '饱食度 +30, 心情 +5' },
-    { id: 'cake',   name: '蛋糕',  icon: '🍰', desc: '饱食度 +15, 心情 +15' },
-    { id: 'milk',   name: '牛奶',  icon: '🥛', desc: '饱食度 +10, 心情 +10' },
-  ];
-
-  /** 商品类型对应的图标 */
+  /** 商品类型对应的图标（按 pet_items.id 映射，后端无 icon 字段） */
   const ITEM_ICONS = {
-    bowtie: '🎀', hat: '🎩', crown: '👑', glasses: '👓', scarf: '🧣',
-    apple: '🍎', fish: '🐟', cake: '🍰', milk: '🥛',
+    1: '🍎', 2: '🍄', 3: '🍰', 4: '🍬',
+    5: '💧', 6: '🟣', 7: '🌟', 8: '🌈',
+    9: '🎀', 10: '🎩', 11: '🧣', 12: '👑',
   };
 
   /** 心情值 → sprite state 映射 */
@@ -219,13 +212,23 @@
   }
 
   // ---------- 喂食 ----------
-  function showFeedModal() {
-    const foodHtml = FOODS.map((f) => `
+  async function showFeedModal() {
+    // 确保商城数据已加载（食物来自后端 /pet/items）
+    if (!shopItems.some((i) => i.type === 'food')) {
+      await loadShop().catch(() => {});
+    }
+    // 从商城商品中取食物（后端返回数字 id）
+    const foods = shopItems.filter((i) => i.type === 'food');
+    if (!foods.length) {
+      showToast('商城暂无食物商品', 'error');
+      return;
+    }
+    const foodHtml = foods.map((f) => `
       <div class="feed-option" data-food="${f.id}" style="display:flex;align-items:center;gap:10px;padding:10px;border:1.5px solid #E0E0E0;border-radius:8px;cursor:pointer;margin-bottom:8px;transition:all .2s;">
-        <span style="font-size:1.75rem;">${f.icon}</span>
+        <span style="font-size:1.75rem;">${ITEM_ICONS[f.id] || '🍎'}</span>
         <div>
-          <div style="font-weight:600;">${f.name}</div>
-          <div style="font-size:0.75rem;color:var(--color-text-light);">${f.desc}</div>
+          <div style="font-weight:600;">${escapeHtml(f.name)}</div>
+          <div style="font-size:0.75rem;color:var(--color-text-light);">${escapeHtml(f.description || '')} · ⭐${f.price}</div>
         </div>
       </div>
     `).join('');
@@ -264,6 +267,11 @@
       hideLoading();
       // 合并返回数据
       petData = { ...petData, ...(res.pet || res.data || res) };
+      // 刷新积分显示（后端返回 remaining_points）
+      if (res && typeof res.remaining_points === 'number') {
+        $('#pointsValue').textContent = res.remaining_points;
+        auth.updateUser({ points: res.remaining_points });
+      }
       renderPet();
       // 播放跳跃动画
       playPetAnimation('jumping');
@@ -335,7 +343,7 @@
     }
 
     grid.innerHTML = shopItems.map((item) => {
-      const icon = ITEM_ICONS[item.type] || item.icon || '🎁';
+      const icon = ITEM_ICONS[item.id] || item.icon || '🎁';
       const owned = item.is_owned || item.owned;
       const equipped = item.is_equipped || item.equipped;
       const price = item.price ?? 0;
@@ -414,7 +422,7 @@
     }
 
     grid.innerHTML = owned.map((item) => {
-      const icon = ITEM_ICONS[item.type] || item.icon || '🎁';
+      const icon = ITEM_ICONS[item.id] || item.icon || '🎁';
       const equipped = item.is_equipped || item.equipped;
       return `
         <div class="wardrobe-card ${equipped ? 'equipped' : ''}" data-id="${item.id}">
