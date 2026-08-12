@@ -562,13 +562,19 @@
    * 家长：奖励表单弹窗（添加/编辑共用）
    * @param {Object|null} reward - 编辑时传入，新增传 null
    */
+  const REWARD_EMOJIS = ['🎁','🍬','🍭','🍰','🍦','🍿','🧋','🍕','🍟','🍉','🥤','🧸','🎮','📺','🎬','📱','🚲','⚽','🎨','📚','✏️','🧩','🎈','🎀','⭐','🏆','🎯','📷','🎵','💻','💰','🪙','🏕️','🎡','🎢','🚀'];
   function showRewardFormModal(reward) {
     const isEdit = !!reward;
+    const currentIcon = reward?.icon || '🎁';
+    const emojiHtml = REWARD_EMOJIS.map((e) =>
+      `<button type="button" class="emoji-option${e === currentIcon ? ' selected' : ''}" data-emoji="${e}">${e}</button>`
+    ).join('');
     const formHtml = `
       <div style="display:flex;flex-direction:column;gap:12px;">
         <div>
-          <label style="font-size:13px;color:#666;">图标（emoji）</label>
-          <input type="text" class="input-field" id="rewardIcon" value="${escapeHtml(reward?.icon || '🎁')}" maxlength="10" placeholder="🎁">
+          <label style="font-size:13px;color:#666;">图标（点选 emoji）</label>
+          <div class="emoji-grid" id="rewardEmojiGrid">${emojiHtml}</div>
+          <input type="hidden" id="rewardIcon" value="${escapeHtml(currentIcon)}">
         </div>
         <div>
           <label style="font-size:13px;color:#666;">奖励名称 <span style="color:#E53935;">*</span></label>
@@ -590,6 +596,17 @@
       confirmText: isEdit ? '保存' : '添加',
       onConfirm: () => submitRewardForm(reward),
     });
+    // 绑定 emoji 点选
+    const grid = document.getElementById('rewardEmojiGrid');
+    if (grid) {
+      grid.querySelectorAll('.emoji-option').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          grid.querySelectorAll('.emoji-option').forEach((b) => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          document.getElementById('rewardIcon').value = btn.dataset.emoji;
+        });
+      });
+    }
   }
 
   /**

@@ -445,3 +445,38 @@
   padding: 30px 10px;
   font-size: 14px;
 }
+
+/* 奖励 emoji 选择器 */
+.emoji-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 160px;
+  overflow-y: auto;
+  padding: 10px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+}
+.emoji-option {
+  width: 40px;
+  height: 40px;
+  font-size: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border: 2px solid #E0E0E0;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.15s;
+  padding: 0;
+  line-height: 1;
+}
+.emoji-option:active { transform: scale(0.92); }
+.emoji-option.selected {
+  border-color: #5DC7F5;
+  background: #E8F4FD;
+  transform: scale(1.08);
+  box-shadow: 0 0 0 2px rgba(93, 199, 245, 0.3);
+}
