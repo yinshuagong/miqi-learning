@@ -123,11 +123,20 @@
       showLoading('加载宠物中...');
       const res = await api.get('/pet');
       petData = res.pet || res.data || res;
-      // 后端返回 { pet, items, equipped }，equipped 是已装备装扮对象：
-      //   { effect: { accessory: 'bowtie' } } — 需取出 effect 里的装扮类型
-      const equipped = res.equipped || null;
-      if (equipped) {
-        const effect = equipped.effect || {};
+      // 后端返回 { pet, items, equipped, equipped_list }
+      // equipped_list 是已装备装扮对象数组（多部位可共存）：
+      //   [{ effect: { accessory: 'star_hat' } }, { effect: { accessory: 'bowtie' } }]
+      const equippedList = res.equipped_list && res.equipped_list.length
+        ? res.equipped_list
+        : (res.equipped ? [res.equipped] : []);
+      // 提取所有装饰类型（皮肤走 colorScheme，不进 accessories）
+      petData.equipped_accessories = equippedList
+        .map((e) => (e.effect && e.effect.accessory) || null)
+        .filter(Boolean);
+      // 兼容旧逻辑：单装扮
+      const firstEquipped = equippedList[0] || null;
+      if (firstEquipped) {
+        const effect = firstEquipped.effect || {};
         petData.equipped_item = effect.accessory || effect.skin || null;
       } else {
         petData.equipped_item = null;
@@ -179,12 +188,14 @@
     $('#moodValue').textContent = mood;
     $('#moodBar').style.width = Math.max(0, Math.min(100, mood)) + '%';
 
-    // 渲染九尾狐 SVG
+    // 渲染九尾狐 SVG（多部位装扮叠加）
     const state = moodToState(mood, hunger);
     const spriteWrap = $('#petSpriteWrap');
+    const accessories = petData.equipped_accessories || [];
     spriteWrap.innerHTML = renderPetSprite(state, {
       colorScheme: colorScheme,
-      accessory: accessory,
+      accessories: accessories,
+      accessory: petData.equipped_item,
       size: 240,
     });
 
@@ -317,16 +328,16 @@
   function playPetAnimation(tempState) {
     const spriteWrap = $('#petSpriteWrap');
     if (!spriteWrap || !petData) return;
-    const accessory = petData.equipped_item || petData.accessory || null;
+    const accessories = petData.equipped_accessories || [];
     const colorScheme = petData.color_scheme || petData.color || 'orange';
     spriteWrap.innerHTML = renderPetSprite(tempState, {
-      colorScheme, accessory, size: 240,
+      colorScheme, accessories, size: 240,
     });
     setTimeout(() => {
       const mood = petData.mood ?? petData.happiness ?? 100;
       const hunger = petData.hunger ?? petData.satiety ?? 100;
       spriteWrap.innerHTML = renderPetSprite(moodToState(mood, hunger), {
-        colorScheme, accessory, size: 240,
+        colorScheme, accessories, size: 240,
       });
     }, 2000);
   }

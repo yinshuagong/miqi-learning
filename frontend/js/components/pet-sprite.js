@@ -100,6 +100,30 @@ function _renderAccessory(accessory) {
           <circle cx="15" cy="-10" r="2" fill="#5DC7F5"/>
         </g>
       `;
+    case 'star_hat':
+      // 星星帽
+      return `
+        <g transform="translate(100, 60)">
+          <path d="M-26,2 L-20,-18 L-6,-14 L2,-28 L10,-14 L24,-18 L30,2 Z"
+                fill="#5C6BC0" stroke="#3949AB" stroke-width="1.5"/>
+          <path d="M-26,2 Q0,10 30,2 L30,2 L-26,2 Z" fill="#3949AB"/>
+          <circle cx="2" cy="-14" r="3" fill="#FFD54F"/>
+          <circle cx="-14" cy="-6" r="2" fill="#FFF59D"/>
+          <circle cx="18" cy="-6" r="2" fill="#FFF59D"/>
+        </g>
+      `;
+    case 'cape':
+      // 披风
+      return `
+        <g transform="translate(100, 120)">
+          <path d="M-32,-5 Q-42,40 -28,68 L28,68 Q42,40 32,-5 Z"
+                fill="#7E57C2" opacity="0.9"/>
+          <path d="M-32,-5 Q-38,30 -28,55" stroke="#5E35B1" stroke-width="2" fill="none"/>
+          <path d="M32,-5 Q38,30 28,55" stroke="#5E35B1" stroke-width="2" fill="none"/>
+          <circle cx="-30" cy="-4" r="3.5" fill="#FFD54F"/>
+          <circle cx="30" cy="-4" r="3.5" fill="#FFD54F"/>
+        </g>
+      `;
     case 'glasses':
       // 眼镜
       return `
@@ -252,7 +276,8 @@ function _renderShadow() {
  * @param {Object} [options] - 配置选项
  * @param {string} [options.colorScheme='orange'] - 皮肤颜色方案名
  * @param {Object} [options.colors] - 自定义颜色（覆盖 colorScheme）
- * @param {string} [options.accessory] - 装饰物：'bowtie' | 'hat' | 'crown' | 'glasses' | 'scarf'
+ * @param {string} [options.accessory] - 装饰物：'bowtie' | 'hat' | 'crown' | 'glasses' | 'scarf' | 'star_hat' | 'cape'
+ * @param {Array<string>} [options.accessories] - 装饰物数组（多部位叠加，如 ['star_hat','bowtie','cape']）
  * @param {number} [options.size=200] - SVG 尺寸（像素）
  * @returns {string} SVG 字符串
  */
@@ -261,6 +286,7 @@ function renderPetSprite(state = 'idle', options = {}) {
     colorScheme = 'orange',
     colors: customColors,
     accessory,
+    accessories,
     size = 200,
   } = options;
 
@@ -338,8 +364,10 @@ function renderPetSprite(state = 'idle', options = {}) {
         <!-- 嘴巴 -->
         ${_renderMouth(state)}
 
-        <!-- 装饰物 -->
-        ${accessory ? _renderAccessory(accessory) : ''}
+        <!-- 装饰物（支持多部位叠加） -->
+        ${(accessories && accessories.length)
+          ? accessories.map((a) => _renderAccessory(a)).join('')
+          : (accessory ? _renderAccessory(accessory) : '')}
       </g>
 
       <!-- 睡眠 Z 字 -->

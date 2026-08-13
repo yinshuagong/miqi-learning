@@ -40,7 +40,7 @@ const fmtLocalDate = (d) => {
  *
  * @param {number} childId - 儿童用户 ID
  * @param {import('pg').PoolClient} [client=null] - 可选的外部事务客户端
- * @returns {Promise<{ items: Array, equipped: Object|null }>}
+ * @returns {Promise<{ items: Array, equipped: Object|null, equipped_list: Array }>}
  */
 const getOwnedItemsAndEquipped = async (childId, client = null) => {
   const conn = client || pool;
@@ -48,7 +48,7 @@ const getOwnedItemsAndEquipped = async (childId, client = null) => {
   // 查询所有已购买的商品（关联 pet_items 获取商品详情）
   const itemsResult = await conn.query(
     `SELECT pp.id AS purchase_id, pp.is_equipped, pp.purchased_at,
-            pi.id AS item_id, pi.name, pi.type, pi.price, pi.description,
+            pi.id AS item_id, pi.name, pi.type, pi.slot, pi.price, pi.description,
             pi.min_level, pi.effect, pi.icon_color
      FROM pet_purchases pp
      JOIN pet_items pi ON pp.item_id = pi.id
@@ -59,10 +59,12 @@ const getOwnedItemsAndEquipped = async (childId, client = null) => {
 
   const items = itemsResult.rows;
 
-  // 找出当前已装备的装扮（优先 skin 和 accessory 类型）
-  const equipped = items.find((it) => it.is_equipped) || null;
+  // 当前已装备的装扮（可多个部位共存，如帽+领结+披风）
+  const equipped_list = items.filter((it) => it.is_equipped);
+  // 兼容旧前端：优先返回 skin，其次第一个 accessory
+  const equipped = equipped_list.find((it) => it.type === 'skin') || equipped_list[0] || null;
 
-  return { items, equipped };
+  return { items, equipped, equipped_list };
 };
 
 /**
@@ -80,7 +82,7 @@ export const getPet = async (req, res, next) => {
     const pet = await getPetWithDecay(childId);
 
     // 获取已购买的装扮及已装备项
-    const { items, equipped } = await getOwnedItemsAndEquipped(childId);
+    const { items, equipped, equipped_list } = await getOwnedItemsAndEquipped(childId);
 
     return res.json({
       success: true,
@@ -88,6 +90,7 @@ export const getPet = async (req, res, next) => {
         pet,
         items,
         equipped,
+        equipped_list,
       },
     });
   } catch (err) {
@@ -418,19 +421,19 @@ export const purchaseItem = async (req, res, next) => {
     );
 
     // 5. 插入购买记录（skin/accessory 自动装备，food 不装备）
-    //    自动装备：同类型的其他装扮先取消装备，当前装扮设为已装备
+    //    自动装备：同一部位的其他装扮先取消装备（不同部位可共存），当前装扮设为已装备
     let isEquippedNow = false;
     if (item.type === 'skin' || item.type === 'accessory') {
-      // 同类型其他装扮取消装备
+      // 同一部位其他装扮取消装备
       await client.query(
         `UPDATE pet_purchases pp
          SET is_equipped = false, updated_at = NOW()
          FROM pet_items pi
          WHERE pp.child_id = $1
            AND pp.item_id = pi.id
-           AND pi.type = $2
+           AND pi.slot = $2
            AND pp.is_equipped = true`,
-        [childId, item.type]
+        [childId, item.slot]
       );
       isEquippedNow = true;
     }
@@ -503,9 +506,9 @@ export const equipItem = async (req, res, next) => {
 
     await client.query('BEGIN');
 
-    // 1. 查购买记录，确认已购买（关联 pet_items 获取类型信息）
+    // 1. 查购买记录，确认已购买（关联 pet_items 获取类型/部位信息）
     const purchaseResult = await client.query(
-      `SELECT pp.*, pi.type, pi.name
+      `SELECT pp.*, pi.type, pi.name, pi.slot
        FROM pet_purchases pp
        JOIN pet_items pi ON pp.item_id = pi.id
        WHERE pp.child_id = $1 AND pp.item_id = $2
@@ -519,22 +522,23 @@ export const equipItem = async (req, res, next) => {
 
     const purchase = purchaseResult.rows[0];
     const itemType = purchase.type;
+    const itemSlot = purchase.slot;
 
     // 装备类型限制：仅 skin 和 accessory 可装备，food 不可
     if (itemType === 'food') {
       throw new ValidationError('食物类商品无法装备', 'ITEM_NOT_EQUIPPABLE');
     }
 
-    // 2. 同类型的其他装扮取消装备
+    // 2. 同一部位的其他装扮取消装备（不同部位可共存：帽+领结+披风）
     await client.query(
       `UPDATE pet_purchases pp
        SET is_equipped = false, updated_at = NOW()
        FROM pet_items pi
        WHERE pp.child_id = $1
          AND pp.item_id = pi.id
-         AND pi.type = $2
+         AND pi.slot = $2
          AND pp.is_equipped = true`,
-      [childId, itemType]
+      [childId, itemSlot]
     );
 
     // 3. 当前装扮设为已装备
