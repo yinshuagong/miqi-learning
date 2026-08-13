@@ -123,6 +123,15 @@
       showLoading('加载宠物中...');
       const res = await api.get('/pet');
       petData = res.pet || res.data || res;
+      // 后端返回 { pet, items, equipped }，equipped 是已装备装扮对象：
+      //   { effect: { accessory: 'bowtie' } } — 需取出 effect 里的装扮类型
+      const equipped = res.equipped || null;
+      if (equipped) {
+        const effect = equipped.effect || {};
+        petData.equipped_item = effect.accessory || effect.skin || null;
+      } else {
+        petData.equipped_item = null;
+      }
       renderPet();
     } catch (error) {
       console.error('加载宠物失败:', error);
@@ -356,9 +365,9 @@
         btnText = '已装备';
         btnDisabled = 'disabled';
       } else if (owned) {
+        // 已拥有但未装备：可点击装备
         btnClass += ' owned';
-        btnText = '已拥有';
-        btnDisabled = 'disabled';
+        btnText = '装备';
       } else {
         btnText = `购买 ${price}`;
       }
@@ -380,6 +389,15 @@
         e.stopPropagation();
         const card = btn.closest('.shop-card');
         purchaseItem(card.dataset.id);
+      });
+    });
+
+    // 绑定已拥有按钮（点击装备）
+    grid.querySelectorAll('[data-action="owned"]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const card = btn.closest('.shop-card');
+        toggleEquip(card.dataset.id);
       });
     });
   }

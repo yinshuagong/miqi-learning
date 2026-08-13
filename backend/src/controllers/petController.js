@@ -312,17 +312,21 @@ export const getItems = async (req, res, next) => {
 
     let items = itemsResult.rows;
 
-    // 儿童用户：额外查询已购买的商品 ID 集合，标记 is_owned
+    // 儿童用户：额外查询已购买的商品 ID 集合，标记 is_owned / is_equipped
     if (role === 'child') {
       const ownedResult = await pool.query(
-        'SELECT item_id FROM pet_purchases WHERE child_id = $1',
+        'SELECT item_id, is_equipped FROM pet_purchases WHERE child_id = $1',
         [userId]
       );
       const ownedIds = new Set(ownedResult.rows.map((r) => r.item_id));
+      const equippedIds = new Set(
+        ownedResult.rows.filter((r) => r.is_equipped).map((r) => r.item_id)
+      );
 
       items = items.map((it) => ({
         ...it,
         is_owned: ownedIds.has(it.id),
+        is_equipped: equippedIds.has(it.id),
       }));
     }
 
@@ -413,12 +417,29 @@ export const purchaseItem = async (req, res, next) => {
       `购买装扮: ${item.name}`, 'shop'
     );
 
-    // 5. 插入购买记录
+    // 5. 插入购买记录（skin/accessory 自动装备，food 不装备）
+    //    自动装备：同类型的其他装扮先取消装备，当前装扮设为已装备
+    let isEquippedNow = false;
+    if (item.type === 'skin' || item.type === 'accessory') {
+      // 同类型其他装扮取消装备
+      await client.query(
+        `UPDATE pet_purchases pp
+         SET is_equipped = false, updated_at = NOW()
+         FROM pet_items pi
+         WHERE pp.child_id = $1
+           AND pp.item_id = pi.id
+           AND pi.type = $2
+           AND pp.is_equipped = true`,
+        [childId, item.type]
+      );
+      isEquippedNow = true;
+    }
+
     const purchaseResult = await client.query(
       `INSERT INTO pet_purchases (child_id, item_id, is_equipped, purchased_at)
-       VALUES ($1, $2, false, NOW())
+       VALUES ($1, $2, $3, NOW())
        RETURNING *`,
-      [childId, itemId]
+      [childId, itemId, isEquippedNow]
     );
 
     await client.query('COMMIT');

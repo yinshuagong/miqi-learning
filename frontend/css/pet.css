@@ -317,9 +317,9 @@
 .shop-buy-btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-soft); }
 
 .shop-buy-btn.owned {
-  background-color: #E0E0E0;
-  color: var(--color-text-light);
-  cursor: default;
+  background: linear-gradient(135deg, #8E9AAF, #A7B4C6);
+  color: var(--color-white);
+  cursor: pointer;
 }
 
 .shop-buy-btn.equipped {
