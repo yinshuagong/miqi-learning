@@ -218,6 +218,16 @@
   opacity: 0.5;
 }
 
+/* 小屏媒体查询中全局 button min-height:44px 会把勾选框撑成椭圆，
+   这里强制保持正圆（触控目标用周边区域，勾选框本身保持28px） */
+@media (max-width: 768px) {
+  .task-checkbox {
+    min-height: 28px;
+    width: 28px !important;
+    height: 28px !important;
+  }
+}
+
 /* 任务内容区 */
 .task-content {
   flex: 1;
