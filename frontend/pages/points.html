@@ -19,6 +19,21 @@
     .points-summary { text-align:center; padding:24px 0 20px; }
     .points-summary .num { font-size:40px; font-weight:800; color:#FF8A65; }
     .points-summary .lbl { color:#999; font-size:13px; margin-top:4px; }
+    .ledger-group { border-bottom:8px solid #F5F5F5; }
+    .ledger-group:last-child { border-bottom:none; }
+    .ledger-date {
+      display:flex; align-items:center; gap:8px;
+      padding:10px 16px; cursor:pointer; user-select:none;
+      background:#FAFBFC; border-bottom:1px solid #f0f0f0;
+    }
+    .ledger-date .date-arrow { transition:transform .2s; color:#999; font-size:12px; }
+    .ledger-group.collapsed .date-arrow { transform:rotate(-90deg); }
+    .ledger-date .date-text { font-size:14px; font-weight:700; color:#333; }
+    .ledger-date .date-sum { margin-left:auto; font-size:12px; color:#999; }
+    .ledger-date .date-sum .plus { color:#4CAF50; font-weight:700; }
+    .ledger-date .date-sum .minus { color:#E53935; font-weight:700; }
+    .ledger-group .ledger-items { display:block; }
+    .ledger-group.collapsed .ledger-items { display:none; }
   </style>
 </head>
 <body>

@@ -47,20 +47,60 @@
       </div>`;
       return;
     }
-    el.list.innerHTML = entries.map((e) => {
-      const [icon, bg] = SOURCE_ICON[e.source_type] || SOURCE_ICON.other;
-      const plus = e.change_amount >= 0;
-      return `
-        <div class="ledger-item">
-          <div class="ledger-icon" style="background:${bg};">${icon}</div>
-          <div class="ledger-desc">
-            <div class="t">${esc(e.description || (plus ? '获得积分' : '消耗积分'))}</div>
-            <div class="tm">${fmtTime(e.created_at)} · 余额 ${e.balance_after}</div>
+
+    // 按日期分组（YYYY-MM-DD），保持倒序
+    const groups = [];
+    const map = new Map();
+    for (const e of entries) {
+      const d = new Date(e.created_at);
+      const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (!map.has(dateKey)) {
+        map.set(dateKey, { key: dateKey, items: [] });
+        groups.push(map.get(dateKey));
+      }
+      map.get(dateKey).items.push(e);
+    }
+
+    const fmt = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    el.list.innerHTML = groups.map((g, gi) => {
+      // 当天收支汇总
+      let plus = 0, minus = 0;
+      g.items.forEach((e) => { if (e.change_amount >= 0) plus += e.change_amount; else minus += Math.abs(e.change_amount); });
+      const sumHtml = `<span class="plus">+${plus}</span> <span style="color:#999;">/</span> <span class="minus">-${minus}</span>`;
+      const itemsHtml = g.items.map((e) => {
+        const [icon, bg] = SOURCE_ICON[e.source_type] || SOURCE_ICON.other;
+        const plusFlag = e.change_amount >= 0;
+        return `
+          <div class="ledger-item">
+            <div class="ledger-icon" style="background:${bg};">${icon}</div>
+            <div class="ledger-desc">
+              <div class="t">${fmt(e.description || (plusFlag ? '获得积分' : '消耗积分'))}</div>
+              <div class="tm">${fmtTime(e.created_at)} · 余额 ${e.balance_after}</div>
+            </div>
+            <div class="ledger-amt ${plusFlag ? 'amt-plus' : 'amt-minus'}">${plusFlag ? '+' : ''}${e.change_amount}</div>
           </div>
-          <div class="ledger-amt ${plus ? 'amt-plus' : 'amt-minus'}">${plus ? '+' : ''}${e.change_amount}</div>
+        `;
+      }).join('');
+      return `
+        <div class="ledger-group${gi === 0 ? '' : ' collapsed'}" data-date="${g.key}">
+          <div class="ledger-date">
+            <span class="date-arrow">▼</span>
+            <span class="date-text">${g.key}</span>
+            <span class="date-sum">${sumHtml}</span>
+          </div>
+          <div class="ledger-items">${itemsHtml}</div>
         </div>
       `;
     }).join('');
+
+    // 点击日期头展开/折叠
+    el.list.querySelectorAll('.ledger-date').forEach((h) => {
+      h.addEventListener('click', () => {
+        const group = h.closest('.ledger-group');
+        if (group) group.classList.toggle('collapsed');
+      });
+    });
   }
 
   async function loadChildren() {
