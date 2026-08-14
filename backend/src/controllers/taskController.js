@@ -122,12 +122,18 @@ export const getTasks = async (req, res, next) => {
  */
 export const createTask = async (req, res, next) => {
   try {
-    const { title, description, points, repeat_type, category } = req.body;
+    const { title, description, points, repeat_type, category, daily_limit } = req.body;
     const parentId = req.user.id;
 
+    // 每日可完成次数（1-20，默认 3）
+    let dailyLimit = parseInt(daily_limit, 10);
+    if (Number.isNaN(dailyLimit) || dailyLimit < 1 || dailyLimit > 20) {
+      dailyLimit = 3;
+    }
+
     const result = await pool.query(
-      `INSERT INTO tasks (parent_id, title, description, points, repeat_type, category)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO tasks (parent_id, title, description, points, repeat_type, category, daily_limit)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING *`,
       [
         parentId,
@@ -136,6 +142,7 @@ export const createTask = async (req, res, next) => {
         points ?? 5,
         repeat_type || 'daily',
         category || 'study',
+        dailyLimit,
       ]
     );
 
@@ -178,6 +185,7 @@ export const updateTask = async (req, res, next) => {
       'repeat_type',
       'category',
       'is_active',
+      'daily_limit',
     ];
     const updates = [];
     const values = [];
@@ -185,8 +193,14 @@ export const updateTask = async (req, res, next) => {
 
     for (const field of allowedFields) {
       if (req.body[field] !== undefined) {
+        let value = req.body[field];
+        if (field === 'daily_limit') {
+          // 每日可完成次数（1-20）
+          const dl = parseInt(value, 10);
+          value = Number.isNaN(dl) || dl < 1 || dl > 20 ? 3 : dl;
+        }
         updates.push(`${field} = $${paramIndex}`);
-        values.push(req.body[field]);
+        values.push(value);
         paramIndex += 1;
       }
     }

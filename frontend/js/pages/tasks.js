@@ -229,6 +229,7 @@
           ${desc ? `<div class="task-desc">${esc(desc)}</div>` : ''}
           <div class="task-meta">
             ${points > 0 ? `<span class="task-points">⭐ ${points}积分</span>` : ''}
+            <span class="task-repeat" style="color:#7B1FA2;background:#F3E5F5;">🔂 每日 ${dailyLimit} 次</span>
             <span class="task-category ${getCategoryClass(category)}">${getCategoryName(category)}</span>
             ${repeatType && repeatType !== 'none' ? `<span class="task-repeat">🔁 ${getRepeatName(repeatType)}</span>` : ''}
             ${statusBadge}
@@ -396,6 +397,7 @@
     const points = task?.points || 10;
     const category = task?.category || 'study';
     const repeatType = task?.repeat_type || task?.repeatType || 'none';
+    const dailyLimit = task?.daily_limit || 3;
 
     const formHtml = `
       <div class="task-form-group">
@@ -412,6 +414,12 @@
         <label class="task-form-label">奖励积分</label>
         <input type="number" class="input-field" id="formPoints" value="${points}"
                min="0" max="100" step="5">
+      </div>
+      <div class="task-form-group">
+        <label class="task-form-label">每日可完成次数</label>
+        <input type="number" class="input-field" id="formDailyLimit" value="${dailyLimit}"
+               min="1" max="20" step="1">
+        <div style="font-size:12px;color:#999;margin-top:4px;">孩子每天最多完成此任务几次（每次审核通过都会发放积分）</div>
       </div>
       <div class="task-form-group">
         <label class="task-form-label">分类</label>
@@ -465,6 +473,7 @@
     const title = document.getElementById('formTitle').value.trim();
     const desc = document.getElementById('formDesc').value.trim();
     const points = parseInt(document.getElementById('formPoints').value, 10) || 0;
+    const dailyLimit = parseInt(document.getElementById('formDailyLimit')?.value, 10) || 3;
     const categoryEl = document.querySelector('#formCategoryChips .category-chip.active');
     const repeatEl = document.querySelector('#formRepeatGroup .repeat-option.active');
 
@@ -477,6 +486,7 @@
       title,
       description: desc || undefined,
       points,
+      daily_limit: dailyLimit,
       category: categoryEl ? categoryEl.dataset.value : 'study',
       repeat_type: repeatEl ? repeatEl.dataset.value : 'none',
     };
