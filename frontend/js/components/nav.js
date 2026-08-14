@@ -169,7 +169,8 @@ function renderNav(options = {}) {
         const newPoints = fresh?.points;
         if (newPoints != null && fresh?.id === user.id) {
           const pointsEl = mountEl.querySelector('.navbar-points');
-          if (pointsEl) pointsEl.textContent = `${NAV_ICONS.star} ${newPoints}`;
+          // 注意：NAV_ICONS.star 是 SVG 字符串，必须用 innerHTML 渲染（textContent 会显示原始标签）
+          if (pointsEl) pointsEl.innerHTML = `${NAV_ICONS.star} ${newPoints}`;
           // 同步 localStorage，其他页面读取一致
           if (window.auth && auth.updateUser) {
             auth.updateUser({ points: newPoints });
