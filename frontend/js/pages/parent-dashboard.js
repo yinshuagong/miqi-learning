@@ -76,7 +76,7 @@
       children = Array.isArray(res) ? res : (res.list || res.data || res.children || []);
 
       if (!children.length) {
-        showEmpty('#childCards', '暂无儿童账号');
+        showEmpty('#currentChildBtn', '暂无儿童账号');
         hideLoading();
         return;
       }
@@ -91,47 +91,77 @@
     } catch (error) {
       hideLoading();
       console.error('加载儿童列表失败:', error);
-      showError('#childCards', error.message || '加载儿童列表失败', loadChildren);
+      showError('#currentChildBtn', error.message || '加载儿童列表失败', loadChildren);
     }
   }
 
-  // 渲染儿童卡片
+  // 渲染当前孩子切换按钮（点击弹出孩子列表弹窗）
   function renderChildCards() {
-    const html = children.map((c) => {
-      const active = String(c.id) === String(currentChildId) ? ' active' : '';
+    const current = children.find((c) => String(c.id) === String(currentChildId)) || children[0];
+    if (!current) {
+      $('#currentChildBtn').innerHTML = '暂无孩子';
+      return;
+    }
+    const name = current.nickname || current.username || '儿童';
+    const initial = name.charAt(0).toUpperCase();
+    const gradeText = current.grade_level ? `${current.grade_level}年级` : '未设年级';
+    $('#currentChildBtn').innerHTML = `
+      <span style="display:inline-flex;align-items:center;gap:6px;">
+        <span class="child-avatar" style="width:20px;height:20px;font-size:0.65rem;">${escapeHtml(initial)}</span>
+        <span style="font-weight:600;">${escapeHtml(name)}</span>
+        <span style="font-size:11px;color:#5DC7F5;background:#EAF6FE;border-radius:8px;padding:0 6px;">${gradeText}</span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </span>`;
+    // 绑定：点击弹出切换弹窗
+    document.getElementById('currentChildBtn').addEventListener('click', showChildSwitchModal);
+  }
+
+  // 孩子切换弹窗（列表选择 + 每个孩子的编辑入口）
+  function showChildSwitchModal() {
+    if (!children.length) return;
+    const listHtml = children.map((c) => {
       const name = c.nickname || c.username || '儿童';
       const initial = name.charAt(0).toUpperCase();
-      const gradeHtml = c.grade_level
-        ? `<span style="font-size:11px;color:#5DC7F5;background:#EAF6FE;border-radius:8px;padding:1px 6px;margin-left:4px;">${c.grade_level}年级</span>`
-        : `<span style="font-size:11px;color:#999;background:#F5F5F5;border-radius:8px;padding:1px 6px;margin-left:4px;">未设年级</span>`;
+      const active = String(c.id) === String(currentChildId);
+      const gradeText = c.grade_level ? `${c.grade_level}年级` : '未设年级';
       return `
-        <div class="child-card${active}" data-id="${c.id}">
-          <span class="child-avatar">${escapeHtml(initial)}</span>
-          <span>${escapeHtml(name)}${gradeHtml}</span>
-          <button class="child-edit-btn" data-edit-id="${c.id}" title="管理（设置年级）" style="margin-left:auto;background:none;border:none;cursor:pointer;font-size:13px;width:24px;height:24px;min-height:0;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;">✏️</button>
-        </div>
-      `;
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;cursor:pointer;${active ? 'background:#EAF6FE;border:1.5px solid #5DC7F5;' : 'border:1.5px solid #EEE;'}margin-bottom:8px;" data-switch-id="${c.id}">
+          <span class="child-avatar" style="width:28px;height:28px;font-size:0.8rem;">${escapeHtml(initial)}</span>
+          <span style="flex:1;font-weight:${active ? '700' : '500'};">${escapeHtml(name)}
+            <span style="font-size:11px;color:#999;margin-left:6px;">${gradeText}</span>
+            ${active ? '<span style="font-size:11px;color:#5DC7F5;margin-left:4px;">✓ 当前</span>' : ''}
+          </span>
+          <button data-edit-id="${c.id}" style="background:none;border:none;cursor:pointer;font-size:14px;padding:4px;" title="管理（设置年级）">✏️</button>
+        </div>`;
     }).join('');
-
-    $('#childCards').innerHTML = html;
-
+    if (window.ui && ui.showModal) {
+      ui.showModal({
+        title: '👦 切换孩子',
+        content: `<div>${listHtml}</div>`,
+        confirmText: '关闭',
+        showCancel: false,
+      });
+    }
     // 绑定切换
-    document.querySelectorAll('.child-card').forEach((card) => {
-      card.addEventListener('click', (e) => {
-        if (e.target.closest('.child-edit-btn')) return; // 点管理按钮不切换
-        currentChildId = card.dataset.id;
+    document.querySelectorAll('[data-switch-id]').forEach((row) => {
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('[data-edit-id]')) return; // 编辑按钮不切换
+        currentChildId = row.dataset.switchId;
+        if (window.ui && ui.closeModal) ui.closeModal();
         renderChildCards();
         loadAllData();
       });
     });
-
-    // 绑定管理按钮
-    document.querySelectorAll('.child-edit-btn').forEach((btn) => {
+    // 绑定编辑
+    document.querySelectorAll('[data-edit-id]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const id = parseInt(btn.dataset.editId, 10);
         const child = children.find((c) => c.id === id);
-        if (child) showChildManageModal(child);
+        if (child) {
+          if (window.ui && ui.closeModal) ui.closeModal();
+          showChildManageModal(child);
+        }
       });
     });
   }

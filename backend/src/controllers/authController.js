@@ -295,7 +295,7 @@ export const listChildren = async (req, res, next) => {
        FROM users u
        INNER JOIN parent_children pc ON pc.child_id = u.id
        WHERE pc.parent_id = $1
-       ORDER BY u.points DESC, u.created_at ASC`,
+       ORDER BY (u.nickname LIKE '%米奇同学%') DESC, u.points DESC, u.created_at ASC`,
       [parentId]
     );
 
