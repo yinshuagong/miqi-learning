@@ -4,6 +4,7 @@
 
 import { pool } from '../config/database.js';
 import { awardPoints } from '../services/pointService.js';
+import { logAudit } from '../services/auditService.js';
 import { notifyParents } from '../services/notificationService.js';
 import {
   NotFoundError,
@@ -542,6 +543,10 @@ export const createHabit = async (req, res, next) => {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
       [req.user.id, name, category, icon, description, points, daily_limit, sort_order]
     );
+    // 操作日志
+    const actor = req.user;
+    await logAudit(actor.id, actor.nickname || actor.username, 'create', 'habit', result.rows[0].id,
+      `创建习惯「${name}」（+${points}积分/次，每日${daily_limit}次）`);
     res.status(201).json({ success: true, data: result.rows[0] });
   } catch (err) {
     next(err);
@@ -577,6 +582,10 @@ export const updateHabit = async (req, res, next) => {
        WHERE id = $8 RETURNING *`,
       [name ?? null, category ?? null, icon ?? null, description ?? null, points ?? null, daily_limit ?? null, sort_order ?? null, habitId]
     );
+    // 操作日志
+    const actor = req.user;
+    await logAudit(actor.id, actor.nickname || actor.username, 'update', 'habit', habitId,
+      `修改习惯「${name || result.rows[0]?.name || habitId}」`);
     res.json({ success: true, data: result.rows[0] });
   } catch (err) {
     next(err);
@@ -597,6 +606,10 @@ export const deleteHabit = async (req, res, next) => {
     if (result.rows.length === 0) {
       throw new NotFoundError('习惯不存在或无权删除');
     }
+    // 操作日志
+    const actor = req.user;
+    await logAudit(actor.id, actor.nickname || actor.username, 'delete', 'habit', habitId,
+      `删除习惯 #${habitId}`);
     res.json({ success: true, data: { id: habitId, deleted: true } });
   } catch (err) {
     next(err);

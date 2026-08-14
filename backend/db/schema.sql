@@ -378,3 +378,19 @@ CREATE TABLE IF NOT EXISTS notifications (
     created_at TIMESTAMP DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_notif_parent_unread ON notifications (parent_id, is_read, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notif_child_unread ON notifications (child_id, is_read, created_at DESC);
+
+-- ----------------------------------------------------------------------------
+-- 27. audit_logs - 操作日志（记录哪个账户操作了什么：审核/习惯/任务增删改）
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id          SERIAL PRIMARY KEY,
+    actor_id    INT NOT NULL,
+    actor_name  VARCHAR(50),
+    action      VARCHAR(20) NOT NULL,   -- create/update/delete/approve/reject/revert
+    target_type VARCHAR(20) NOT NULL,   -- task/habit/review_task/review_habit
+    target_id   INT,
+    detail      VARCHAR(300),
+    created_at  TIMESTAMP DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_audit_target ON audit_logs (target_type, target_id);

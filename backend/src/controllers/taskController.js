@@ -4,6 +4,7 @@
 
 import { pool } from '../config/database.js';
 import { awardPoints } from '../services/pointService.js';
+import { logAudit } from '../services/auditService.js';
 import { notifyParents } from '../services/notificationService.js';
 import {
   NotFoundError,
@@ -146,6 +147,10 @@ export const createTask = async (req, res, next) => {
       ]
     );
 
+    // 操作日志
+    await logAudit(req.user.id, req.user.nickname || req.user.username, 'create', 'task', result.rows[0].id,
+      `创建任务「${title}」（+${points ?? 5}积分/次，每日${dailyLimit}次）`);
+
     return res.status(201).json({
       success: true,
       data: result.rows[0],
@@ -218,6 +223,10 @@ export const updateTask = async (req, res, next) => {
       values
     );
 
+    // 操作日志
+    await logAudit(req.user.id, req.user.nickname || req.user.username, 'update', 'task', taskId,
+      `修改任务「${req.body.title || result.rows[0]?.title || taskId}」`);
+
     return res.json({
       success: true,
       data: result.rows[0],
@@ -248,6 +257,10 @@ export const deleteTask = async (req, res, next) => {
     }
 
     await pool.query('DELETE FROM tasks WHERE id = $1', [taskId]);
+
+    // 操作日志
+    await logAudit(req.user.id, req.user.nickname || req.user.username, 'delete', 'task', taskId,
+      `删除任务 #${taskId}`);
 
     return res.json({
       success: true,

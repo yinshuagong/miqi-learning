@@ -41,4 +41,14 @@ router.post(
   reviewController.rejectReview
 );
 
+// 撤销审核（任务或习惯，仅已通过）
+router.post(
+  '/:kind/:id/revert',
+  authenticate,
+  requireParent(),
+  [param('kind').isIn(['task', 'habit']).withMessage('kind 必须是 task/habit'), param('id').isInt({ min: 1 })],
+  validateRequest,
+  reviewController.revertReview
+);
+
 export default router;

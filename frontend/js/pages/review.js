@@ -53,7 +53,9 @@
              <button class="btn-mini-primary" data-act="approve" data-kind="${r.kind}" data-id="${r.id}" style="border:2px solid #4CAF50;background:#fff;color:#2E7D32;">通过</button>
              <button class="btn-mini-danger" data-act="reject" data-kind="${r.kind}" data-id="${r.id}" style="border:2px solid #E53935;background:#fff;color:#C62828;">拒绝</button>
            </div>`
-        : '';
+        : (r.status === 'approved'
+          ? `<button class="btn-mini-danger" data-act="revert" data-kind="${r.kind}" data-id="${r.id}" style="border:1.5px solid #FF9800;background:#fff;color:#E65100;white-space:nowrap;" title="撤销审核：状态回到待审核，积分扣回">↩ 撤销</button>`
+          : '');
       return `
         <div class="card" style="padding:9px 12px;margin-bottom:8px;display:flex;align-items:center;gap:10px;">
           <div style="font-size:20px;flex-shrink:0;">${kind.icon}</div>
@@ -78,7 +80,10 @@
       const btn = document.querySelector(`[data-act="${action}"][data-kind="${kind}"][data-id="${id}"]`);
       if (btn) btn.disabled = true;
       await api.post(`/reviews/${kind}/${id}/${action}`);
-      showToast(action === 'approve' ? '已通过，积分已发放' : '已拒绝', 'success');
+      const msg = action === 'approve' ? '已通过，积分已发放'
+        : action === 'reject' ? '已拒绝'
+        : '已撤销审核，积分已扣回，孩子将收到通知';
+      showToast(msg, 'success');
       loadReviews();
     } catch (e) {
       showToast(e.message || '操作失败', 'error');

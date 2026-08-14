@@ -20,4 +20,19 @@ export const notifyParents = async (childId, type, content, relatedId = null, cl
   );
 };
 
-export default { notifyParents };
+/**
+ * 通知儿童（儿童端应用内通知）
+ * 同时给儿童自己 + 其绑定家长各一条
+ */
+export const notifyChild = async (childId, type, content, relatedId = null, client = null) => {
+  const conn = client || pool;
+  await conn.query(
+    `INSERT INTO notifications (parent_id, child_id, type, content, related_id)
+     SELECT NULL::int, $1::int, $2::varchar, $3::varchar, $4::int
+     UNION ALL
+     SELECT parent_id, $1::int, $2::varchar, $3::varchar, $4::int FROM parent_children WHERE child_id = $1::int`,
+    [childId, type, content, relatedId]
+  );
+};
+
+export default { notifyParents, notifyChild };
