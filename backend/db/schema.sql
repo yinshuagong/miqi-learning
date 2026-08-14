@@ -69,6 +69,8 @@ CREATE TABLE topics (
     subject_id   INT REFERENCES subjects(id) ON DELETE CASCADE,
     name         VARCHAR(100) NOT NULL,
     grade_level  INT CHECK (grade_level BETWEEN 1 AND 6),
+    semester     INT CHECK (semester IN (1, 2)),   -- 1=上册 2=下册
+    unit_no      INT,                               -- 单元序号（人教版教材）
     created_at   TIMESTAMP DEFAULT NOW(),
     updated_at   TIMESTAMP DEFAULT NOW()
 );

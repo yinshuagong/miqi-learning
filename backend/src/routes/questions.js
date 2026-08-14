@@ -62,6 +62,9 @@ const submitAnswerValidation = [
 
 // ============ 路由定义 ============
 
+// 获取单元列表（按科目/年级筛选，人教版教材单元）
+router.get('/topics', authenticate, questionController.listTopics);
+
 // 获取题目列表（家长和儿童均可访问，需登录）
 router.get(
   '/',

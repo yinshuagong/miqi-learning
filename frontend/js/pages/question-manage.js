@@ -33,20 +33,42 @@
     }
     renderNav();
     bindEvents();
+    loadTopics();
     loadQuestions();
   }
 
   function bindEvents() {
     $('#btnAddQuestion').addEventListener('click', showAddModal);
     $('#btnImportCsv').addEventListener('click', showImportModal);
-    $('#filterSubject').addEventListener('change', loadQuestions);
-    $('#filterGrade').addEventListener('change', loadQuestions);
+    $('#filterSubject').addEventListener('change', () => { loadTopics(); loadQuestions(); });
+    $('#filterGrade').addEventListener('change', () => { loadTopics(); loadQuestions(); });
     $('#filterDifficulty').addEventListener('change', loadQuestions);
+    $('#filterTopic').addEventListener('change', loadQuestions);
   }
 
   /**
    * 加载题目列表（带筛选）
    */
+  /** 加载单元列表（人教版单元，随科目/年级联动） */
+  async function loadTopics() {
+    try {
+      const subject = $('#filterSubject').value;
+      const grade = $('#filterGrade').value;
+      const params = {};
+      if (subject) params.subject_id = subject;
+      if (grade) params.grade_level = grade;
+      const res = await api.get('/questions/topics', params);
+      const topics = (res && (res.topics || res.data?.topics)) || [];
+      const sel = $('#filterTopic');
+      sel.innerHTML = '<option value="">全部单元</option>' + topics.map((t) => {
+        const label = t.unit_no ? `第${t.unit_no}单元·${t.name}` : t.name;
+        return `<option value="${t.id}">${label}</option>`;
+      }).join('');
+    } catch (e) {
+      console.error('加载单元失败', e);
+    }
+  }
+
   async function loadQuestions() {
     const grid = $('#questionGrid');
     grid.innerHTML = '<div class="qm-empty">加载中...</div>';
@@ -55,9 +77,11 @@
       const subject = $('#filterSubject').value;
       const grade = $('#filterGrade').value;
       const diff = $('#filterDifficulty').value;
+      const topic = $('#filterTopic').value;
       if (subject) params.subject_id = subject;
       if (grade) params.grade_level = grade;
       if (diff) params.difficulty = diff;
+      if (topic) params.topic_id = topic;
       params.limit = 200;
       params.random = false;
       const res = await api.get('/questions', params);

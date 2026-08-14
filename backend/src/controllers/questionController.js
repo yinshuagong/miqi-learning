@@ -150,7 +150,7 @@ const checkAnswer = (questionType, userAnswer, correctAnswer, options = []) => {
 export const getQuestions = async (req, res, next) => {
   try {
     // 解析查询参数
-    const { subject_id, grade_level, difficulty, types } = req.query;
+    const { subject_id, grade_level, difficulty, types, topic_id } = req.query;
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 200);
     const random = req.query.random === undefined ? true : req.query.random === 'true';
 
@@ -176,6 +176,17 @@ export const getQuestions = async (req, res, next) => {
       }
       conditions.push(`grade_level = $${paramIndex}`);
       values.push(gl);
+      paramIndex += 1;
+    }
+
+    // topic_id 参数：按单元筛选（人教版单元）
+    if (topic_id !== undefined) {
+      const tid = parseInt(topic_id, 10);
+      if (Number.isNaN(tid) || tid <= 0) {
+        throw new ValidationError('topic_id 必须为正整数', 'INVALID_TOPIC_ID');
+      }
+      conditions.push(`topic_id = $${paramIndex}`);
+      values.push(tid);
       paramIndex += 1;
     }
 
@@ -567,8 +578,43 @@ export const importQuestions = async (req, res, next) => {
   }
 };
 
+/**
+ * GET /api/questions/topics — 单元列表（按科目/年级筛选，人教版教材单元）
+ * query: subject_id?, grade_level?
+ */
+export const listTopics = async (req, res, next) => {
+  try {
+    const { subject_id, grade_level } = req.query;
+    const conditions = [];
+    const values = [];
+    let p = 1;
+    if (subject_id !== undefined) {
+      conditions.push(`subject_id = $${p}`);
+      values.push(parseInt(subject_id, 10));
+      p += 1;
+    }
+    if (grade_level !== undefined) {
+      conditions.push(`grade_level = $${p}`);
+      values.push(parseInt(grade_level, 10));
+      p += 1;
+    }
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+    const result = await pool.query(
+      `SELECT id, subject_id, grade_level, semester, unit_no, name
+       FROM topics
+       ${where}
+       ORDER BY grade_level, semester, unit_no`,
+      values
+    );
+    res.json({ success: true, data: { topics: result.rows } });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export default {
   getQuestions,
+  listTopics,
   submitAnswer,
   createQuestion,
   deleteQuestion,
