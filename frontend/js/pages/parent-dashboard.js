@@ -64,6 +64,8 @@
     $('#btnSaveSettings').addEventListener('click', saveSettings);
     $('#btnExportReport').addEventListener('click', exportReport);
     $('#btnSwitchMode').addEventListener('click', switchToChildMode);
+    const btnAudit = document.getElementById('btnAuditLogs');
+    if (btnAudit) btnAudit.addEventListener('click', showAuditLogsModal);
     const btnBind = document.getElementById('btnBindChild');
     if (btnBind) btnBind.addEventListener('click', showBindChildModal);
   }
@@ -95,7 +97,65 @@
     }
   }
 
-  // 渲染当前孩子切换按钮（点击弹出孩子列表弹窗）
+  // ---------- 操作记录弹窗 ----------
+  const AUDIT_ACTION_META = {
+    create: { label: '新增', color: '#2E7D32', bg: '#E8F7EE', icon: '➕' },
+    update: { label: '修改', color: '#1565C0', bg: '#E3F2FD', icon: '✏️' },
+    delete: { label: '删除', color: '#C62828', bg: '#FDECEA', icon: '🗑️' },
+    approve: { label: '审核通过', color: '#2E7D32', bg: '#E8F7EE', icon: '✅' },
+    reject: { label: '审核拒绝', color: '#C62828', bg: '#FDECEA', icon: '❌' },
+    revert: { label: '撤销审核', color: '#E65100', bg: '#FFF3E0', icon: '↩️' },
+  };
+  const AUDIT_TARGET_META = {
+    task: '任务',
+    habit: '习惯',
+    review_task: '任务审核',
+    review_habit: '习惯审核',
+  };
+
+  async function showAuditLogsModal() {
+    try {
+      const res = await api.get('/audit-logs', { limit: 100 });
+      const logs = (res && (res.logs || res.data?.logs)) || [];
+      if (!logs.length) {
+        if (window.ui && ui.showModal) {
+          ui.showModal({ title: '📋 操作记录', content: '<div style="text-align:center;color:#999;padding:30px 0;">暂无操作记录</div>', confirmText: '关闭', showCancel: false });
+        }
+        return;
+      }
+      const rowsHtml = logs.map((l) => {
+        const a = AUDIT_ACTION_META[l.action] || { label: l.action, color: '#555', bg: '#F5F5F5', icon: '•' };
+        const t = AUDIT_TARGET_META[l.target_type] || l.target_type;
+        const time = new Date(l.created_at);
+        const timeStr = `${String(time.getMonth() + 1).padStart(2, '0')}-${String(time.getDate()).padStart(2, '0')} ${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`;
+        return `
+          <div style="display:flex;align-items:flex-start;gap:8px;padding:8px 4px;border-bottom:1px solid #F5F5F5;">
+            <span style="font-size:15px;flex-shrink:0;">${a.icon}</span>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:13px;color:#333;word-break:break-all;">${escapeHtml(l.detail || '')}</div>
+              <div style="font-size:11px;color:#999;margin-top:2px;">
+                <span style="display:inline-block;background:${a.bg};color:${a.color};border-radius:6px;padding:0 6px;font-weight:600;">${a.label}</span>
+                <span style="margin-left:4px;">${t}</span>
+                <span style="margin-left:4px;">${escapeHtml(l.actor_name || '')}</span>
+              </div>
+            </div>
+            <span style="font-size:11px;color:#BBB;flex-shrink:0;">${timeStr}</span>
+          </div>`;
+      }).join('');
+      if (window.ui && ui.showModal) {
+        ui.showModal({
+          title: '📋 操作记录',
+          content: `<div style="max-height:60vh;overflow-y:auto;">${rowsHtml}</div>`,
+          confirmText: '关闭',
+          showCancel: false,
+        });
+      }
+    } catch (e) {
+      if (window.ui && ui.showToast) ui.showToast(e.message || '加载操作记录失败', 'error');
+    }
+  }
+
+  // ---------- 渲染当前孩子切换按钮（点击弹出孩子列表弹窗） ----------
   function renderChildCards() {
     const current = children.find((c) => String(c.id) === String(currentChildId)) || children[0];
     if (!current) {

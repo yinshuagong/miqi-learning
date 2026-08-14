@@ -19,6 +19,7 @@ import petRouter from './routes/pet.js';
 import questionRouter from './routes/questions.js';
 import rewardRouter from './routes/rewards.js';
 import reviewRouter from './routes/reviews.js';
+import auditLogRouter from './routes/auditLogs.js';
 import pointRouter from './routes/points.js';
 import badgeRouter from './routes/badges.js';
 import notificationRouter from './routes/notifications.js';
@@ -130,6 +131,9 @@ app.use('/api/rewards', rewardRouter);
 
 // 审核路由（家长审核孩子的任务完成/习惯打卡）
 app.use('/api/reviews', reviewRouter);
+
+// 操作日志路由（家长查看操作记录）
+app.use('/api/audit-logs', auditLogRouter);
 
 // 积分明细路由（儿童查自己，家长查孩子）
 app.use('/api/points', pointRouter);
