@@ -216,24 +216,21 @@
     // 状态徽章：待审核 > 已完成次数 > 无
     let statusBadge = '';
     if (isPending) {
-      statusBadge = '<span class="task-status-badge" style="background:#FFF3CD;color:#8a6d3b;">⏳ 待审核</span>';
+      statusBadge = '<span class="task-status-badge" style="background:#FFF3CD;color:#8a6d3b;font-size:11px;padding:2px 8px;border-radius:8px;margin-left:8px;flex-shrink:0;">⏳ 待审核</span>';
     } else if (isCompleted) {
-      statusBadge = `<span class="task-status-badge">✓ 今日已完成 ${todayCount}/${dailyLimit} 次</span>`;
+      statusBadge = `<span class="task-status-badge" style="background:#E8F7EE;color:#2E7D32;font-size:11px;padding:2px 8px;border-radius:8px;margin-left:8px;flex-shrink:0;">✓ 今日 ${todayCount}/${dailyLimit} 次</span>`;
     }
 
     return `
       <div class="task-card ${isCompleted ? 'completed' : ''}" data-task-id="${taskId}">
         <div class="${checkboxClass}" data-task-id="${taskId}"></div>
         <div class="task-content">
-          <div class="task-title">${esc(title)}</div>
-          ${desc ? `<div class="task-desc">${esc(desc)}</div>` : ''}
-          <div class="task-meta">
-            ${points > 0 ? `<span class="task-points">⭐ ${points}积分</span>` : ''}
-            <span class="task-repeat" style="color:#7B1FA2;background:#F3E5F5;">🔂 每日 ${dailyLimit} 次</span>
-            <span class="task-category ${getCategoryClass(category)}">${getCategoryName(category)}</span>
-            ${repeatType && repeatType !== 'none' ? `<span class="task-repeat">🔁 ${getRepeatName(repeatType)}</span>` : ''}
+          <div style="display:flex;align-items:center;">
+            <div class="task-title">${esc(title)}</div>
             ${statusBadge}
           </div>
+          <div class="task-points-info" style="font-size:13px;color:#FF8A65;margin-top:3px;font-weight:600;">⭐ 每次 +${points} 积分 · 每日上限 ${dailyLimit} 次</div>
+          ${desc ? `<div class="task-desc" style="font-size:12px;color:#999;margin-top:2px;">${esc(desc)}</div>` : ''}
         </div>
         ${actionsHtml}
       </div>
