@@ -542,6 +542,9 @@
         stats = res;
       } else if (res && res.statistics && Array.isArray(res.statistics)) {
         stats = res.statistics;
+      } else if (res && res.statistics && Array.isArray(res.statistics.daily)) {
+        // 实际返回: { statistics: { daily: [...] } }
+        stats = res.statistics.daily;
       }
 
       state.weekStats = stats;
@@ -583,9 +586,9 @@
     // 显示统计周期
     el.statsPeriod.textContent = `${days[0].weekday} - ${days[6].weekday}`;
 
-    // 渲染柱状图
+    // 渲染柱状图（柱高用 px 精确计算：最高柱 100px，避免被上下标签挤压）
     const html = days.map((d) => {
-      const heightPercent = d.count > 0 ? (d.count / maxCount) * 100 : 0;
+      const barHeight = d.count > 0 ? Math.max(10, Math.round((d.count / maxCount) * 100)) : 4;
       const barClass = d.count > 0
         ? `chart-bar ${config.barClass} ${d.isToday ? 'today' : ''}`
         : `chart-bar bar-empty ${d.isToday ? 'today' : ''}`;
@@ -595,7 +598,7 @@
       return `
         <div class="chart-bar-item">
           <div class="chart-bar-value">${valueText}</div>
-          <div class="${barClass}" style="height: ${heightPercent}%;"></div>
+          <div class="${barClass}" style="height: ${barHeight}px;"></div>
           <div class="${labelClass}">${d.isToday ? '今天' : d.weekday}</div>
         </div>
       `;

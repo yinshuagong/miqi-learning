@@ -136,25 +136,33 @@
 
 /* 柱子数字标签 */
 .chart-bar-value {
-  font-size: 0.6875rem;
-  font-weight: 700;
-  color: var(--color-text-light);
-  min-height: 14px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--color-text-dark);
+  min-height: 16px;
 }
 
 /* 柱子本体 */
 .chart-bar {
   width: 100%;
-  max-width: 36px;
+  max-width: 40px;
+  min-width: 18px;
   min-height: 4px;
   border-radius: 6px 6px 0 0;
   transition: height 0.5s ease, background 0.3s ease;
   position: relative;
 }
 
-/* 今天的柱子高亮 */
+/* 今天的柱子高亮（发光+描边） */
 .chart-bar.today {
-  box-shadow: 0 0 0 3px rgba(255, 213, 79, 0.4);
+  box-shadow: 0 0 0 3px rgba(255, 213, 79, 0.5), 0 2px 8px rgba(255, 213, 79, 0.45);
+}
+
+/* 未打卡的占位柱：虚线框 */
+.chart-bar.bar-empty {
+  background: transparent;
+  border: 1.5px dashed #D5DBE3;
+  border-radius: 4px;
 }
 
 /* 不同分类的柱子颜色 */
