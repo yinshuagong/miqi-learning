@@ -565,11 +565,11 @@
     });
     if (!confirmed) return;
     try {
-      showLoading('兑换中...');
+      showLoading('提交申请...');
       const res = await api.post(`/rewards/${rewardId}/redeem`);
       const data = res.data || res;
       hideLoading();
-      showToast(`🎉 兑换成功！剩余 ${data.remaining_points} 积分`, 'success');
+      showToast('✅ 兑换申请已提交，等待家长审核通过后扣除积分', 'success');
       // 刷新积分显示
       await loadPet();
       loadRewards();
@@ -728,10 +728,12 @@
                 <div style="font-size:14px;">${escapeHtml(rd.child_nickname || '')} 兑换了「${escapeHtml(rd.reward_title || '')}」</div>
                 <div style="font-size:12px;color:#999;">${rd.points_spent} 积分 · ${new Date(rd.redeemed_at).toLocaleString('zh-CN')}</div>
               </div>
-              <span class="status-badge status-${rd.status}">${rd.status === 'done' ? '✅ 已兑现' : rd.status === 'cancelled' ? '❌ 已取消' : '⏳ 待兑现'}</span>
+              <span class="status-badge status-${rd.status}">${rd.status === 'done' ? '✅ 已兑现' : rd.status === 'cancelled' ? '❌ 已取消' : rd.status === 'approved' ? '✅ 已通过(待兑现)' : rd.status === 'rejected' ? '❌ 已拒绝' : '⏳ 待审核'}</span>
               ${rd.status === 'pending' ? `
-                <button class="btn-mini-success" data-redemption-action="done" data-id="${rd.id}">兑现</button>
-                <button class="btn-mini-danger" data-redemption-action="cancel" data-id="${rd.id}">取消</button>` : ''}
+                <button class="btn-mini-success" data-redemption-action="approve" data-id="${rd.id}" style="background:#fff;border:2px solid #4CAF50;color:#2E7D32;">通过</button>
+                <button class="btn-mini-danger" data-redemption-action="reject" data-id="${rd.id}" style="background:#fff;border:2px solid #E53935;color:#C62828;">拒绝</button>`
+              : rd.status === 'approved' ? `
+                <button class="btn-mini-success" data-redemption-action="done" data-id="${rd.id}">兑现</button>` : ''}
             </div>
           `).join('')}
         `;
@@ -746,12 +748,19 @@
   }
 
   /**
-   * 家长：标记兑换完成/取消
+   * 家长：审核兑换（通过扣积分/拒绝）/ 标记兑现
    */
-  async function updateRedemption(redemptionId, status) {
+  async function updateRedemption(redemptionId, action) {
     try {
-      await api.put(`/rewards/redemptions/${redemptionId}`, { status });
-      showToast(status === 'done' ? '已标记兑现' : '已取消兑换', 'success');
+      if (action === 'approve' || action === 'reject') {
+        // 审核兑换申请
+        await api.post(`/rewards/redemptions/${redemptionId}/${action}`);
+        showToast(action === 'approve' ? '已通过，积分已扣除，孩子将收到通知' : '已拒绝，孩子将收到通知', 'success');
+      } else {
+        // 标记兑现
+        await api.put(`/rewards/redemptions/${redemptionId}`, { status: 'done' });
+        showToast('已标记兑现', 'success');
+      }
       toggleRedemptions();
     } catch (error) {
       showToast(error.message || '操作失败', 'error');

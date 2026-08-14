@@ -161,6 +161,24 @@ function renderNav(options = {}) {
   mountEl.innerHTML = navHtml;
   mountEl.classList.add('navbar');
 
+  // 儿童：渲染后拉取最新积分（兑换/审核后积分会变，右上角实时同步）
+  if (user.role === 'child' && window.api) {
+    window.api.get('/auth/me')
+      .then((me) => {
+        const fresh = me?.user || me?.data?.user || me;
+        const newPoints = fresh?.points;
+        if (newPoints != null && fresh?.id === user.id) {
+          const pointsEl = mountEl.querySelector('.navbar-points');
+          if (pointsEl) pointsEl.textContent = `${NAV_ICONS.star} ${newPoints}`;
+          // 同步 localStorage，其他页面读取一致
+          if (window.auth && auth.updateUser) {
+            auth.updateUser({ points: newPoints });
+          }
+        }
+      })
+      .catch(() => { /* 静默：拉取失败用本地缓存值 */ });
+  }
+
   // 绑定退出按钮事件
   const logoutBtn = mountEl.querySelector('#navLogout');
   if (logoutBtn) {

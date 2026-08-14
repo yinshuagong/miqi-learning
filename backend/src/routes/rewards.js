@@ -74,6 +74,22 @@ router.put(
   rewardController.completeRedemption
 );
 
+// 家长审核兑换申请：通过（扣积分）
+router.post(
+  '/redemptions/:id/approve',
+  authenticate,
+  requireParent(),
+  rewardController.approveRedemption
+);
+
+// 家长审核兑换申请：拒绝（不扣积分）
+router.post(
+  '/redemptions/:id/reject',
+  authenticate,
+  requireParent(),
+  rewardController.rejectRedemption
+);
+
 // 家长创建奖励
 router.post(
   '/',

@@ -4,6 +4,8 @@
 
 import { pool } from '../config/database.js';
 import { deductPoints, getPoints } from '../services/pointService.js';
+import { notifyParents, notifyChild } from '../services/notificationService.js';
+import { logAudit } from '../services/auditService.js';
 import {
   NotFoundError,
   ForbiddenError,
@@ -114,8 +116,8 @@ export const deleteReward = async (req, res, next) => {
 };
 
 /**
- * 儿童兑换奖励
- * 事务：校验奖励 → 扣积分 → 写兑换记录
+ * 儿童兑换奖励（审核制：提交申请 → 家长审核通过后才扣积分）
+ * 事务：校验奖励 → 校验积分充足（不扣）→ 写待审核兑换记录 → 通知家长
  */
 export const redeemReward = async (req, res, next) => {
   const client = await pool.connect();
@@ -136,26 +138,34 @@ export const redeemReward = async (req, res, next) => {
     }
     const reward = rewardRes.rows[0];
 
-    // 2. 校验积分足够并扣减（复用外部事务客户端）
+    // 2. 校验积分充足（审核通过时才真正扣减）
     const currentPoints = await getPoints(childId);
     if (currentPoints < reward.points) {
       throw new ValidationError(`积分不足，需要 ${reward.points} 积分，当前 ${currentPoints}`, 'INSUFFICIENT_POINTS');
     }
-    await deductPoints(childId, reward.points, client, `兑换奖励: ${reward.title}`, 'reward');
 
-    // 3. 写兑换记录
+    // 3. 写待审核兑换记录（不扣积分）
     const insertRes = await client.query(
       `INSERT INTO reward_redemptions (child_id, reward_id, points_spent)
        VALUES ($1, $2, $3) RETURNING *`,
       [childId, rewardId, reward.points]
     );
 
+    // 4. 通知家长审核
+    try {
+      await notifyParents(childId, 'reward', `孩子申请兑换「${reward.title}」（${reward.points}积分），请审核`, insertRes.rows[0].id, client);
+    } catch (notifErr) {
+      console.error('[notify] 兑换申请通知失败:', notifErr.message);
+    }
+
     await client.query('COMMIT');
     res.status(201).json({
       success: true,
       data: {
         redemption: insertRes.rows[0],
-        remaining_points: currentPoints - reward.points,
+        status: 'pending',
+        remaining_points: currentPoints,
+        message: '兑换申请已提交，等待家长审核通过后扣除积分',
         reward: { title: reward.title, icon: reward.icon },
       },
     });
@@ -203,6 +213,105 @@ export const getRedemptions = async (req, res, next) => {
 };
 
 /**
+ * 家长审核兑换申请：通过 → 扣积分 + approved + 通知孩子
+ * POST /api/rewards/redemptions/:id/approve
+ */
+export const approveRedemption = async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const redemptionId = parseInt(req.params.id, 10);
+
+    await client.query('BEGIN');
+    // 校验归属：该兑换记录属于当前家长的奖励
+    const rec = await client.query(
+      `SELECT rr.id, rr.child_id, rr.points_spent, rr.status, rr.reward_id, ri.title, ri.icon
+       FROM reward_redemptions rr
+       INNER JOIN reward_items ri ON ri.id = rr.reward_id
+       WHERE rr.id = $1 AND ri.parent_id = $2
+       FOR UPDATE OF rr`,
+      [redemptionId, req.user.id]
+    );
+    if (rec.rows.length === 0) throw new NotFoundError('兑换记录不存在或无权操作');
+    const r = rec.rows[0];
+    if (r.status !== 'pending') throw new ValidationError('该兑换申请已处理过');
+
+    // 扣积分（此时才真正扣）
+    const currentPoints = await getPoints(r.child_id);
+    if (currentPoints < r.points_spent) {
+      throw new ValidationError(`孩子积分不足，当前 ${currentPoints}，需要 ${r.points_spent}`, 'INSUFFICIENT_POINTS');
+    }
+    await deductPoints(r.child_id, r.points_spent, client, `兑换奖励: ${r.title}`, 'reward');
+
+    await client.query(
+      `UPDATE reward_redemptions SET status = 'approved', completed_at = NOW() WHERE id = $1`,
+      [redemptionId]
+    );
+
+    // 通知孩子
+    try {
+      await notifyChild(r.child_id, 'reward', `「${r.title}」兑换已通过，扣除 ${r.points_spent} 积分`, redemptionId, client);
+    } catch (notifErr) {
+      console.error('[notify] 兑换通过通知失败:', notifErr.message);
+    }
+
+    await client.query('COMMIT');
+
+    // 审计日志
+    const actor = req.user;
+    await logAudit(actor.id, actor.nickname || actor.username, 'approve', 'reward', redemptionId,
+      `兑换审核通过「${r.title}」，扣除 ${r.points_spent} 积分`);
+
+    res.json({ success: true, data: { id: redemptionId, status: 'approved', points_deducted: r.points_spent } });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+};
+
+/**
+ * 家长拒绝兑换申请（不扣积分）
+ * POST /api/rewards/redemptions/:id/reject
+ */
+export const rejectRedemption = async (req, res, next) => {
+  try {
+    const redemptionId = parseInt(req.params.id, 10);
+    const rec = await pool.query(
+      `SELECT rr.id, rr.child_id, rr.points_spent, rr.status, rr.reward_id, ri.title
+       FROM reward_redemptions rr
+       INNER JOIN reward_items ri ON ri.id = rr.reward_id
+       WHERE rr.id = $1 AND ri.parent_id = $2`,
+      [redemptionId, req.user.id]
+    );
+    if (rec.rows.length === 0) throw new NotFoundError('兑换记录不存在或无权操作');
+    const r = rec.rows[0];
+    if (r.status !== 'pending') throw new ValidationError('该兑换申请已处理过');
+
+    await pool.query(
+      `UPDATE reward_redemptions SET status = 'rejected', completed_at = NOW() WHERE id = $1`,
+      [redemptionId]
+    );
+
+    // 通知孩子
+    try {
+      await notifyChild(r.child_id, 'reward', `「${r.title}」兑换申请未通过`, redemptionId);
+    } catch (notifErr) {
+      console.error('[notify] 兑换拒绝通知失败:', notifErr.message);
+    }
+
+    // 审计日志
+    const actor = req.user;
+    await logAudit(actor.id, actor.nickname || actor.username, 'reject', 'reward', redemptionId,
+      `拒绝兑换申请「${r.title}」`);
+
+    res.json({ success: true, data: { id: redemptionId, status: 'rejected' } });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
  * 家长标记兑换完成/取消
  * body: { status: 'done' | 'cancelled' }
  */
@@ -244,4 +353,6 @@ export default {
   redeemReward,
   getRedemptions,
   completeRedemption,
+  approveRedemption,
+  rejectRedemption,
 };

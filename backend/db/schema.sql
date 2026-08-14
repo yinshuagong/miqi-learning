@@ -332,14 +332,15 @@ CREATE TABLE reward_items (
 
 -- ----------------------------------------------------------------------------
 -- 20. reward_redemptions - 兑换记录
---    status: pending(待兑现) / done(已兑现) / cancelled(已取消)
+--    status: pending(待审核) / approved(已通过,已扣积分) / rejected(已拒绝)
+--            done(已兑现) / cancelled(已取消)
 -- ----------------------------------------------------------------------------
 CREATE TABLE reward_redemptions (
     id            SERIAL PRIMARY KEY,
     child_id      INT REFERENCES users(id) ON DELETE CASCADE,
     reward_id     INT REFERENCES reward_items(id) ON DELETE CASCADE,
     points_spent  INT NOT NULL,
-    status        VARCHAR(10) DEFAULT 'pending' CHECK (status IN ('pending', 'done', 'cancelled')),
+    status        VARCHAR(10) DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'done', 'cancelled')),
     redeemed_at   TIMESTAMP DEFAULT NOW(),
     completed_at  TIMESTAMP
 );
