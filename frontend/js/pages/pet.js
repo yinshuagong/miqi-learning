@@ -531,7 +531,7 @@
       <div class="reward-card" data-id="${r.id}">
         <div class="reward-icon">${r.icon || '🎁'}</div>
         <div class="reward-title">${escapeHtml(r.title)}</div>
-        ${r.description ? `<div class="reward-desc">${escapeHtml(r.description)}</div>` : ''}
+        <div class="reward-desc">${r.description ? escapeHtml(r.description) : ''}</div>
         <div class="reward-points">⭐ ${r.points} 积分</div>
         ${isParent
           ? `<div class="reward-actions">
