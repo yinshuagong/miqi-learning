@@ -75,31 +75,9 @@
         返回选择科目
       </button>
 
-      <h2 class="dp-stage-title">选择难度等级</h2>
-      <div class="difficulty-grid">
-        <!-- 基础难度 -->
-        <button class="difficulty-card diff-easy" data-difficulty="easy">
-          <div class="difficulty-icon">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#7DDBA8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"/>
-              <path d="M8 12l3 3 5-6"/>
-            </svg>
-          </div>
-          <h3>基础</h3>
-          <p>巩固知识点，打好基础</p>
-          <div class="difficulty-badge">推荐新手</div>
-        </button>
-        <!-- 挑战难度 -->
-        <button class="difficulty-card diff-hard" data-difficulty="hard">
-          <div class="difficulty-icon">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#FF8A65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
-            </svg>
-          </div>
-          <h3>挑战</h3>
-          <p>提升能力，勇攀高峰</p>
-          <div class="difficulty-badge diff-hard-badge">高手进阶</div>
-        </button>
+      <h2 class="dp-stage-title">选择学习单元</h2>
+      <div id="unitGrid">
+        <!-- 单元卡片由 JS 渲染（按上下册分组） -->
       </div>
     </section>
 

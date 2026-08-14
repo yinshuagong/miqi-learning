@@ -60,7 +60,7 @@
      ============================================================ */
   const state = {
     selectedSubject: null,    // 当前选中科目对象
-    selectedDifficulty: null, // 当前难度：'easy' | 'hard'
+    selectedUnit: null,       // 当前选中单元（人教版单元 topic_id）
     questions: [],            // 题目列表
     currentIndex: 0,          // 当前题目索引
     score: 0,                 // 已得分数
@@ -156,42 +156,86 @@
     // 新科目 = 全新会话，清空已答记录
     state.seenQuestionIds = [];
     showStage('difficulty');
+    loadUnits();
   }
 
   /* ============================================================
-     阶段2：难度选择
+     阶段2：单元选择（人教版教材单元）
      ============================================================ */
 
+  /** 加载当前科目+孩子年级的单元列表并渲染（按上下册分组） */
+  async function loadUnits() {
+    const grid = document.getElementById('unitGrid');
+    if (!grid) return;
+    grid.innerHTML = '<div style="text-align:center;color:#999;padding:30px 0;">加载单元中...</div>';
+    try {
+      const gradeLevel = (window.auth && auth.getUser && auth.getUser()) ? auth.getUser().grade_level : null;
+      const params = { subject_id: state.selectedSubject.id };
+      if (gradeLevel) params.grade_level = gradeLevel;
+      let res = await api.get('/questions/topics', params);
+      let topics = (res && (res.topics || res.data?.topics)) || [];
+      // 该年级暂无单元 → 降级为不限年级（显示该科目全部单元）
+      if (!topics.length && gradeLevel) {
+        res = await api.get('/questions/topics', { subject_id: state.selectedSubject.id });
+        topics = (res && (res.topics || res.data?.topics)) || [];
+      }
+      // 按 id 去重（防止数据重复导致单元重复显示）
+      const seenIds = new Set();
+      topics = topics.filter((t) => {
+        if (seenIds.has(t.id)) return false;
+        seenIds.add(t.id);
+        return true;
+      });
+      if (!topics.length) {
+        grid.innerHTML = '<div style="text-align:center;color:#999;padding:30px 0;">暂无可练习的单元</div>';
+        return;
+      }
+      const upper = topics.filter((t) => t.semester === 1);
+      const lower = topics.filter((t) => t.semester === 2);
+      const renderGroup = (title, list) => {
+        if (!list.length) return '';
+        return `
+          <div style="font-size:13px;color:#666;font-weight:700;margin:12px 4px 8px;">${title}</div>
+          <div class="difficulty-grid">
+            ${list.map((t) => `
+              <button class="difficulty-card" data-topic-id="${t.id}" style="cursor:pointer;text-align:left;">
+                <div style="font-size:15px;font-weight:700;color:#2D3A4B;">第${t.unit_no}单元</div>
+                <div style="font-size:13px;color:#666;margin-top:4px;line-height:1.4;">${esc(t.name)}</div>
+              </button>
+            `).join('')}
+          </div>`;
+      };
+      grid.innerHTML = renderGroup('📗 上册', upper) + renderGroup('📘 下册', lower);
+      grid.querySelectorAll('[data-topic-id]').forEach((btn) => {
+        btn.addEventListener('click', () => selectUnit(parseInt(btn.dataset.topicId, 10)));
+      });
+    } catch (e) {
+      grid.innerHTML = '<div style="text-align:center;color:#E53935;padding:30px 0;">加载单元失败，请重试</div>';
+    }
+  }
+
   /**
-   * 选择难度，开始加载题目
-   * @param {string} difficulty - 'easy' | 'hard'
+   * 选择单元，开始加载题目
+   * @param {number} topicId - 单元 ID
    */
-  async function selectDifficulty(difficulty) {
-    state.selectedDifficulty = difficulty;
+  async function selectUnit(topicId) {
+    state.selectedUnit = topicId;
     showStage('quiz');
 
     // 显示骨架屏
     renderQuizSkeleton();
 
     try {
-      // 调用后端获取题目
-      // GET /api/questions?subject_id=&difficulty=&limit=10&random=true
-      // 注意：前端难度文案 easy/hard 对应后端枚举 basic/challenge
-      const API_DIFFICULTY = { easy: 'basic', hard: 'challenge' };
-      const apiDifficulty = API_DIFFICULTY[difficulty] || difficulty;
+      // GET /api/questions?subject_id=&topic_id=&limit=10&random=true
       const params = {
         subject_id: state.selectedSubject.id,
-        difficulty: apiDifficulty,
+        topic_id: topicId,
         limit: 10,
         random: true,
         // 只出可答题题型（选择题/填空题/判断题），排除连线/阅读理解
         types: 'single_choice,fill_blank,true_false',
       };
-      // 按孩子年级出题（未设置年级则不限）
-      const gradeLevel = (window.auth && auth.getUser && auth.getUser()) ? auth.getUser().grade_level : null;
-      if (gradeLevel) {
-        params.grade_level = gradeLevel;
-      }
+      // 已选具体单元，不按年级过滤（单元题目已确定）
       // 换组时排除本组会话已答过的题，避免重复出题/重复提交400
       if (state.seenQuestionIds.length > 0) {
         params.exclude_ids = state.seenQuestionIds.join(',');
@@ -227,7 +271,7 @@
       // 渲染第一题
       renderQuestion();
     } catch (error) {
-      showQuizError(error, () => selectDifficulty(difficulty));
+      showQuizError(error, () => selectUnit(topicId));
     }
   }
 
@@ -694,7 +738,7 @@
             <line x1="19" y1="12" x2="5" y2="12"/>
             <polyline points="12 19 5 12 12 5"/>
           </svg>
-          返回选择难度
+          返回选择单元
         </button>
         <div class="quiz-progress-wrapper">
           <div class="quiz-progress-info">
@@ -713,7 +757,7 @@
       el.quizScoreText = document.getElementById('quizScoreText');
       el.quizProgressBar = document.getElementById('quizProgressBar');
       document.getElementById('backToDifficulty2').addEventListener('click', () => showStage('difficulty'));
-      selectDifficulty(state.selectedDifficulty);
+      selectUnit(state.selectedUnit);
     });
 
     document.getElementById('changeSubjectBtn').addEventListener('click', () => {
@@ -745,7 +789,7 @@
           <line x1="19" y1="12" x2="5" y2="12"/>
           <polyline points="12 19 5 12 12 5"/>
         </svg>
-        返回选择难度
+        返回选择单元
       </button>
       <div class="quiz-progress-wrapper">
         <div class="quiz-progress-info">
@@ -793,13 +837,7 @@
       showStage('difficulty');
     });
 
-    // 难度选择按钮
-    document.querySelectorAll('.difficulty-card').forEach((card) => {
-      card.addEventListener('click', () => {
-        const difficulty = card.dataset.difficulty;
-        selectDifficulty(difficulty);
-      });
-    });
+    // 返回科目按钮
   }
 
   // DOM 加载完成后初始化
