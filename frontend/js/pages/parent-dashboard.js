@@ -376,6 +376,7 @@
     const questionCount = r.question_count ?? r.total_questions ?? r.questions_answered ?? 0;
     const correctRate = r.correct_rate ?? r.accuracy ?? 0;
     const points = r.points_earned ?? r.points ?? 0;
+    const totalPoints = r.total_points ?? points; // 剩余总积分
     // 今日积分来源明细（任务/习惯等）
     const bySource = r.points_by_source || {};
     const taskPts = bySource.task || 0;
@@ -392,16 +393,19 @@
       { icon: '✅', value: correctRate, unit: '%', label: '正确率', color: 'orange' },
       {
         icon: '⭐',
-        value: points,
+        value: totalPoints,
         unit: '分',
-        label: '获得积分',
+        label: '剩余积分',
         color: 'purple',
-        detail: detailParts.length ? `<div style="font-size:10px;color:#9575CD;margin-top:2px;">${detailParts.join(' · ')}</div>` : '',
+        clickable: true, // 可点击查看积分增减明细
+        detail: detailParts.length
+          ? `<div style="font-size:10px;color:#9575CD;margin-top:2px;">今日获得 ${points} 分（${detailParts.join(' · ')}）</div>`
+          : `<div style="font-size:10px;color:#9575CD;margin-top:2px;">今日获得 0 分</div>`,
       },
     ];
 
     $('#statsGrid').innerHTML = cards.map((c) => `
-      <div class="stat-card ${c.color}">
+      <div class="stat-card ${c.color}" ${c.clickable ? 'style="cursor:pointer;" onclick="location.href=\'points.html\'" title="点击查看积分增减明细"' : ''}>
         <div class="stat-icon">${c.icon}</div>
         <div class="stat-value">${c.value}<span class="stat-unit">${c.unit}</span></div>
         <div class="stat-label">${c.label}</div>

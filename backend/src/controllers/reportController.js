@@ -140,6 +140,13 @@ const aggregateDailyData = async (childId, date) => {
   const taskPoints = taskResult.rows[0].task_points || 0;
   const habitsChecked = habitResult.rows[0].habits_checked || 0;
 
+  // 5. 当前总积分（剩余积分）
+  const userRes = await pool.query(
+    'SELECT points FROM users WHERE id = $1',
+    [childId]
+  );
+  const totalPoints = userRes.rows[0]?.points ?? 0;
+
   // 估算学习时长：答题数 * 每题分钟数
   const studyMinutes = questionsAnswered * MINUTES_PER_QUESTION;
 
@@ -154,6 +161,7 @@ const aggregateDailyData = async (childId, date) => {
       : 0,
     points_earned: pointsEarned,
     points_by_source: pointsBySource, // 今日积分来源明细（task/habit/answer/other...）
+    total_points: totalPoints,        // 当前剩余总积分
     tasks_completed: tasksCompleted,
     habits_checked: habitsChecked,
   };
