@@ -342,20 +342,12 @@ export const markMastered = async (req, res, next) => {
       throw new ValidationError('该错题已标记为掌握', 'ALREADY_MASTERED');
     }
 
-    // 更新为已掌握，掌握等级设为最高
+    // 更新为已掌握，掌握等级设为最高（不发放积分）
     await client.query(
       `UPDATE wrong_questions
        SET is_mastered = true, mastery_level = $1, next_review_date = NULL, updated_at = NOW()
        WHERE id = $2`,
       [getMaxMasteryLevel(), wrongQuestionId]
-    );
-
-    // 发放积分奖励
-    const totalPoints = await awardPoints(
-      childId,
-      REVIEW_REWARD_POINTS,
-      `错题掌握: ${wrongQuestionId}`,
-      client
     );
 
     await client.query('COMMIT');
@@ -364,8 +356,8 @@ export const markMastered = async (req, res, next) => {
       success: true,
       data: {
         message: '恭喜！该错题已标记为掌握',
-        points_earned: REVIEW_REWARD_POINTS,
-        total_points: totalPoints,
+        points_earned: 0,
+        total_points: null,
       },
     });
   } catch (err) {
@@ -478,6 +470,7 @@ export const reviewWrongQuestion = async (req, res, next) => {
 
     let nextReviewDate;
     let isNowMastered = false;
+    // 错题订正不发放积分（仅推进复习进度）
     let pointsEarned = 0;
 
     if (isCorrect) {
@@ -499,8 +492,6 @@ export const reviewWrongQuestion = async (req, res, next) => {
            WHERE id = $3`,
           [newReviewCount, getMaxMasteryLevel(), wrongQuestionId]
         );
-
-        pointsEarned = REVIEW_REWARD_POINTS;
       } else {
         // 更新复习次数和下次复习日期
         await client.query(
@@ -509,13 +500,6 @@ export const reviewWrongQuestion = async (req, res, next) => {
            WHERE id = $4`,
           [newReviewCount, nextReviewDate, newReviewCount, wrongQuestionId]
         );
-
-        // 每次正确订正都奖励少量积分
-        pointsEarned = REVIEW_REWARD_POINTS;
-      }
-
-      if (pointsEarned > 0) {
-        await awardPoints(childId, pointsEarned, `错题订正正确: ${wrongQuestionId}`, client);
       }
     } else {
       // 4. 回答错误：重置到第一步，明天重新复习
