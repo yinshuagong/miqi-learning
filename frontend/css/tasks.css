@@ -197,10 +197,28 @@
   border-color: var(--color-primary-green);
 }
 
-/* 已勾选状态 */
+/* 已勾选状态（全部完成） */
 .task-checkbox.checked {
   background-color: var(--color-primary-green);
   border-color: var(--color-primary-green);
+}
+
+/* 部分完成状态（进行中：今日完成次数 < 每日上限） */
+.task-checkbox.partial {
+  border-color: #FFB74D;
+  background: #FFF8E1;
+  position: relative;
+}
+.task-checkbox.partial::after {
+  content: '';
+  position: absolute;
+  left: 25%;
+  right: 25%;
+  top: 50%;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: #FF9800;
 }
 
 .task-checkbox.checked::after {
