@@ -319,7 +319,38 @@ const getPetStatus = async (childId) => {
      WHERE child_id = $1`,
     [childId]
   );
-  return result.rows.length > 0 ? result.rows[0] : null;
+  return result.rows[0] || null;
+};
+
+/**
+ * 获取本周积分统计（周一起，按来源分组）
+ * 来源：task=任务 habit=习惯 answer=答题 shop=商城消费 reward=奖励 food=宠物食物 other=其他
+ * @param {number} childId - 儿童 ID
+ * @returns {Promise<{by_source: object, total: number}>}
+ */
+const getPointsSummary = async (childId) => {
+  // 本周一（本地日期）
+  const now = new Date();
+  const day = now.getDay(); // 0=周日
+  const diff = day === 0 ? 6 : day - 1;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - diff);
+  const mondayStr = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
+
+  const result = await pool.query(
+    `SELECT source_type, COALESCE(SUM(change_amount), 0)::int AS total
+     FROM point_ledger
+     WHERE child_id = $1 AND created_at::date >= $2
+     GROUP BY source_type`,
+    [childId, mondayStr]
+  );
+  const bySource = {};
+  let total = 0;
+  for (const row of result.rows) {
+    bySource[row.source_type] = row.total;
+    total += row.total;
+  }
+  return { by_source: bySource, total };
 };
 
 /**
@@ -380,13 +411,14 @@ export const getWeeklyReport = async (req, res, next) => {
     );
     dailyReports.push(...(await Promise.all(reportPromises)));
 
-    // 并发获取错题统计、薄弱知识点、习惯连续天数、宠物状态
-    const [wrongQuestionStats, weakTopics, habitStreaks, petStatus] =
+    // 并发获取错题统计、薄弱知识点、习惯连续天数、宠物状态、本周积分
+    const [wrongQuestionStats, weakTopics, habitStreaks, petStatus, pointsSummary] =
       await Promise.all([
         getWrongQuestionStats(childId),
         getWeakTopics(childId),
         getHabitStreaks(childId),
         getPetStatus(childId),
+        getPointsSummary(childId),
       ]);
 
     return res.json({
@@ -397,6 +429,7 @@ export const getWeeklyReport = async (req, res, next) => {
         weak_topics: weakTopics,
         habit_streaks: habitStreaks,
         pet_status: petStatus,
+        points_summary: pointsSummary,
       },
     });
   } catch (err) {

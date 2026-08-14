@@ -22,6 +22,7 @@
     subject_id: '',     // 科目：'' | 'chinese' | 'math' | 'english'
     is_mastered: '',    // 掌握状态：'' | 'mastered' | 'unmastered'
     due_only: false,    // 仅看到期
+    child_id: '',       // 孩子：'' = 全部
   };
 
   /** 缓存错题列表 */
@@ -49,6 +50,9 @@
 
     // 渲染导航栏
     renderNav();
+
+    // 加载孩子列表（顶部筛选 + 新增弹窗共用）
+    loadChildrenIntoSelect();
 
     // 家长才显示新增按钮
     if (auth.isParent()) {
@@ -113,6 +117,7 @@
       if (filters.subject_id) params.subject_id = filters.subject_id;
       if (filters.is_mastered) params.is_mastered = filters.is_mastered;
       if (filters.due_only) params.due_only = 'true';
+      if (filters.child_id) params.child_id = filters.child_id;
 
       const res = await api.get('/wrong-questions', params);
       // 兼容返回结构 {list} 或 {data} 或数组
@@ -419,15 +424,38 @@
   async function loadChildrenIntoSelect() {
     try {
       const res = await api.get('/auth/children');
-      const children = Array.isArray(res) ? res : (res.list || res.data || []);
+      const children = Array.isArray(res) ? res : (res.list || res.data || res.children || []);
+      // 孩子筛选下拉（顶部）
+      const filterSel = document.getElementById('childFilter');
+      if (filterSel) {
+        const user = auth.getUser && auth.getUser();
+        filterSel.innerHTML = '<option value="">全部孩子</option>'; // 防重复填充
+        if (user && user.role === 'parent') {
+          children.forEach((c) => {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.textContent = c.nickname || c.username || `儿童${c.id}`;
+            filterSel.appendChild(opt);
+          });
+          filterSel.addEventListener('change', () => {
+            filters.child_id = filterSel.value;
+            loadList();
+          });
+        } else {
+          filterSel.parentElement.style.display = 'none'; // 儿童不显示孩子筛选
+        }
+      }
+      // 新增错题弹窗的孩子选择
       const sel = document.getElementById('addChildId');
-      if (!sel) return;
-      children.forEach((c) => {
-        const opt = document.createElement('option');
-        opt.value = c.id;
-        opt.textContent = c.nickname || c.username || `儿童${c.id}`;
-        sel.appendChild(opt);
-      });
+      if (sel) {
+        sel.innerHTML = ''; // 防重复填充
+        children.forEach((c) => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = c.nickname || c.username || `儿童${c.id}`;
+          sel.appendChild(opt);
+        });
+      }
     } catch (e) {
       console.warn('加载儿童列表失败:', e);
     }

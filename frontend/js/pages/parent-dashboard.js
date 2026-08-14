@@ -298,6 +298,7 @@
       weeklyReport = res.report || res.data || res;
       renderWeeklyChart();
       // 错题/薄弱/习惯/宠物数据来自 weekly 接口，加载完成后统一渲染
+      renderPointsBreakdown();
       renderSubjectChart();
       renderWeakList();
       renderHabitInfo();
@@ -330,6 +331,41 @@
         <div class="stat-label">${c.label}</div>
       </div>
     `).join('');
+  }
+
+  // ---------- 渲染本周积分来源 ----------
+  function renderPointsBreakdown() {
+    const r = weeklyReport || {};
+    const ps = r.points_summary || {};
+    const bySource = ps.by_source || {};
+    const total = ps.total ?? 0;
+    const container = $('#pointsBreakdown');
+    if (!container) return;
+    const SOURCE_LABELS = {
+      task: { label: '任务', icon: '📋' },
+      habit: { label: '习惯', icon: '🔥' },
+      answer: { label: '答题', icon: '✏️' },
+      shop: { label: '商城消费', icon: '🛍️' },
+      reward: { label: '奖励', icon: '🎁' },
+      food: { label: '宠物食物', icon: '🍖' },
+      other: { label: '其他', icon: '⭐' },
+    };
+    const items = Object.entries(SOURCE_LABELS).filter(([k]) => bySource[k]);
+    if (!items.length) {
+      container.innerHTML = '<div style="margin-top:12px;padding-top:10px;border-top:1px dashed #EEE;font-size:12px;color:#999;">本周暂无积分记录</div>';
+      return;
+    }
+    container.innerHTML = `
+      <div style="margin-top:12px;padding-top:10px;border-top:1px dashed #EEE;">
+        <div style="font-size:13px;font-weight:700;color:#666;margin-bottom:8px;">本周积分来源 <span style="color:#FF9800;font-weight:700;">共 ${total} 分</span></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${items.map(([k, v]) => `
+            <span style="background:#FFF8E1;border-radius:8px;padding:3px 10px;font-size:12px;color:#8D6E63;">
+              ${v.icon} ${v.label} <b style="color:#FF9800;">${bySource[k]}</b>
+            </span>
+          `).join('')}
+        </div>
+      </div>`;
   }
 
   // ---------- 渲染每周柱状图 ----------
@@ -440,10 +476,19 @@
   function renderHabitInfo() {
     const r = weeklyReport || dailyReport || {};
     const habit = r.habit || r.habits || {};
-    const streak = habit.streak ?? habit.continuous_days ?? r.habit_streak ?? 0;
+    // 连续打卡天数：优先读 habit_streaks 数组（后端 weekly 返回），取最大连续天数
+    let streak = habit.streak ?? habit.continuous_days ?? r.habit_streak ?? 0;
+    const habitStreaks = r.habit_streaks || [];
+    if (Array.isArray(habitStreaks) && habitStreaks.length) {
+      streak = Math.max(...habitStreaks.map((h) => h.streak_days || 0));
+    }
     // 最近 7 天打卡情况：[true, false, true, ...]
     const recentDays = habit.recent_7_days || habit.recent_days || r.habit_recent || [];
     const container = $('#habitInfo');
+
+    // 本周习惯获得积分（points_summary.by_source.habit）
+    const pointsSummary = r.points_summary || {};
+    const habitPoints = (pointsSummary.by_source && pointsSummary.by_source.habit) || 0;
 
     // 如果没有最近打卡数据，生成 7 个占位
     const days = recentDays.length ? recentDays.slice(-7) : new Array(7).fill(false);
@@ -459,6 +504,7 @@
         <div class="habit-streak-label">连续打卡天数</div>
       </div>
       <div class="habit-days">${daysHtml}</div>
+      <div style="margin-top:10px;font-size:12px;color:#666;">本周习惯获得：<span style="color:#FF9800;font-weight:700;">⭐ ${habitPoints} 分</span></div>
     `;
   }
 

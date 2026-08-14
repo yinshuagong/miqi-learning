@@ -105,7 +105,7 @@ const checkAnswer = (submittedAnswer, correctAnswer, type, options = []) => {
 export const getWrongQuestions = async (req, res, next) => {
   try {
     const { role, id: userId } = req.user;
-    const { subject_id, is_mastered, due_only } = req.query;
+    const { subject_id, is_mastered, due_only, child_id } = req.query;
 
     // 默认只看未掌握的错题，显式传 true 时看已掌握的
     const showMastered = is_mastered === 'true' || is_mastered === true;
@@ -121,12 +121,22 @@ export const getWrongQuestions = async (req, res, next) => {
       params.push(userId);
       paramIndex += 1;
     } else {
-      // 家长：看所有绑定儿童的错题
-      conditions.push(`wq.child_id IN (
-        SELECT child_id FROM parent_children WHERE parent_id = $${paramIndex}
-      )`);
-      params.push(userId);
-      paramIndex += 1;
+      // 家长：看所有绑定儿童的错题；传 child_id 时只看该儿童
+      if (child_id !== undefined) {
+        const cid = parseInt(child_id, 10);
+        if (Number.isNaN(cid) || cid <= 0) {
+          throw new ValidationError('child_id 必须为正整数', 'INVALID_CHILD_ID');
+        }
+        conditions.push(`wq.child_id = $${paramIndex}`);
+        params.push(cid);
+        paramIndex += 1;
+      } else {
+        conditions.push(`wq.child_id IN (
+          SELECT child_id FROM parent_children WHERE parent_id = $${paramIndex}
+        )`);
+        params.push(userId);
+        paramIndex += 1;
+      }
     }
 
     // 按掌握状态筛选
