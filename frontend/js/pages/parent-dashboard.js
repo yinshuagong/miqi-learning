@@ -315,13 +315,29 @@
     const studyTime = r.study_time ?? r.study_minutes ?? r.duration ?? 0;
     const questionCount = r.question_count ?? r.total_questions ?? r.questions_answered ?? 0;
     const correctRate = r.correct_rate ?? r.accuracy ?? 0;
-    const points = r.points ?? r.points_earned ?? 0;
+    const points = r.points_earned ?? r.points ?? 0;
+    // 今日积分来源明细（任务/习惯等）
+    const bySource = r.points_by_source || {};
+    const taskPts = bySource.task || 0;
+    const habitPts = bySource.habit || 0;
+    const otherPts = points - taskPts - habitPts;
+    const detailParts = [];
+    if (taskPts) detailParts.push(`任务${taskPts}`);
+    if (habitPts) detailParts.push(`习惯${habitPts}`);
+    if (otherPts) detailParts.push(`其他${otherPts}`);
 
     const cards = [
       { icon: '⏱️', value: studyTime, unit: '分钟', label: '今日学习时长', color: 'blue' },
       { icon: '✏️', value: questionCount, unit: '题', label: '今日答题数', color: 'green' },
       { icon: '✅', value: correctRate, unit: '%', label: '正确率', color: 'orange' },
-      { icon: '⭐', value: points, unit: '分', label: '获得积分', color: 'purple' },
+      {
+        icon: '⭐',
+        value: points,
+        unit: '分',
+        label: '获得积分',
+        color: 'purple',
+        detail: detailParts.length ? `<div style="font-size:10px;color:#9575CD;margin-top:2px;">${detailParts.join(' · ')}</div>` : '',
+      },
     ];
 
     $('#statsGrid').innerHTML = cards.map((c) => `
@@ -329,6 +345,7 @@
         <div class="stat-icon">${c.icon}</div>
         <div class="stat-value">${c.value}<span class="stat-unit">${c.unit}</span></div>
         <div class="stat-label">${c.label}</div>
+        ${c.detail || ''}
       </div>
     `).join('');
   }

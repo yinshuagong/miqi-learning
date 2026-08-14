@@ -117,6 +117,23 @@ const aggregateDailyData = async (childId, date) => {
     [childId, date]
   );
 
+  // 4. 今日实际获得积分：积分流水（ledger）当天收入（审核通过的任务/习惯加分等，按来源分组）
+  const pointsResult = await pool.query(
+    `SELECT source_type, COALESCE(SUM(change_amount), 0)::int AS total
+     FROM point_ledger
+     WHERE child_id = $1
+       AND created_at::date = $2
+       AND change_amount > 0
+     GROUP BY source_type`,
+    [childId, date]
+  );
+  const pointsBySource = {};
+  let pointsEarned = 0;
+  for (const row of pointsResult.rows) {
+    pointsBySource[row.source_type] = row.total;
+    pointsEarned += row.total;
+  }
+
   const questionsAnswered = attemptResult.rows[0].questions_answered || 0;
   const correctCount = attemptResult.rows[0].correct_count || 0;
   const tasksCompleted = taskResult.rows[0].tasks_completed || 0;
@@ -125,8 +142,6 @@ const aggregateDailyData = async (childId, date) => {
 
   // 估算学习时长：答题数 * 每题分钟数
   const studyMinutes = questionsAnswered * MINUTES_PER_QUESTION;
-  // 估算获得积分：任务积分 + 正确答题积分
-  const pointsEarned = taskPoints + correctCount * POINTS_PER_CORRECT;
 
   return {
     child_id: childId,
@@ -138,6 +153,7 @@ const aggregateDailyData = async (childId, date) => {
       ? Number(((correctCount / questionsAnswered) * 100).toFixed(1))
       : 0,
     points_earned: pointsEarned,
+    points_by_source: pointsBySource, // 今日积分来源明细（task/habit/answer/other...）
     tasks_completed: tasksCompleted,
     habits_checked: habitsChecked,
   };
