@@ -194,13 +194,14 @@
       const lower = topics.filter((t) => t.semester === 2);
       const renderGroup = (title, list) => {
         if (!list.length) return '';
+        const palette = ['#EAF6FE', '#E8F7EE', '#FFF4E5', '#F3EAFE'];
         return `
           <div style="font-size:13px;color:#666;font-weight:700;margin:12px 4px 8px;">${title}</div>
           <div class="difficulty-grid">
-            ${list.map((t) => `
-              <button class="difficulty-card" data-topic-id="${t.id}" style="cursor:pointer;text-align:left;">
+            ${list.map((t, i) => `
+              <button class="difficulty-card" data-topic-id="${t.id}" style="cursor:pointer;text-align:left;background:${palette[i % palette.length]};border:1.5px solid #E0E0E0;border-radius:12px;padding:12px;">
                 <div style="font-size:15px;font-weight:700;color:#2D3A4B;">第${t.unit_no}单元</div>
-                <div style="font-size:13px;color:#666;margin-top:4px;line-height:1.4;">${esc(t.name)}</div>
+                <div style="font-size:13px;color:#555;margin-top:4px;line-height:1.4;">${esc(t.name)}</div>
               </button>
             `).join('')}
           </div>`;

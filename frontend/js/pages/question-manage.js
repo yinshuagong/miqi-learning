@@ -60,9 +60,10 @@
       const res = await api.get('/questions/topics', params);
       const topics = (res && (res.topics || res.data?.topics)) || [];
       const sel = $('#filterTopic');
+      const current = sel.value; // 保留当前选中
       sel.innerHTML = '<option value="">全部单元</option>' + topics.map((t) => {
         const label = t.unit_no ? `第${t.unit_no}单元·${t.name}` : t.name;
-        return `<option value="${t.id}">${label}</option>`;
+        return `<option value="${t.id}" ${String(t.id) === current ? 'selected' : ''}>${label}</option>`;
       }).join('');
     } catch (e) {
       console.error('加载单元失败', e);
