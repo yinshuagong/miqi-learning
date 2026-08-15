@@ -134,9 +134,10 @@
     const user = auth.getUser();
     const isParent = user && user.role === 'parent';
     try {
+      panelEl.innerHTML = ''; // 清空旧记录（表单在 panelEl 外，不受影响）
       if (isParent) {
-        // 家长：先渲染扣除表单
-        try { await renderDeductForm(panelEl); } catch (e) { console.warn('表单渲染失败', e); }
+        // 家长：显示静态表单并填充孩子下拉
+        try { await renderDeductForm(); } catch (e) { console.warn('表单渲染失败', e); }
         panelEl.insertAdjacentHTML('beforeend', '<div style="font-weight:700;font-size:14px;margin:10px 0 6px;">📋 扣除记录</div>');
       } else {
         panelEl.innerHTML = '<p style="color:#999;font-size:12px;margin:0 0 10px;">这里显示家长扣除你积分的记录</p>';
@@ -172,36 +173,32 @@
     }
   }
 
-  /** 家长：渲染扣积分表单（孩子选择 + 积分 + 原因 + 扣除按钮） */
-  async function renderDeductForm(container) {
+  /** 家长：填充静态扣积分表单（孩子下拉选项），不动态创建 input（WebView IME 兼容） */
+  async function renderDeductForm() {
     const user = auth.getUser();
     if (!user || user.role !== 'parent') return;
+    const wrap = document.getElementById('ddFormWrap');
+    if (!wrap) return;
+    wrap.style.display = 'block';
     const res = await api.get('/auth/children');
     const children = Array.isArray(res) ? res : (res.list || res.data || res.children || []);
-    container.innerHTML = `
-      <div style="background:#FFF8F3;border:1.5px solid #FFE0CC;border-radius:12px;padding:12px;margin-bottom:12px;">
-        <div style="font-weight:700;font-size:14px;margin-bottom:8px;">🔽 扣除孩子积分</div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-          <select id="ddChildSel" style="flex:1;min-width:120px;padding:8px 10px;border:1.5px solid #E0E0E0;border-radius:10px;font-size:13px;background:#fff;">
-            ${children.map((c) => `<option value="${c.id}">${escapeHtml(c.nickname || c.username || '孩子')}（${c.points ?? '?'}分）</option>`).join('')}
-          </select>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-          <input id="ddPointsInput" type="number" min="1" max="10000" placeholder="扣除积分数" style="flex:1;min-width:100px;padding:8px 10px;border:1.5px solid #E0E0E0;border-radius:10px;font-size:13px;">
-          <button id="ddDeductBtn" class="btn-danger" style="padding:8px 16px;border-radius:10px;font-weight:700;white-space:nowrap;">扣除积分</button>
-        </div>
-        <input id="ddReasonInput" type="text" placeholder="扣除原因（如：不按时完成作业）" maxlength="100" autocomplete="off" inputmode="text" style="width:100%;padding:8px 10px;border:1.5px solid #E0E0E0;border-radius:10px;font-size:13px;box-sizing:border-box;">
-      </div>`;
-    const btn = container.querySelector('#ddDeductBtn');
-    if (btn) btn.addEventListener('click', () => doDeduct(container));
+    const sel = document.getElementById('ddChildSel');
+    if (sel) {
+      sel.innerHTML = children.map((c) => `<option value="${c.id}">${escapeHtml(c.nickname || c.username || '孩子')}（${c.points ?? '?'}分）</option>`).join('');
+    }
+    const btn = document.getElementById('ddDeductBtn');
+    if (btn && !btn.dataset.bound) {
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', doDeduct);
+    }
   }
 
   /** 家长：执行扣除 */
-  async function doDeduct(container) {
+  async function doDeduct() {
     try {
-      const childId = parseInt(container.querySelector('#ddChildSel').value, 10);
-      const points = parseInt(container.querySelector('#ddPointsInput').value, 10);
-      const reason = container.querySelector('#ddReasonInput').value.trim();
+      const childId = parseInt(document.getElementById('ddChildSel').value, 10);
+      const points = parseInt(document.getElementById('ddPointsInput').value, 10);
+      const reason = document.getElementById('ddReasonInput').value.trim();
       if (!childId) return showToast('请选择孩子', 'error');
       if (!points || points <= 0) return showToast('请输入正确的扣除积分', 'error');
       const confirmed = await new Promise((resolve) => {
