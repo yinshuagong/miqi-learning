@@ -47,6 +47,7 @@ const CHILD_NAV_ITEMS = [
   { id: 'mistakes', label: '错题本', icon: NAV_ICONS.mistakes, page: 'wrong-questions.html' },
   { id: 'pet', label: '我的宠物', icon: NAV_ICONS.pet, page: 'pet.html' },
   { id: 'points', label: '积分', icon: NAV_ICONS.star, page: 'points.html' },
+  { id: 'pointsDeduct', label: '积分扣除', icon: '➖', page: 'points-deduct.html' },
 ];
 
 /**

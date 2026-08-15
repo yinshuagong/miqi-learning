@@ -103,6 +103,7 @@
           <div class="tab active" data-tab="shop">🛒 商城</div>
           <div class="tab" data-tab="wardrobe">👗 装扮栏</div>
           <div class="tab" data-tab="rewards">🎁 积分兑换</div>
+          <div class="tab" data-tab="deduct">➖ 积分扣除</div>
         </div>
 
         <!-- 商城 -->
@@ -129,6 +130,12 @@
             <!-- 奖励卡片由 JS 渲染 -->
           </div>
           <div class="reward-redemptions hidden" id="redemptionList" style="margin-top:14px;"></div>
+        </div>
+
+        <!-- 积分扣除（儿童：查看被扣记录） -->
+        <div class="tab-panel hidden" id="panelDeduct">
+          <p style="color:#999;font-size:12px;margin:0 0 10px;">这里显示家长扣除你积分的记录</p>
+          <div id="deductList"><div style="text-align:center;color:#999;padding:30px 0;">加载中...</div></div>
         </div>
       </section>
     </div>

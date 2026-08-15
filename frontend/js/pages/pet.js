@@ -113,8 +113,40 @@
     $('#panelShop').classList.toggle('hidden', name !== 'shop');
     $('#panelWardrobe').classList.toggle('hidden', name !== 'wardrobe');
     $('#panelRewards').classList.toggle('hidden', name !== 'rewards');
+    $('#panelDeduct').classList.toggle('hidden', name !== 'deduct');
     if (name === 'wardrobe') renderWardrobe();
     if (name === 'rewards') loadRewards();
+    if (name === 'deduct') loadDeductRecords();
+  }
+
+  /** 加载积分扣除记录（儿童查看自己被扣记录） */
+  async function loadDeductRecords() {
+    const listEl = $('#deductList');
+    try {
+      const res = await api.get('/points/deduct-records');
+      const records = res?.records || res?.data?.records || [];
+      if (!records.length) {
+        listEl.innerHTML = '<div style="text-align:center;color:#999;padding:30px 0;">暂无扣除记录</div>';
+        return;
+      }
+      listEl.innerHTML = records.map((r) => {
+        const reverted = r.status === 'reverted';
+        return `
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #F5F5F5;">
+            <span style="font-size:18px;flex-shrink:0;">${reverted ? '↩️' : '➖'}</span>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:13px;color:#333;word-break:break-all;">${reverted ? '已撤销：' : ''}${escapeHtml(r.reason || '积分扣除')}</div>
+              <div style="font-size:11px;color:#999;margin-top:2px;">${new Date(r.created_at).toLocaleString('zh-CN')}</div>
+            </div>
+            <div style="text-align:right;flex-shrink:0;">
+              <div style="font-weight:800;color:${reverted ? '#2E7D32' : '#E53935'};font-size:15px;white-space:nowrap;">${reverted ? '+' : '-'}${r.points}分</div>
+              <span style="display:inline-block;margin-top:2px;padding:1px 8px;border-radius:10px;font-size:11px;background:${reverted ? '#E8F7EE' : '#FDECEA'};color:${reverted ? '#1e7e34' : '#c62828'};">${reverted ? '已撤销' : '已扣除'}</span>
+            </div>
+          </div>`;
+      }).join('');
+    } catch (e) {
+      listEl.innerHTML = `<div style="text-align:center;color:#c62828;padding:30px 0;">${escapeHtml(e.message || '加载失败')}</div>`;
+    }
   }
 
   // ---------- 加载宠物状态 ----------
