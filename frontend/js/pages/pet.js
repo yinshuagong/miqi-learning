@@ -53,6 +53,15 @@
       // 家长模式：宠物喂养/商城为儿童功能，隐藏左侧操作区并直接进入"积分兑换"管理
       const stage = document.querySelector('.pet-stage');
       if (stage) stage.style.display = 'none';
+      // 家长 tab 顺序：积分兑换、积分扣除、商城、装扮栏（兑换优先，管理常用项在前）
+      const tabsWrap = document.querySelector('.pet-tabs');
+      if (tabsWrap) {
+        const order = ['rewards', 'deduct', 'shop', 'wardrobe'];
+        order.forEach((name) => {
+          const t = tabsWrap.querySelector(`.tab[data-tab="${name}"]`);
+          if (t) tabsWrap.appendChild(t);
+        });
+      }
       switchTab('rewards');
       return;
     }

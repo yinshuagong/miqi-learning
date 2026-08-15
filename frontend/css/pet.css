@@ -233,6 +233,16 @@
 
 .pet-tabs {
   margin-bottom: 16px;
+  gap: 2px;
+}
+
+/* 宠物页 tab 紧凑：4 个 tab 一屏放得下 */
+.pet-tabs .tab {
+  padding: 8px 4px;
+  font-size: 0.75rem;
+  flex: 1;
+  text-align: center;
+  border-radius: 8px;
 }
 
 .tab-panel { animation: fadeIn 0.3s ease; }
