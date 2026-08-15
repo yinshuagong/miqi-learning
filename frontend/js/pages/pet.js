@@ -119,33 +119,111 @@
     if (name === 'deduct') loadDeductRecords();
   }
 
-  /** 加载积分扣除记录（儿童查看自己被扣记录） */
+  /** 加载积分扣除记录（家长：表单+记录+撤销；儿童：只读记录） */
   async function loadDeductRecords() {
-    const listEl = $('#deductList');
+    const panelEl = $('#deductPanel');
+    const user = auth.getUser();
+    const isParent = user && user.role === 'parent';
     try {
+      if (isParent) {
+        // 家长：先渲染扣除表单
+        try { await renderDeductForm(panelEl); } catch (e) { console.warn('表单渲染失败', e); }
+        panelEl.insertAdjacentHTML('beforeend', '<div style="font-weight:700;font-size:14px;margin:10px 0 6px;">📋 扣除记录</div>');
+      } else {
+        panelEl.innerHTML = '<p style="color:#999;font-size:12px;margin:0 0 10px;">这里显示家长扣除你积分的记录</p>';
+      }
+      const listWrap = document.createElement('div');
+      listWrap.id = 'deductList';
+      panelEl.appendChild(listWrap);
       const res = await api.get('/points/deduct-records');
       const records = res?.records || res?.data?.records || [];
       if (!records.length) {
-        listEl.innerHTML = '<div style="text-align:center;color:#999;padding:30px 0;">暂无扣除记录</div>';
+        listWrap.innerHTML = '<div style="text-align:center;color:#999;padding:20px 0;">暂无扣除记录</div>';
         return;
       }
-      listEl.innerHTML = records.map((r) => {
+      listWrap.innerHTML = records.map((r) => {
         const reverted = r.status === 'reverted';
         return `
           <div style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #F5F5F5;">
             <span style="font-size:18px;flex-shrink:0;">${reverted ? '↩️' : '➖'}</span>
             <div style="flex:1;min-width:0;">
-              <div style="font-size:13px;color:#333;word-break:break-all;">${reverted ? '已撤销：' : ''}${escapeHtml(r.reason || '积分扣除')}</div>
+              <div style="font-size:13px;color:#333;word-break:break-all;">${reverted ? '已撤销：' : ''}${escapeHtml(r.reason || '积分扣除')}${isParent ? ` · ${escapeHtml(r.child_nickname || '')}` : ''}</div>
               <div style="font-size:11px;color:#999;margin-top:2px;">${new Date(r.created_at).toLocaleString('zh-CN')}</div>
             </div>
             <div style="text-align:right;flex-shrink:0;">
               <div style="font-weight:800;color:${reverted ? '#2E7D32' : '#E53935'};font-size:15px;white-space:nowrap;">${reverted ? '+' : '-'}${r.points}分</div>
               <span style="display:inline-block;margin-top:2px;padding:1px 8px;border-radius:10px;font-size:11px;background:${reverted ? '#E8F7EE' : '#FDECEA'};color:${reverted ? '#1e7e34' : '#c62828'};">${reverted ? '已撤销' : '已扣除'}</span>
             </div>
+            ${!reverted && isParent ? `<button class="btn-mini-danger" data-revert="${r.id}" style="background:#fff;border:1.5px solid #FF9800;color:#E65100;white-space:nowrap;">↩ 撤销</button>` : ''}
           </div>`;
       }).join('');
+      listWrap.querySelectorAll('[data-revert]').forEach((b) => b.addEventListener('click', () => revertDeduction(parseInt(b.dataset.revert, 10))));
     } catch (e) {
-      listEl.innerHTML = `<div style="text-align:center;color:#c62828;padding:30px 0;">${escapeHtml(e.message || '加载失败')}</div>`;
+      panelEl.innerHTML = `<div style="text-align:center;color:#c62828;padding:30px 0;">${escapeHtml(e.message || '加载失败')}</div>`;
+    }
+  }
+
+  /** 家长：渲染扣积分表单（孩子选择 + 积分 + 原因 + 扣除按钮） */
+  async function renderDeductForm(container) {
+    const user = auth.getUser();
+    if (!user || user.role !== 'parent') return;
+    const res = await api.get('/auth/children');
+    const children = Array.isArray(res) ? res : (res.list || res.data || res.children || []);
+    container.innerHTML = `
+      <div style="background:#FFF8F3;border:1.5px solid #FFE0CC;border-radius:12px;padding:12px;margin-bottom:12px;">
+        <div style="font-weight:700;font-size:14px;margin-bottom:8px;">🔽 扣除孩子积分</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <select id="ddChildSel" style="flex:1;min-width:120px;padding:8px 10px;border:1.5px solid #E0E0E0;border-radius:10px;font-size:13px;background:#fff;">
+            ${children.map((c) => `<option value="${c.id}">${escapeHtml(c.nickname || c.username || '孩子')}（${c.points ?? '?'}分）</option>`).join('')}
+          </select>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <input id="ddPointsInput" type="number" min="1" max="10000" placeholder="扣除积分数" style="flex:1;min-width:100px;padding:8px 10px;border:1.5px solid #E0E0E0;border-radius:10px;font-size:13px;">
+          <button id="ddDeductBtn" class="btn-danger" style="padding:8px 16px;border-radius:10px;font-weight:700;white-space:nowrap;">扣除积分</button>
+        </div>
+        <input id="ddReasonInput" type="text" placeholder="扣除原因（如：不按时完成作业）" maxlength="100" autocomplete="off" inputmode="text" style="width:100%;padding:8px 10px;border:1.5px solid #E0E0E0;border-radius:10px;font-size:13px;box-sizing:border-box;">
+      </div>`;
+    const btn = container.querySelector('#ddDeductBtn');
+    if (btn) btn.addEventListener('click', () => doDeduct(container));
+  }
+
+  /** 家长：执行扣除 */
+  async function doDeduct(container) {
+    try {
+      const childId = parseInt(container.querySelector('#ddChildSel').value, 10);
+      const points = parseInt(container.querySelector('#ddPointsInput').value, 10);
+      const reason = container.querySelector('#ddReasonInput').value.trim();
+      if (!childId) return showToast('请选择孩子', 'error');
+      if (!points || points <= 0) return showToast('请输入正确的扣除积分', 'error');
+      const confirmed = await new Promise((resolve) => {
+        showModal({
+          title: '确认扣除',
+          content: `<p style="text-align:center;font-size:16px;">确定扣除 <strong style="color:#E53935;">${points} 积分</strong> 吗？</p><p style="text-align:center;color:#888;margin-top:8px;">${escapeHtml(reason || '扣除立即生效，孩子将收到通知')}</p>`,
+          confirmText: '确认扣除',
+          onConfirm: () => resolve(true),
+          onCancel: () => resolve(false),
+        });
+      });
+      if (!confirmed) return;
+      showLoading('扣除中...');
+      await api.post('/points/deduct', { child_id: childId, points, reason: reason || '家长扣除积分' });
+      hideLoading();
+      showToast('已扣除，孩子已收到通知', 'success');
+      loadDeductRecords();
+    } catch (e) {
+      hideLoading();
+      showToast(e.message || '扣除失败', 'error');
+    }
+  }
+
+  /** 家长：撤销扣除 */
+  async function revertDeduction(id) {
+    try {
+      await api.post(`/points/deduct/${id}/revert`);
+      showToast('已撤销扣除，积分已退回', 'success');
+      loadDeductRecords();
+    } catch (e) {
+      showToast(e.message || '撤销失败', 'error');
     }
   }
 

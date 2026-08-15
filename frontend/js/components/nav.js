@@ -57,7 +57,6 @@ const PARENT_NAV_ITEMS = [
   { id: 'overview', label: '学习总览', icon: NAV_ICONS.overview, page: 'parent-dashboard.html' },
   { id: 'reviews', label: '审核', icon: NAV_ICONS.stats, page: 'review.html' },
   { id: 'rewards', label: '积分兑换', icon: NAV_ICONS.gift, page: 'pet.html' },
-  { id: 'pointsDeduct', label: '积分扣除', icon: '➖', page: 'points-deduct.html' },
   { id: 'habits', label: '习惯管理', icon: NAV_ICONS.habits, page: 'habits.html' },
   { id: 'manage', label: '任务管理', icon: NAV_ICONS.manage, page: 'tasks.html' },
   { id: 'stats', label: '错题统计', icon: NAV_ICONS.stats, page: 'wrong-questions.html' },
