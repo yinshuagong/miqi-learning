@@ -395,3 +395,19 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     created_at  TIMESTAMP DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_audit_target ON audit_logs (target_type, target_id);
+
+-- ----------------------------------------------------------------------------
+-- 28. point_deductions - 积分扣除记录（家长直接扣除，可撤销）
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS point_deductions (
+    id          SERIAL PRIMARY KEY,
+    parent_id   INT NOT NULL,
+    child_id    INT NOT NULL,
+    points      INT NOT NULL CHECK (points > 0),
+    reason      VARCHAR(200),
+    status      VARCHAR(10) DEFAULT 'active',  -- active(已扣除) / reverted(已撤销)
+    reverted_at TIMESTAMP,
+    created_at  TIMESTAMP DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_point_deductions_child ON point_deductions (child_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_point_deductions_parent ON point_deductions (parent_id, created_at DESC);
