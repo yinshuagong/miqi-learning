@@ -232,6 +232,11 @@ const api = {
     return _request(url, { ...options, method: 'DELETE', params });
   },
 
+  // 兼容别名：部分页面写 api.delete(...)，实际方法名是 del
+  delete(url, params, options = {}) {
+    return _request(url, { ...options, method: 'DELETE', params });
+  },
+
   /**
    * 文件上传（使用 FormData）
    * @param {string} url - 接口路径
