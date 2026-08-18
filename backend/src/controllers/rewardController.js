@@ -275,27 +275,69 @@ export const approveRedemption = async (req, res, next) => {
  * POST /api/rewards/redemptions/:id/reject
  */
 export const rejectRedemption = async (req, res, next) => {
+  const client = await pool.connect();
   try {
     const redemptionId = parseInt(req.params.id, 10);
-    const rec = await pool.query(
+    await client.query('BEGIN');
+    const rec = await client.query(
       `SELECT rr.id, rr.child_id, rr.points_spent, rr.status, rr.reward_id, ri.title
        FROM reward_redemptions rr
        INNER JOIN reward_items ri ON ri.id = rr.reward_id
-       WHERE rr.id = $1 AND ri.parent_id = $2`,
+       WHERE rr.id = $1 AND ri.parent_id = $2
+       FOR UPDATE OF rr`,
       [redemptionId, req.user.id]
     );
     if (rec.rows.length === 0) throw new NotFoundError('兑换记录不存在或无权操作');
     const r = rec.rows[0];
     if (r.status !== 'pending') throw new ValidationError('该兑换申请已处理过');
 
-    await pool.query(
+    await client.query(
       `UPDATE reward_redemptions SET status = 'rejected', completed_at = NOW() WHERE id = $1`,
       [redemptionId]
     );
 
+    // 检查该兑换是否已扣过积分（审核制改造前的旧记录：兑换时立即扣分）
+    // 只匹配"未被退回过"的扣分流水（存在晚于它的退回记录 = 已退过 → 排除）
+    const spent = await client.query(
+      `SELECT pl.id FROM point_ledger pl
+       WHERE pl.child_id = $1 AND pl.source_type = 'reward' AND pl.change_amount < 0
+         AND pl.description LIKE '兑换奖励: ' || $2
+         AND NOT EXISTS (
+           SELECT 1 FROM point_ledger pl2
+           WHERE pl2.child_id = pl.child_id AND pl2.source_type = 'revert'
+             AND pl2.description LIKE '兑换拒绝退回: ' || $2
+             AND pl2.created_at > pl.created_at
+         )
+       ORDER BY pl.id DESC LIMIT 1`,
+      [r.child_id, r.title]
+    );
+    let refunded = 0;
+    if (spent.rows.length > 0) {
+      // 旧记录：扣过分 → 拒绝时退回积分
+      const balanceRes = await client.query(
+        'SELECT points FROM users WHERE id = $1 FOR UPDATE',
+        [r.child_id]
+      );
+      const current = balanceRes.rows[0]?.points ?? 0;
+      const newBalance = current + r.points_spent;
+      await client.query(
+        'UPDATE users SET points = $1, updated_at = NOW() WHERE id = $2',
+        [newBalance, r.child_id]
+      );
+      await client.query(
+        `INSERT INTO point_ledger (child_id, change_amount, balance_after, source_type, description)
+         VALUES ($1, $2, $3, 'revert', $4)`,
+        [r.child_id, r.points_spent, newBalance, `兑换拒绝退回: ${r.title}`]
+      );
+      refunded = r.points_spent;
+    }
+    await client.query('COMMIT');
+
     // 通知孩子
     try {
-      await notifyChild(r.child_id, 'reward', `「${r.title}」兑换申请未通过`, redemptionId);
+      await notifyChild(r.child_id, 'reward',
+        refunded > 0 ? `「${r.title}」兑换申请未通过，${refunded} 积分已退回` : `「${r.title}」兑换申请未通过`,
+        redemptionId);
     } catch (notifErr) {
       console.error('[notify] 兑换拒绝通知失败:', notifErr.message);
     }
@@ -303,11 +345,14 @@ export const rejectRedemption = async (req, res, next) => {
     // 审计日志
     const actor = req.user;
     await logAudit(actor.id, actor.nickname || actor.username, 'reject', 'reward', redemptionId,
-      `拒绝兑换申请「${r.title}」`);
+      refunded > 0 ? `拒绝兑换申请「${r.title}」，退回 ${refunded} 积分` : `拒绝兑换申请「${r.title}」`);
 
-    res.json({ success: true, data: { id: redemptionId, status: 'rejected' } });
+    res.json({ success: true, data: { id: redemptionId, status: 'rejected', refunded } });
   } catch (err) {
+    await client.query('ROLLBACK');
     next(err);
+  } finally {
+    client.release();
   }
 };
 
@@ -316,6 +361,7 @@ export const rejectRedemption = async (req, res, next) => {
  * body: { status: 'done' | 'cancelled' }
  */
 export const completeRedemption = async (req, res, next) => {
+  const client = await pool.connect();
   try {
     const redemptionId = parseInt(req.params.id, 10);
     const { status } = req.body;
@@ -323,25 +369,68 @@ export const completeRedemption = async (req, res, next) => {
       throw new ValidationError('status 必须为 done 或 cancelled', 'INVALID_STATUS');
     }
 
+    await client.query('BEGIN');
     // 校验该兑换记录属于当前家长创建的奖励
-    const exists = await pool.query(
-      `SELECT rr.id FROM reward_redemptions rr
+    const exists = await client.query(
+      `SELECT rr.id, rr.child_id, rr.points_spent, rr.status, ri.title FROM reward_redemptions rr
        INNER JOIN reward_items ri ON ri.id = rr.reward_id
-       WHERE rr.id = $1 AND ri.parent_id = $2`,
+       WHERE rr.id = $1 AND ri.parent_id = $2
+       FOR UPDATE OF rr`,
       [redemptionId, req.user.id]
     );
     if (exists.rows.length === 0) {
       throw new NotFoundError('兑换记录不存在或无权操作');
     }
+    const r = exists.rows[0];
 
-    const result = await pool.query(
+    // 取消（cancelled）：若该记录已扣过积分（旧记录），退回（排除已退过的流水）
+    let refunded = 0;
+    if (status === 'cancelled') {
+      const spent = await client.query(
+        `SELECT pl.id FROM point_ledger pl
+         WHERE pl.child_id = $1 AND pl.source_type = 'reward' AND pl.change_amount < 0
+           AND pl.description LIKE '兑换奖励: ' || $2
+           AND NOT EXISTS (
+             SELECT 1 FROM point_ledger pl2
+             WHERE pl2.child_id = pl.child_id AND pl2.source_type = 'revert'
+               AND pl2.description LIKE '兑换取消退回: ' || $2
+               AND pl2.created_at > pl.created_at
+           )
+         ORDER BY pl.id DESC LIMIT 1`,
+        [r.child_id, r.title]
+      );
+      if (spent.rows.length > 0) {
+        const balanceRes = await client.query(
+          'SELECT points FROM users WHERE id = $1 FOR UPDATE',
+          [r.child_id]
+        );
+        const current = balanceRes.rows[0]?.points ?? 0;
+        const newBalance = current + r.points_spent;
+        await client.query(
+          'UPDATE users SET points = $1, updated_at = NOW() WHERE id = $2',
+          [newBalance, r.child_id]
+        );
+        await client.query(
+          `INSERT INTO point_ledger (child_id, change_amount, balance_after, source_type, description)
+           VALUES ($1, $2, $3, 'revert', $4)`,
+          [r.child_id, r.points_spent, newBalance, `兑换取消退回: ${r.title}`]
+        );
+        refunded = r.points_spent;
+      }
+    }
+
+    const result = await client.query(
       `UPDATE reward_redemptions SET status = $1, completed_at = NOW()
        WHERE id = $2 RETURNING *`,
       [status, redemptionId]
     );
-    res.json({ success: true, data: result.rows[0] });
+    await client.query('COMMIT');
+    res.json({ success: true, data: { ...result.rows[0], refunded } });
   } catch (err) {
+    await client.query('ROLLBACK');
     next(err);
+  } finally {
+    client.release();
   }
 };
 
