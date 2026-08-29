@@ -139,10 +139,13 @@ CREATE TABLE tasks (
     repeat_type  VARCHAR(10) DEFAULT 'daily' CHECK (repeat_type IN ('daily', 'once')),
     category     VARCHAR(50) DEFAULT 'study',
     daily_limit  INT DEFAULT 3,
+    scheduled_date DATE,  -- NULL=每日常规任务；非NULL=仅在该日期出现
+    end_date     DATE,    -- 可选：每日任务的结束日期
     is_active    BOOLEAN DEFAULT true,
     created_at   TIMESTAMP DEFAULT NOW(),
     updated_at   TIMESTAMP DEFAULT NOW()
 );
+CREATE INDEX IF NOT EXISTS idx_tasks_scheduled ON tasks (parent_id, scheduled_date);
 
 -- ----------------------------------------------------------------------------
 -- 9. task_completions - 任务完成记录
