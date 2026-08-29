@@ -89,6 +89,7 @@ export const getTasks = async (req, res, next) => {
             AND tc.child_id = $1
             AND tc.completed_date = $2
           WHERE t.is_active = true
+            AND (t.scheduled_date IS NULL OR t.scheduled_date = $2::date)
           GROUP BY t.id
           ORDER BY t.created_at DESC
         `;
@@ -123,7 +124,7 @@ export const getTasks = async (req, res, next) => {
  */
 export const createTask = async (req, res, next) => {
   try {
-    const { title, description, points, repeat_type, category, daily_limit } = req.body;
+    const { title, description, points, repeat_type, category, daily_limit, scheduled_date, end_date } = req.body;
     const parentId = req.user.id;
 
     // 每日可完成次数（1-20，默认 3）
@@ -132,9 +133,16 @@ export const createTask = async (req, res, next) => {
       dailyLimit = 3;
     }
 
+    // 日期字段校验（YYYY-MM-DD）
+    const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+    const sched = scheduled_date ? String(scheduled_date).trim() : null;
+    const end = end_date ? String(end_date).trim() : null;
+    if (sched && !dateRe.test(sched)) throw new ValidationError('scheduled_date 格式必须为 YYYY-MM-DD');
+    if (end && !dateRe.test(end)) throw new ValidationError('end_date 格式必须为 YYYY-MM-DD');
+
     const result = await pool.query(
-      `INSERT INTO tasks (parent_id, title, description, points, repeat_type, category, daily_limit)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO tasks (parent_id, title, description, points, repeat_type, category, daily_limit, scheduled_date, end_date)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING *`,
       [
         parentId,
@@ -144,6 +152,8 @@ export const createTask = async (req, res, next) => {
         repeat_type || 'daily',
         category || 'study',
         dailyLimit,
+        sched,
+        end,
       ]
     );
 
@@ -191,6 +201,8 @@ export const updateTask = async (req, res, next) => {
       'category',
       'is_active',
       'daily_limit',
+      'scheduled_date',
+      'end_date',
     ];
     const updates = [];
     const values = [];
@@ -203,6 +215,18 @@ export const updateTask = async (req, res, next) => {
           // 每日可完成次数（1-20）
           const dl = parseInt(value, 10);
           value = Number.isNaN(dl) || dl < 1 || dl > 20 ? 3 : dl;
+        }
+        if (field === 'scheduled_date' || field === 'end_date') {
+          // 日期字段校验：空字符串 → NULL；否则必须 YYYY-MM-DD
+          if (value === null || value === '') {
+            value = null;
+          } else {
+            const s = String(value).trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+              throw new ValidationError(`${field} 格式必须为 YYYY-MM-DD`);
+            }
+            value = s;
+          }
         }
         updates.push(`${field} = $${paramIndex}`);
         values.push(value);
