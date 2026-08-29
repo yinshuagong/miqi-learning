@@ -12,6 +12,14 @@ import {
   ValidationError,
 } from '../middleware/errorHandler.js';
 
+/** 校验 YYYY-MM-DD 且为真实日历日期（2026-13-99 → false） */
+function isValidDateStr(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
 /**
  * 工具函数：将任意输入规范化为 YYYY-MM-DD 格式的日期字符串
  * 不合法时抛出 ValidationError
@@ -133,12 +141,11 @@ export const createTask = async (req, res, next) => {
       dailyLimit = 3;
     }
 
-    // 日期字段校验（YYYY-MM-DD）
-    const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+    // 日期字段校验（YYYY-MM-DD + 真实日历日期）
     const sched = scheduled_date ? String(scheduled_date).trim() : null;
     const end = end_date ? String(end_date).trim() : null;
-    if (sched && !dateRe.test(sched)) throw new ValidationError('scheduled_date 格式必须为 YYYY-MM-DD');
-    if (end && !dateRe.test(end)) throw new ValidationError('end_date 格式必须为 YYYY-MM-DD');
+    if (sched && !isValidDateStr(sched)) throw new ValidationError('scheduled_date 格式必须为 YYYY-MM-DD');
+    if (end && !isValidDateStr(end)) throw new ValidationError('end_date 格式必须为 YYYY-MM-DD');
 
     const result = await pool.query(
       `INSERT INTO tasks (parent_id, title, description, points, repeat_type, category, daily_limit, scheduled_date, end_date)
@@ -217,12 +224,12 @@ export const updateTask = async (req, res, next) => {
           value = Number.isNaN(dl) || dl < 1 || dl > 20 ? 3 : dl;
         }
         if (field === 'scheduled_date' || field === 'end_date') {
-          // 日期字段校验：空字符串 → NULL；否则必须 YYYY-MM-DD
+          // 日期字段校验：空字符串 → NULL；否则必须 YYYY-MM-DD（真实日历日期）
           if (value === null || value === '') {
             value = null;
           } else {
             const s = String(value).trim();
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+            if (!isValidDateStr(s)) {
               throw new ValidationError(`${field} 格式必须为 YYYY-MM-DD`);
             }
             value = s;

@@ -24,6 +24,9 @@
     filterDate: null,        // 筛选日期（全部任务tab用）
     isParent: false,         // 是否家长角色
     completingIds: new Set(), // 正在提交完成的任务ID（防重复）
+    selectedDate: null,      // 日历选中日期（YYYY-MM-DD）
+    calendarMonth: null,     // 日历当前显示月份（YYYY-MM）
+    scheduledTasks: [],      // 全部任务（家长：日历角标聚合用）
   };
 
   /* ============================================================
@@ -36,6 +39,11 @@
     parentActions: document.getElementById('parentActions'),
     dateFilter: document.getElementById('dateFilter'),
     dateFilterInput: document.getElementById('dateFilterInput'),
+    taskCalendar: document.getElementById('taskCalendar'),
+    calTitle: document.getElementById('calTitle'),
+    calDays: document.getElementById('calDays'),
+    calPrev: document.getElementById('calPrev'),
+    calNext: document.getElementById('calNext'),
     addTaskBtn: document.getElementById('addTaskBtn'),
     overviewTotal: document.getElementById('overviewTotal'),
     overviewDone: document.getElementById('overviewDone'),
@@ -85,6 +93,81 @@
      ============================================================ */
 
   /**
+   * 日期工具：Date → YYYY-MM-DD（本地时区，避免 pg 返回 UTC 的偏移）
+   */
+  function fmtDateStr(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  /** 把接口返回的日期字段（可能是 Date/ISO 字符串）转成本地 YYYY-MM-DD 字符串 */
+  function toDateStr(v) {
+    if (!v) return null;
+    // 纯 YYYY-MM-DD（无时间部分）直接返回；带时间/T 的 ISO 串必须转本地时区
+    if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
+      return v;
+    }
+    const d = new Date(v);
+    return Number.isNaN(d.getTime()) ? null : fmtDateStr(d);
+  }
+
+  /** 加载家长全部任务（日历角标聚合） */
+  async function loadScheduledTasks() {
+    if (!state.isParent) return;
+    try {
+      const res = await api.get('/tasks');
+      let tasks = [];
+      if (Array.isArray(res)) tasks = res;
+      else if (res && Array.isArray(res.tasks)) tasks = res.tasks;
+      else if (res && Array.isArray(res.data)) tasks = res.data;
+      state.scheduledTasks = tasks;
+      renderCalendar();
+    } catch (e) { /* 静默 */ }
+  }
+
+  /** 渲染月历 */
+  function renderCalendar() {
+    if (!el.calDays || !state.isParent) return;
+    const [yy, mm] = state.calendarMonth.split('-').map(Number);
+    const firstWeekday = (new Date(yy, mm - 1, 1).getDay() + 6) % 7; // 周一=0
+    const daysInMonth = new Date(yy, mm, 0).getDate();
+    const todayStr = helpers.getToday();
+    const selectedStr = state.selectedDate;
+
+    el.calTitle.textContent = `${yy}年${mm}月`;
+
+    // 角标聚合：scheduled_date → 数量
+    const badgeMap = {};
+    state.scheduledTasks.forEach((t) => {
+      const d = toDateStr(t.scheduled_date);
+      if (d) badgeMap[d] = (badgeMap[d] || 0) + 1;
+    });
+
+    let html = '';
+    for (let i = 0; i < firstWeekday; i++) html += '<div class="cal-day blank"></div>';
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dateStr = `${state.calendarMonth}-${String(day).padStart(2, '0')}`;
+      const cls = ['cal-day'];
+      if (dateStr === todayStr) cls.push('today');
+      if (dateStr === selectedStr) cls.push('selected');
+      const badge = badgeMap[dateStr] || 0;
+      html += `<div class="${cls.join(' ')}" data-date="${dateStr}">${day}${badge ? `<span class="cal-badge">${badge}</span>` : ''}</div>`;
+    }
+    el.calDays.innerHTML = html;
+  }
+
+  /** 点击日历日期 → 选中并刷新列表 */
+  function selectCalendarDate(dateStr) {
+    state.selectedDate = dateStr;
+    state.filterDate = dateStr;
+    if (el.dateFilterInput) el.dateFilterInput.value = dateStr;
+    renderCalendar();
+    loadTasks();
+  }
+
+  /**
    * 加载任务数据
    */
   async function loadTasks() {
@@ -93,10 +176,14 @@
 
     try {
       const params = {};
-      if (state.currentTab === 'today') {
-        params.date = helpers.getToday();
-      } else if (state.filterDate) {
-        params.date = state.filterDate;
+      const isParentAll = state.isParent && state.currentTab === 'all';
+      if (!isParentAll) {
+        // 家长"全部"tab 拉全量由前端按选中日期过滤；其余带 date 参数（后端已过滤指定日期任务）
+        if (state.currentTab === 'today') {
+          params.date = helpers.getToday();
+        } else if (state.filterDate) {
+          params.date = state.filterDate;
+        }
       }
 
       // GET /api/tasks?date=&status=
@@ -110,6 +197,14 @@
         tasks = res.tasks;
       } else if (res && Array.isArray(res.data)) {
         tasks = res.data;
+      }
+
+      // 家长"全部"tab：按选中日期过滤（每日任务 + 指定日期的任务）
+      if (isParentAll && state.selectedDate) {
+        tasks = tasks.filter((t) => {
+          const sched = toDateStr(t.scheduled_date);
+          return sched == null || sched === state.selectedDate;
+        });
       }
 
       state.tasks = tasks;
@@ -193,6 +288,16 @@
     const category = task.category || 'other';
     const repeatType = task.repeat_type || task.repeatType || 'none';
 
+    // 安排徽章：指定日期任务 / 每日任务
+    const schedDate = toDateStr(task.scheduled_date);
+    let scheduleBadge = '';
+    if (schedDate) {
+      const [sY, sM, sD] = schedDate.split('-').map(Number);
+      scheduleBadge = `<span style="display:inline-block;margin-top:3px;padding:1px 8px;border-radius:8px;font-size:11px;background:#F3E5F5;color:#7B1FA2;">📅 ${sM}月${sD}日</span>`;
+    } else {
+      scheduleBadge = `<span style="display:inline-block;margin-top:3px;padding:1px 8px;border-radius:8px;font-size:11px;background:#E8F5E9;color:#2E7D32;">🔁 每日</span>`;
+    }
+
     // 勾选框：家长不可操作；儿童待审核或达上限时禁用
     const checkboxDisabled = state.isParent || isPending || todayCount >= dailyLimit;
     const checkboxClass = `task-checkbox ${isCompleted ? 'checked' : ''} ${isPartial ? 'partial' : ''} ${checkboxDisabled ? 'disabled' : ''}`;
@@ -232,6 +337,7 @@
             ${statusBadge}
           </div>
           <div class="task-points-info" style="font-size:13px;color:#FF8A65;margin-top:3px;font-weight:600;">⭐ 每次 +${points} 积分 · 每日上限 ${dailyLimit} 次</div>
+          ${scheduleBadge}
           ${desc ? `<div class="task-desc" style="font-size:12px;color:#999;margin-top:2px;">${esc(desc)}</div>` : ''}
         </div>
         ${actionsHtml}
@@ -397,6 +503,9 @@
     const category = task?.category || 'study';
     const repeatType = task?.repeat_type || task?.repeatType || 'none';
     const dailyLimit = task?.daily_limit || 3;
+    // 任务安排：仅编辑已有指定日期任务时才默认"指定日期"；新增默认"每天"
+    const schedDate = task ? toDateStr(task.scheduled_date) : null;
+    const scheduleMode = task && schedDate ? 'date' : 'daily';
 
     const formHtml = `
       <div class="task-form-group">
@@ -437,6 +546,17 @@
           <div class="repeat-option ${repeatType === 'weekly' ? 'active' : ''}" data-value="weekly">每周</div>
         </div>
       </div>
+      <div class="task-form-group">
+        <label class="task-form-label">任务安排</label>
+        <div class="repeat-select-group" id="formScheduleGroup" style="margin-bottom:8px;">
+          <div class="repeat-option ${scheduleMode === 'daily' ? 'active' : ''}" data-value="daily">🔁 每天</div>
+          <div class="repeat-option ${scheduleMode === 'date' ? 'active' : ''}" data-value="date">📅 指定日期</div>
+        </div>
+        <div id="formScheduleDateWrap" ${scheduleMode === 'date' ? '' : 'style="display:none;"'}>
+          <input type="date" class="input-field" id="formScheduleDate" value="${schedDate || state.selectedDate || ''}">
+          <div style="font-size:12px;color:#999;margin-top:4px;">指定日期任务只在所选日期出现，适合安排一次性的学习计划</div>
+        </div>
+      </div>
     `;
 
     showModal({
@@ -462,6 +582,16 @@
           opt.classList.add('active');
         });
       });
+
+      // 绑定任务安排选择（每天/指定日期 → 切换日期输入显隐）
+      document.querySelectorAll('#formScheduleGroup .repeat-option').forEach((opt) => {
+        opt.addEventListener('click', () => {
+          document.querySelectorAll('#formScheduleGroup .repeat-option').forEach((o) => o.classList.remove('active'));
+          opt.classList.add('active');
+          const wrap = document.getElementById('formScheduleDateWrap');
+          if (wrap) wrap.style.display = opt.dataset.value === 'date' ? '' : 'none';
+        });
+      });
     }, 50);
   }
 
@@ -475,10 +605,26 @@
     const dailyLimit = parseInt(document.getElementById('formDailyLimit')?.value, 10) || 3;
     const categoryEl = document.querySelector('#formCategoryChips .category-chip.active');
     const repeatEl = document.querySelector('#formRepeatGroup .repeat-option.active');
+    const scheduleEl = document.querySelector('#formScheduleGroup .repeat-option.active');
+    const scheduleMode = scheduleEl ? scheduleEl.dataset.value : 'daily';
+    const scheduleDateInput = document.getElementById('formScheduleDate');
+    const scheduleDate = scheduleMode === 'date' ? (scheduleDateInput ? scheduleDateInput.value : '') : '';
 
     if (!title) {
       showToast('请输入任务标题', 'error');
       return;
+    }
+
+    // 校验：指定日期不能早于今天
+    if (scheduleMode === 'date') {
+      if (!scheduleDate) {
+        showToast('请选择任务日期', 'error');
+        return;
+      }
+      if (scheduleDate < helpers.getToday()) {
+        showToast('不能安排在过去日期', 'error');
+        return;
+      }
     }
 
     const data = {
@@ -488,6 +634,7 @@
       daily_limit: dailyLimit,
       category: categoryEl ? categoryEl.dataset.value : 'study',
       repeat_type: repeatEl ? repeatEl.dataset.value : 'none',
+      scheduled_date: scheduleMode === 'date' ? scheduleDate : null,
     };
 
     const isEdit = !!task;
@@ -503,8 +650,9 @@
         await api.post('/tasks', data);
         showToast('任务创建成功', 'success');
       }
-      // 重新加载列表
+      // 重新加载列表 + 刷新日历角标
       loadTasks();
+      if (state.isParent) loadScheduledTasks();
     } catch (error) {
       showToast(error.message || '操作失败', 'error');
     } finally {
@@ -549,8 +697,11 @@
     el.tabToday.classList.toggle('active', tab === 'today');
     el.tabAll.classList.toggle('active', tab === 'all');
 
-    // 日期筛选仅"全部"tab显示
+    // 日期筛选仅"全部"tab显示；日历仅家长"全部"tab显示
     el.dateFilter.classList.toggle('hidden', tab !== 'all');
+    if (el.taskCalendar) {
+      el.taskCalendar.classList.toggle('hidden', !(tab === 'all' && state.isParent));
+    }
 
     loadTasks();
   }
@@ -576,6 +727,31 @@
     // 初始化日期筛选为今天
     el.dateFilterInput.value = helpers.getToday();
     state.filterDate = helpers.getToday();
+
+    // 日历初始化（家长）：选中今天、显示当月、加载角标数据
+    if (state.isParent && el.taskCalendar) {
+      state.selectedDate = helpers.getToday();
+      state.calendarMonth = helpers.getToday().slice(0, 7);
+      loadScheduledTasks();
+      // 翻月
+      el.calPrev.addEventListener('click', () => {
+        const [yy, mm] = state.calendarMonth.split('-').map(Number);
+        const d = new Date(yy, mm - 2, 1);
+        state.calendarMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        renderCalendar();
+      });
+      el.calNext.addEventListener('click', () => {
+        const [yy, mm] = state.calendarMonth.split('-').map(Number);
+        const d = new Date(yy, mm, 1);
+        state.calendarMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        renderCalendar();
+      });
+      // 点击日期
+      el.calDays.addEventListener('click', (e) => {
+        const dayEl = e.target.closest('.cal-day[data-date]');
+        if (dayEl) selectCalendarDate(dayEl.dataset.date);
+      });
+    }
 
     // Tab 切换事件
     el.tabToday.addEventListener('click', () => switchTab('today'));

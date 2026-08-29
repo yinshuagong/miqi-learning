@@ -9,7 +9,7 @@
   <!-- 组件样式系统 -->
   <link rel="stylesheet" href="../css/components.css">
   <!-- 页面专属样式 -->
-  <link rel="stylesheet" href="../css/tasks.css">
+  <link rel="stylesheet" href="../css/tasks.css?v=20260818">
     <!-- PWA: 添加到主屏幕后全屏打开 -->
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#ffffff">
@@ -70,6 +70,21 @@
       </button>
     </div>
 
+    <!-- 日历（仅家长"全部任务"tab显示，点击日期安排任务） -->
+    <div class="tasks-calendar hidden" id="taskCalendar">
+      <div class="cal-header">
+        <button class="cal-nav" id="calPrev">◀</button>
+        <span class="cal-title" id="calTitle"></span>
+        <button class="cal-nav" id="calNext">▶</button>
+      </div>
+      <div class="cal-grid">
+        <div class="cal-weekday">一</div><div class="cal-weekday">二</div><div class="cal-weekday">三</div>
+        <div class="cal-weekday">四</div><div class="cal-weekday">五</div><div class="cal-weekday">六</div>
+        <div class="cal-weekday">日</div>
+        <div id="calDays" class="cal-days"></div>
+      </div>
+    </div>
+
     <!-- 日期筛选（仅"全部任务"tab显示） -->
     <div class="tasks-date-filter hidden" id="dateFilter">
       <label class="date-filter-label">选择日期：</label>
@@ -91,7 +106,7 @@
   <script src="../js/components/nav.js"></script>
   <script src="../js/components/pet-sprite.js"></script>
   <!-- 页面逻辑 -->
-  <script src="../js/pages/tasks.js"></script>
+  <script src="../js/pages/tasks.js?v=20260818"></script>
   <script>
     // PWA Service Worker（HTTPS 下生效；HTTP 访问自动跳过，不影响使用）
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
