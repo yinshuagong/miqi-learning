@@ -461,7 +461,65 @@ export const getWeeklyReport = async (req, res, next) => {
   }
 };
 
+/**
+ * GET /api/reports/range — 近 N 天学习报告（区间汇总）
+ *
+ * query: ?child_id=<int>（家长必填，儿童忽略）、?days=<int>（默认 7，1-60）
+ * 响应: { success: true, data: { daily_reports: [...], days } }
+ * 用途：小程序家长总览「近 7 天 / 近 30 天」视图（周报接口只固定返回 7 天）
+ */
+export const getRangeReport = async (req, res, next) => {
+  try {
+    const { role, id: userId } = req.user;
+
+    // 确定目标儿童 ID（与周报同规则：家长必须指定且须为绑定儿童）
+    let childId;
+    if (role === 'child') {
+      childId = userId;
+    } else {
+      const childIdParam = req.query.child_id;
+      if (childIdParam === undefined) {
+        throw new ValidationError(
+          '家长查看区间报告时必须指定 child_id',
+          'CHILD_ID_REQUIRED'
+        );
+      }
+      childId = parseInt(childIdParam, 10);
+      if (Number.isNaN(childId) || childId <= 0) {
+        throw new ValidationError('child_id 必须为正整数', 'INVALID_CHILD_ID');
+      }
+      await assertParentOwnsChild(userId, childId);
+    }
+
+    // 天数范围限制 1-60（30 天 × 每天聚合 5 条查询，防止滥用打爆连接池）
+    let days = parseInt(req.query.days, 10);
+    if (Number.isNaN(days)) days = 7;
+    days = Math.min(60, Math.max(1, days));
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const dateList = [];
+    for (let i = days - 1; i >= 0; i -= 1) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      dateList.push(localDateStr(d));
+    }
+
+    const dailyReports = await Promise.all(
+      dateList.map((dateStr) => aggregateDailyData(childId, dateStr))
+    );
+
+    return res.json({
+      success: true,
+      data: { daily_reports: dailyReports, days },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export default {
   getDailyReport,
   getWeeklyReport,
+  getRangeReport,
 };

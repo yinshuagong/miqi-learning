@@ -42,6 +42,22 @@ const weeklyReportValidation = [
     .withMessage('child_id 必须为正整数'),
 ];
 
+/**
+ * 区间报告参数校验链（近 N 天，小程序家长总览用）
+ * - child_id: 可选，正整数（家长必填，儿童忽略）
+ * - days: 可选，1-60（默认 7）
+ */
+const rangeReportValidation = [
+  query('child_id')
+    .optional()
+    .isInt({ min: 1 })
+    .withMessage('child_id 必须为正整数'),
+  query('days')
+    .optional()
+    .isInt({ min: 1, max: 60 })
+    .withMessage('days 必须为 1-60 之间的整数'),
+];
+
 // ============ 路由定义 ============
 
 // 每日学习报告（家长和儿童均可访问）
@@ -49,5 +65,8 @@ router.get('/daily', authenticate, dailyReportValidation, validateRequest, repor
 
 // 每周学习报告（家长和儿童均可访问）
 router.get('/weekly', authenticate, weeklyReportValidation, validateRequest, reportController.getWeeklyReport);
+
+// 区间学习报告（近 N 天逐日数据，家长和儿童均可访问）
+router.get('/range', authenticate, rangeReportValidation, validateRequest, reportController.getRangeReport);
 
 export default router;

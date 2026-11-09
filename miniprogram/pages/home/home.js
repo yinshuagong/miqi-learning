@@ -34,6 +34,8 @@ Page({
     // ---- 家长端 ----
     children: [],
     currentChildId: 0,
+    reportMode: 'day', // day | week | month
+    reportDate: '',
     report: null,
     weekBars: [],
     streaks: [],
@@ -143,7 +145,7 @@ Page({
       if (!children.find((c) => c.id === currentChildId)) {
         currentChildId = children.length ? children[0].id : 0;
       }
-      this.setData({ children, currentChildId });
+      this.setData({ children, currentChildId, reportDate: fmt.todayStr() });
       if (!currentChildId) {
         ui.hideLoading();
         return;
@@ -157,27 +159,53 @@ Page({
   },
 
   async loadParentData(childId) {
-    const [dailyRes, weekRes, reviewRes, notifRes] = await Promise.allSettled([
-      api.get('/reports/daily', { date: fmt.todayStr(), child_id: childId }),
-      api.get('/reports/weekly', { child_id: childId }),
+    const mode = this.data.reportMode; // day | week | month
+    const reportPromise =
+      mode === 'day'
+        ? api.get('/reports/daily', { date: this.data.reportDate, child_id: childId })
+        : mode === 'week'
+        ? api.get('/reports/weekly', { child_id: childId })
+        : api.get('/reports/range', { child_id: childId, days: 30 });
+
+    const [reportRes, reviewRes, notifRes] = await Promise.allSettled([
+      reportPromise,
       api.get('/reviews', { status: 'pending' }),
       api.get('/notifications', { limit: 5 }),
     ]);
 
-    const report = dailyRes.status === 'fulfilled' && dailyRes.value ? dailyRes.value.report || null : null;
-
-    // 近 7 天柱状图（按答题数）
+    // 报告数据：day 直接用；week/month 用逐日数据聚合 + 生成柱状图
+    let report = null;
     let weekBars = [];
-    if (weekRes.status === 'fulfilled' && weekRes.value) {
-      const dr = weekRes.value.daily_reports || [];
-      const max = Math.max(1, ...dr.map((r) => r.questions_answered || 0));
-      weekBars = dr.map((r) => ({
-        date: fmt.shortDate(r.report_date),
-        count: r.questions_answered || 0,
-        pct: Math.round(((r.questions_answered || 0) / max) * 100),
-      }));
-      const streaks = (weekRes.value.habit_streaks || []).slice(0, 5);
-      this.setData({ streaks });
+    if (reportRes.status === 'fulfilled' && reportRes.value) {
+      const val = reportRes.value;
+      if (mode === 'day') {
+        report = val.report || null;
+        this.setData({ streaks: [] });
+      } else {
+        const dr = val.daily_reports || [];
+        const sum = (k) => dr.reduce((a, r) => a + (r[k] || 0), 0);
+        const totalQ = sum('questions_answered');
+        const totalC = sum('correct_count');
+        report = {
+          report_date: dr.length
+            ? `${fmt.shortDate(dr[0].report_date)} ~ ${fmt.shortDate(dr[dr.length - 1].report_date)}`
+            : '',
+          questions_answered: totalQ,
+          accuracy: totalQ ? Math.round((totalC * 100) / totalQ) : 0,
+          study_minutes: sum('study_minutes'),
+          points_earned: sum('points_earned'),
+          tasks_completed: sum('tasks_completed'),
+          habits_checked: sum('habits_checked'),
+        };
+        const max = Math.max(1, ...dr.map((r) => r.questions_answered || 0));
+        weekBars = dr.map((r) => ({
+          date: fmt.shortDate(r.report_date),
+          count: r.questions_answered || 0,
+          pct: Math.round(((r.questions_answered || 0) / max) * 100),
+        }));
+        // 习惯坚持只在周报里有
+        this.setData({ streaks: mode === 'week' ? (val.habit_streaks || []).slice(0, 5) : [] });
+      }
     }
 
     let pendingReviews = 0;
@@ -194,6 +222,22 @@ Page({
       unread = notifications.filter((n) => !n.is_read).length;
     }
     this.setData({ report, weekBars, pendingReviews, notifications, unread });
+  },
+
+  /** 切换 今日/近7天/近30天 */
+  setReportMode(e) {
+    const m = e.currentTarget.dataset.m;
+    if (m === this.data.reportMode) return;
+    this.setData({ reportMode: m });
+    if (this.data.currentChildId) this.loadParentData(this.data.currentChildId);
+  },
+
+  /** 今日模式选日期 */
+  onDatePick(e) {
+    const d = e.detail.value;
+    if (d === this.data.reportDate) return;
+    this.setData({ reportDate: d });
+    if (this.data.currentChildId) this.loadParentData(this.data.currentChildId);
   },
 
   onChildPick(e) {

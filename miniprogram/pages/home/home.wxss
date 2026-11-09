@@ -82,6 +82,23 @@
   align-items: flex-end;
   height: 260rpx;
 }
+.chart-month .chart-bar-box {
+  width: 60%;
+  max-width: 30rpx;
+}
+.chart-month .chart-num {
+  font-size: 16rpx;
+}
+.chart-month .chart-date {
+  font-size: 16rpx;
+}
+.date-chip {
+  background: #eef2f6;
+  border-radius: 24rpx;
+  padding: 8rpx 20rpx;
+  font-size: 24rpx;
+  color: #555;
+}
 .chart-col {
   flex: 1;
   display: flex;
