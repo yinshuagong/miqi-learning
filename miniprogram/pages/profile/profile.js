@@ -182,9 +182,11 @@ Page({
   },
 
   newChild() {
+    ui.lockTabbar();
     this.setData({ createForm: { username: '', nickname: '', password: '', grade_level: 1 } });
   },
   closeCreate() {
+    ui.unlockTabbar();
     this.setData({ createForm: null });
   },
   cfInput(e) {

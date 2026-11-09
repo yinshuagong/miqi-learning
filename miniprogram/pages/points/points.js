@@ -123,9 +123,11 @@ Page({
 
   // ---- 家长扣分 ----
   openDeduct() {
+    ui.lockTabbar();
     this.setData({ deductForm: { points: '', reason: '' } });
   },
   closeDeduct() {
+    ui.unlockTabbar();
     this.setData({ deductForm: null });
   },
   dfInput(e) {

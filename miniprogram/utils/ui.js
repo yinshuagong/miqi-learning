@@ -37,4 +37,16 @@ function confirm(content, title = '提示') {
   });
 }
 
-module.exports = { toast, ok, loading, hideLoading, errMsg, confirm };
+/**
+ * 底部弹层开合时同步隐藏/恢复 tabBar。
+ * tabBar 是框架独立层级，永远压在页面弹窗之上，只能用 API 隐藏。
+ */
+function lockTabbar() {
+  wx.hideTabBar({ fail: () => {} });
+}
+
+function unlockTabbar() {
+  wx.showTabBar({ fail: () => {} });
+}
+
+module.exports = { toast, ok, loading, hideLoading, errMsg, confirm, lockTabbar, unlockTabbar };

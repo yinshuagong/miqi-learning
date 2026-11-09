@@ -260,17 +260,20 @@ Page({
   },
 
   newReward() {
+    ui.lockTabbar();
     this.setData({ editingRewardId: 0, rewardForm: { title: '', points: 50, icon: '🎁', description: '' } });
   },
   editReward(e) {
     const r = this.data.rewards.find((x) => x.id === Number(e.currentTarget.dataset.id));
     if (!r) return;
+    ui.lockTabbar();
     this.setData({
       editingRewardId: r.id,
       rewardForm: { title: r.title, points: r.points, icon: r.icon || '🎁', description: r.description || '' },
     });
   },
   closeRewardForm() {
+    ui.unlockTabbar();
     this.setData({ rewardForm: null, editingRewardId: 0 });
   },
   rfInput(e) {

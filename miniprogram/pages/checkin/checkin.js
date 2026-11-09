@@ -273,6 +273,7 @@ Page({
   },
 
   newTask() {
+    ui.lockTabbar();
     this.setData({
       editingTaskId: 0,
       datePick: '',
@@ -291,6 +292,7 @@ Page({
   editTask(e) {
     const t = this.data.parentTasks.find((x) => x.id === Number(e.currentTarget.dataset.id));
     if (!t) return;
+    ui.lockTabbar();
     this.setData({
       editingTaskId: t.id,
       datePick: t.scheduled_date || '',
@@ -307,6 +309,7 @@ Page({
     });
   },
   closeTaskForm() {
+    ui.unlockTabbar();
     this.setData({ taskForm: null, editingTaskId: 0 });
   },
   tfInput(e) {
@@ -407,6 +410,7 @@ Page({
   },
 
   newHabit() {
+    ui.lockTabbar();
     this.setData({
       editingHabitId: 0,
       habitForm: { name: '', category: 'study', icon: '⭐', points: 10, daily_limit: 1, description: '' },
@@ -415,6 +419,7 @@ Page({
   editHabit(e) {
     const h = this.data.parentHabits.find((x) => x.id === Number(e.currentTarget.dataset.id));
     if (!h) return;
+    ui.lockTabbar();
     this.setData({
       editingHabitId: h.id,
       habitForm: {
@@ -428,6 +433,7 @@ Page({
     });
   },
   closeHabitForm() {
+    ui.unlockTabbar();
     this.setData({ habitForm: null, editingHabitId: 0 });
   },
   hfInput(e) {
@@ -496,9 +502,11 @@ Page({
   },
 
   newBadge() {
+    ui.lockTabbar();
     this.setData({ badgeForm: { name: '', icon: '🏅', requirement_value: 7, points_reward: 20 } });
   },
   closeBadgeForm() {
+    ui.unlockTabbar();
     this.setData({ badgeForm: null });
   },
   bfInput(e) {

@@ -218,9 +218,11 @@ Page({
 
   // ---- 家长：手动新增 / 删除 ----
   openAdd() {
+    ui.lockTabbar();
     this.setData({ addForm: { mode: 'text', question: '', answer: '', question_id: '' } });
   },
   closeAdd() {
+    ui.unlockTabbar();
     this.setData({ addForm: null });
   },
   setAddMode(e) {
