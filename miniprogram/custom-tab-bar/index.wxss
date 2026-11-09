@@ -9,6 +9,9 @@
   padding-bottom: env(safe-area-inset-bottom);
   z-index: 999;
 }
+.tab-bar-hidden {
+  display: none;
+}
 .tab-item {
   flex: 1;
   display: flex;

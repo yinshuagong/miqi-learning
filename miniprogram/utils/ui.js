@@ -39,14 +39,25 @@ function confirm(content, title = '提示') {
 
 /**
  * 底部弹层开合时同步隐藏/恢复 tabBar。
- * tabBar 是框架独立层级，永远压在页面弹窗之上，只能用 API 隐藏。
+ * custom 模式下 wx.hideTabBar 不可靠，必须直接改 tab-bar 组件的 hidden 状态。
  */
+function toggleTabbarHidden(hidden) {
+  if (hidden) wx.hideTabBar({ fail: () => {} });
+  else wx.showTabBar({ fail: () => {} });
+  const pages = getCurrentPages();
+  const page = pages[pages.length - 1];
+  if (page && typeof page.getTabBar === 'function') {
+    const tb = page.getTabBar();
+    if (tb) tb.setData({ hidden });
+  }
+}
+
 function lockTabbar() {
-  wx.hideTabBar({ fail: () => {} });
+  toggleTabbarHidden(true);
 }
 
 function unlockTabbar() {
-  wx.showTabBar({ fail: () => {} });
+  toggleTabbarHidden(false);
 }
 
 module.exports = { toast, ok, loading, hideLoading, errMsg, confirm, lockTabbar, unlockTabbar };

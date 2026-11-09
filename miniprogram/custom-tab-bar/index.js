@@ -24,6 +24,7 @@ Component({
     selected: 0,
     role: 'child',
     tabs: TABS.child,
+    hidden: false, // 底部弹层打开时由页面置 true（wx.hideTabBar 对 custom 模式不可靠）
   },
 
   lifetimes: {
