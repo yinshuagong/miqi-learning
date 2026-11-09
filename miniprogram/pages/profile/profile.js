@@ -38,7 +38,7 @@ Page({
 
   onShow() {
     const tb = this.getTabBar && this.getTabBar();
-    if (tb) tb.setSelected(4);
+    if (tb) tb.setSelected('/pages/profile/profile');
     const app = getApp();
     if (app.globalData.profileSeg) {
       const seg = app.globalData.profileSeg;

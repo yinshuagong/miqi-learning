@@ -39,11 +39,10 @@ function confirm(content, title = '提示') {
 
 /**
  * 底部弹层开合时同步隐藏/恢复 tabBar。
- * custom 模式下 wx.hideTabBar 不可靠，必须直接改 tab-bar 组件的 hidden 状态。
+ * 注意：绝不能调 wx.hideTabBar/showTabBar——custom 模式下这些 API 会把原生占位
+ * tabBar 渲染出来，造成双条 tabBar。只做组件级 hidden 开关。
  */
 function toggleTabbarHidden(hidden) {
-  if (hidden) wx.hideTabBar({ fail: () => {} });
-  else wx.showTabBar({ fail: () => {} });
   const pages = getCurrentPages();
   const page = pages[pages.length - 1];
   if (page && typeof page.getTabBar === 'function') {

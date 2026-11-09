@@ -59,7 +59,7 @@ Page({
 
   onShow() {
     const tb = this.getTabBar && this.getTabBar();
-    if (tb) tb.setSelected(2);
+    if (tb) tb.setSelected('/pages/checkin/checkin');
     // 首页宫格可携带目标 seg
     const app = getApp();
     if (app.globalData.checkinSeg) {

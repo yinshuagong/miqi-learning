@@ -44,7 +44,7 @@ Page({
 
   onShow() {
     const tb = this.getTabBar && this.getTabBar();
-    if (tb) tb.setSelected(0);
+    if (tb) tb.setSelected('/pages/home/home');
     this.boot();
   },
 

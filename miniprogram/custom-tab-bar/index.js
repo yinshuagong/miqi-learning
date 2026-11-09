@@ -34,10 +34,14 @@ Component({
   },
 
   methods: {
-    /** 各页面 onShow 调用：刷新角色 + 高亮当前页 */
-    setSelected(index) {
+    /**
+     * 各页面 onShow 调用：传入页面路径，按当前角色解析高亮项。
+     * （不能传固定下标——两个角色 tab 顺序不同，家长在打卡页应高亮「审核」而非「题库」）
+     */
+    setSelected(pagePath) {
       this.refresh();
-      this.setData({ selected: index });
+      const idx = this.data.tabs.findIndex((t) => t.path === pagePath);
+      this.setData({ selected: idx < 0 ? 0 : idx });
     },
 
     refresh() {

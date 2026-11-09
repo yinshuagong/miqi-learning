@@ -32,7 +32,7 @@ Page({
 
   onShow() {
     const tb = this.getTabBar && this.getTabBar();
-    if (tb) tb.setSelected(3);
+    if (tb) tb.setSelected('/pages/pet/pet');
     // 首页宫格可携带目标 seg
     const app = getApp();
     if (app.globalData.petSeg) {
