@@ -68,7 +68,8 @@
             <view class="item-title">{{item.nickname}} <text class="muted small">{{item.grade_level ? item.grade_level + ' 年级' : ''}}</text></view>
             <view class="item-sub">@{{item.username}} · ⭐ {{item.points}}</view>
           </view>
-          <text class="muted">{{expandedChildId === item.id ? '▾' : '▸'}}</text>
+          <view class="mini-btn primary" catchtap="switchToChild" data-id="{{item.id}}">切换 ⭐</view>
+          <text class="muted" style="margin-left:10rpx">{{expandedChildId === item.id ? '▾' : '▸'}}</text>
         </view>
         <view wx:if="{{expandedChildId === item.id}}" class="child-ops">
           <!-- 编辑昵称/年级 -->
@@ -85,11 +86,11 @@
           <block wx:else>
             <view class="muted small" wx:if="{{childBindCodes[item.id]}}">绑定码：<text class="code-inline">{{childBindCodes[item.id]}}</text></view>
             <view class="ops-grid">
+              <view class="mini-btn" bindtap="switchToChild" data-id="{{item.id}}">切换儿童模式</view>
               <view class="mini-btn" bindtap="startEditChild" data-id="{{item.id}}">改昵称/年级</view>
               <view class="mini-btn" bindtap="showChildCode" data-id="{{item.id}}">看绑定码</view>
               <view class="mini-btn" bindtap="resetChildCode" data-id="{{item.id}}">重置绑定码</view>
               <view class="mini-btn" bindtap="viewChildPoints" data-id="{{item.id}}">积分明细</view>
-              <view class="mini-btn" bindtap="switchToChild" data-id="{{item.id}}">切换儿童模式</view>
               <view class="mini-btn danger" bindtap="deleteChild" data-id="{{item.id}}">删除账号</view>
             </view>
           </block>

@@ -87,6 +87,12 @@
   border-radius: 24rpx;
   display: inline-block;
 }
+.mini-btn.primary {
+  color: #fff;
+  background: linear-gradient(135deg, #4aa8e8, #5dc7f5);
+  font-weight: 600;
+  flex-shrink: 0;
+}
 .mini-btn.danger {
   color: #e53935;
   background: #ffecec;
