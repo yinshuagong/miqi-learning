@@ -130,7 +130,7 @@ Page({
         questions,
         qIndex: 0,
         view: 'answer',
-        stats: { total: questions.length, correct: 0 },
+        stats: { total: questions.length, correct: 0, pct: 0 },
         answeredIds: [],
         feedback: null,
       });
@@ -222,6 +222,12 @@ Page({
       const res = await api.post(`/questions/${current.id}/submit`, { answer });
       const correctText = this.resolveCorrect(res.correct_answer);
       const idMark = current.id;
+      // WXML 表达式不支持函数调用，正确率在此预计算
+      const newStats = {
+        total: stats.total,
+        correct: stats.correct + (res.is_correct ? 1 : 0),
+      };
+      newStats.pct = newStats.total ? Math.round((newStats.correct * 100) / newStats.total) : 0;
       this.setData({
         feedback: {
           is_correct: res.is_correct,
@@ -229,7 +235,7 @@ Page({
           explanation: res.explanation || '',
         },
         submitting: false,
-        stats: { ...stats, correct: stats.correct + (res.is_correct ? 1 : 0) },
+        stats: newStats,
         answeredIds: [...this.data.answeredIds, idMark],
       });
     } catch (e) {
@@ -292,7 +298,7 @@ Page({
         questions,
         qIndex: 0,
         view: 'answer',
-        stats: { total: questions.length, correct: 0 },
+        stats: { total: questions.length, correct: 0, pct: 0 },
         answeredIds: [],
       });
       this.prepareQuestion();

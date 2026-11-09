@@ -107,7 +107,7 @@
       <view class="card result-card">
         <view class="result-emoji">{{stats.correct === stats.total ? '🏆' : stats.correct >= stats.total / 2 ? '👍' : '💪'}}</view>
         <view class="h1">{{stats.correct}} / {{stats.total}}</view>
-        <view class="muted" style="margin-top:8rpx">答对 {{stats.correct}} 题，正确率 {{stats.total ? (stats.correct * 100 / stats.total).toFixed(0) : 0}}%</view>
+        <view class="muted" style="margin-top:8rpx">答对 {{stats.correct}} 题，正确率 {{stats.pct}}%</view>
         <view wx:if="{{stats.correct < stats.total}}" class="muted small" style="margin-top:8rpx">答错的题已自动收进错题本 📕</view>
         <button class="btn" style="width:100%;margin-top:40rpx" bindtap="nextRound">再来一组 🔄</button>
         <button class="btn btn-ghost" style="width:100%;margin-top:20rpx" bindtap="backToSetup">返回选题</button>
