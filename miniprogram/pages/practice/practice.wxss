@@ -1,0 +1,125 @@
+.progress-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 32rpx 16rpx;
+}
+
+.qtype {
+  display: inline-block;
+  background: #e8f5fe;
+  color: #2c8fd0;
+  font-size: 22rpx;
+  padding: 4rpx 16rpx;
+  border-radius: 16rpx;
+  margin-bottom: 14rpx;
+}
+.qtext {
+  font-size: 32rpx;
+  font-weight: 600;
+  line-height: 1.7;
+  margin-bottom: 24rpx;
+  white-space: pre-wrap;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  background: #f7f9fb;
+  border: 3rpx solid transparent;
+  border-radius: 16rpx;
+  padding: 22rpx 24rpx;
+  font-size: 28rpx;
+}
+.opt-sel {
+  background: #e8f5fe;
+  border-color: #4aa8e8;
+  color: #2c8fd0;
+  font-weight: 600;
+}
+.opt-label {
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 50%;
+  background: #e0e7ee;
+  color: #666;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24rpx;
+  flex-shrink: 0;
+}
+.opt-sel .opt-label {
+  background: #4aa8e8;
+  color: #fff;
+}
+
+.tf-row {
+  display: flex;
+  gap: 24rpx;
+}
+.tf-btn {
+  flex: 1;
+  text-align: center;
+  padding: 34rpx 0;
+  border-radius: 20rpx;
+  background: #f7f9fb;
+  border: 3rpx solid transparent;
+  font-size: 32rpx;
+  font-weight: 600;
+}
+.tf-sel {
+  background: #e8f5fe;
+  border-color: #4aa8e8;
+  color: #2c8fd0;
+}
+
+.feedback {
+  margin-top: 24rpx;
+  border-radius: 16rpx;
+  padding: 22rpx;
+  font-size: 28rpx;
+}
+.fb-ok { background: #e6f9f0; color: #1e9e73; }
+.fb-no { background: #fff2ec; color: #e06a3c; }
+.fb-answer { margin-top: 8rpx; font-weight: 700; font-size: 30rpx; }
+.fb-exp { margin-top: 10rpx; font-size: 25rpx; opacity: 0.9; }
+
+.result-card {
+  text-align: center;
+  padding: 60rpx 40rpx;
+  margin-top: 60rpx;
+}
+.result-emoji {
+  font-size: 120rpx;
+  margin-bottom: 20rpx;
+}
+
+.q-expand {
+  margin-top: 14rpx;
+  padding: 16rpx;
+  background: #f7f9fb;
+  border-radius: 12rpx;
+  font-size: 26rpx;
+}
+
+.opt-edit {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.opt-ans {
+  font-size: 22rpx;
+  color: #999;
+  flex-shrink: 0;
+}
+.opt-ans-on {
+  color: #35c08e;
+  font-weight: 700;
+}

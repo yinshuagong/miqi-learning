@@ -1,0 +1,135 @@
+<view class="page-body" wx:if="{{ready}}">
+  <!-- 家长选孩子 -->
+  <view class="chips" style="padding:0 24rpx;margin-bottom:20rpx" wx:if="{{!isChild && children.length}}">
+    <view class="chip {{item.id === addChildId ? 'active' : ''}}" wx:for="{{children}}" wx:key="id" bindtap="onChildPick" data-id="{{item.id}}">
+      {{item.nickname}}
+    </view>
+  </view>
+
+  <view class="segment">
+    <view class="segment-item {{seg === 'list' ? 'active' : ''}}" bindtap="switchSeg" data-seg="list">错题列表</view>
+    <view class="segment-item {{seg === 'due' ? 'active' : ''}}" bindtap="switchSeg" data-seg="due">今日复习 {{dueCount ? '(' + dueCount + ')' : ''}}</view>
+  </view>
+
+  <!-- 筛选 -->
+  <view class="card" wx:if="{{seg === 'list'}}">
+    <view class="chips" style="margin-bottom:6rpx">
+      <view class="chip {{subjectId === 0 ? 'active' : ''}}" bindtap="pickSubject" data-id="0">全部</view>
+      <view class="chip {{subjectId === item.id ? 'active' : ''}}" wx:for="{{subjects}}" wx:key="id" bindtap="pickSubject" data-id="{{item.id}}">{{item.name}}</view>
+    </view>
+    <view wx:if="{{isChild}}" class="muted small" bindtap="toggleMastered">
+      {{showMastered ? '▼ 当前：已掌握的题（点此只看未掌握）' : '▼ 当前：未掌握的题（点此看已掌握）'}}
+    </view>
+  </view>
+
+  <!-- 家长手动新增 -->
+  <view wx:if="{{!isChild && seg === 'list'}}" style="margin:0 24rpx 20rpx">
+    <button class="btn" style="width:100%" bindtap="openAdd">＋ 手动加入错题</button>
+  </view>
+
+  <!-- 错题列表 -->
+  <view class="card" wx:if="{{items.length}}">
+    <view class="wq-item" wx:for="{{items}}" wx:key="id">
+      <view class="row" bindtap="toggleItem" data-id="{{item.id}}">
+        <view class="item-icon">{{item.subjectIcon}}</view>
+        <view class="item-main">
+          <view class="item-title">{{item.questionText}}</view>
+          <view class="item-sub">
+            {{item.subjectName}} · {{item.typeText}} · 错于 {{item.error_date}} · 已复习 {{item.review_count}} 次
+            <text wx:if="{{item.is_mastered}}"> · ✅已掌握</text>
+            <text wx:elif="{{item.next_review_date}}"> · 下次 {{item.next_review_date}}</text>
+          </view>
+        </view>
+        <text class="muted">{{expandedId === item.id ? '▾' : '▸'}}</text>
+      </view>
+
+      <!-- 展开详情 -->
+      <view wx:if="{{expandedId === item.id}}" class="wq-detail">
+        <!-- 家长视角：直接看答案 -->
+        <block wx:if="{{!isChild}}">
+          <view class="wq-answer">答案：<text class="green bold">{{item.question_answer}}</text></view>
+          <view wx:if="{{item.question_explanation}}" class="muted small" style="margin-top:8rpx">解析：{{item.question_explanation}}</view>
+          <button class="btn btn-sm btn-danger" style="margin-top:16rpx" catchtap="deleteWq" data-id="{{item.id}}">删除错题</button>
+        </block>
+
+        <!-- 儿童视角：订正 -->
+        <block wx:else>
+          <!-- 判分结果 -->
+          <view wx:if="{{reviewResult[item.id]}}" class="feedback {{reviewResult[item.id].is_correct ? 'fb-ok' : 'fb-no'}}">
+            <view class="bold">{{reviewResult[item.id].is_correct ? '🎉 答对了！' : '💪 再想想，正确答案是：'}}</view>
+            <view wx:if="{{!reviewResult[item.id].is_correct}}" class="fb-answer">{{reviewResult[item.id].correct_text}}</view>
+            <view wx:if="{{reviewResult[item.id].explanation}}" class="fb-exp">💡 {{reviewResult[item.id].explanation}}</view>
+            <view wx:if="{{reviewResult[item.id].next_review_date && !reviewResult[item.id].is_mastered}}" class="muted small" style="margin-top:8rpx">
+              下次复习：{{reviewResult[item.id].next_review_date}}
+            </view>
+          </view>
+
+          <!-- 答题区 -->
+          <block wx:if="{{!reviewResult[item.id]}}">
+            <view wx:if="{{item.question_type === 'single_choice'}}" class="options">
+              <view
+                wx:for="{{item.options}}"
+                wx:for-item="opt"
+                wx:key="label"
+                class="option {{reviewState[item.id].selected === opt.label ? 'opt-sel' : ''}}"
+                bindtap="pickOption"
+                data-id="{{item.id}}"
+                data-label="{{opt.label}}"
+              >
+                <text class="opt-label">{{opt.label}}</text>
+                <text class="grow">{{opt.text}}</text>
+              </view>
+            </view>
+            <view wx:if="{{item.question_type === 'true_false'}}" class="tf-row">
+              <view class="tf-btn {{reviewState[item.id].tfAnswer === 'true' ? 'tf-sel' : ''}}" bindtap="pickTf" data-id="{{item.id}}" data-v="true">对 ✓</view>
+              <view class="tf-btn {{reviewState[item.id].tfAnswer === 'false' ? 'tf-sel' : ''}}" bindtap="pickTf" data-id="{{item.id}}" data-v="false">错 ✗</view>
+            </view>
+            <input
+              wx:if="{{item.question_type === 'fill_blank'}}"
+              class="input"
+              placeholder="填写答案"
+              value="{{reviewState[item.id].blank || ''}}"
+              bindinput="onBlankInput"
+              data-id="{{item.id}}"
+            />
+            <view class="row" style="gap:16rpx;margin-top:10rpx">
+              <button class="btn btn-sm btn-ghost grow" catchtap="markMastered" data-id="{{item.id}}">已掌握</button>
+              <button class="btn btn-sm grow" catchtap="submitReview" data-id="{{item.id}}">提交订正</button>
+            </view>
+          </block>
+        </block>
+      </view>
+    </view>
+  </view>
+  <view class="card" wx:else>
+    <view class="empty">
+      <view class="empty-icon">{{seg === 'due' ? '🌤' : '📕'}}</view>
+      <view>{{seg === 'due' ? '今天没有到期的复习任务，真棒！' : '暂无错题，继续保持！'}}</view>
+    </view>
+  </view>
+
+  <!-- 家长新增表单 -->
+  <view class="mask" wx:if="{{addForm}}" bindtap="closeAdd">
+    <view class="sheet" catchtap="">
+      <view class="card-title">手动加入错题{{addChildId ? '（给当前选中的孩子）' : ''}}</view>
+      <view class="chips" style="margin-bottom:16rpx">
+        <view class="chip {{addForm.mode === 'text' ? 'active' : ''}}" bindtap="setAddMode" data-m="text">手写题目</view>
+        <view class="chip {{addForm.mode === 'ref' ? 'active' : ''}}" bindtap="setAddMode" data-m="ref">引用题库题目</view>
+      </view>
+      <block wx:if="{{addForm.mode === 'text'}}">
+        <view class="form-label">题目内容（按填空题处理，空位用 ___ 表示，可不写）</view>
+        <textarea class="textarea" placeholder="题目内容" value="{{addForm.question}}" data-field="question" bindinput="afInput"></textarea>
+        <view class="form-label">正确答案</view>
+        <input class="input" placeholder="正确答案" value="{{addForm.answer}}" data-field="answer" bindinput="afInput" />
+      </block>
+      <block wx:else>
+        <view class="form-label">题库题目 ID</view>
+        <input class="input" type="number" placeholder="在题库管理里查看题目 ID" value="{{addForm.question_id}}" data-field="question_id" bindinput="afInput" />
+      </block>
+      <view class="row" style="gap:20rpx;margin-top:10rpx">
+        <button class="btn btn-ghost grow" bindtap="closeAdd">取消</button>
+        <button class="btn grow" bindtap="saveAdd">加入错题本</button>
+      </view>
+    </view>
+  </view>
+</view>

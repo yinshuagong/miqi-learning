@@ -1,0 +1,241 @@
+<view class="page-body" wx:if="{{ready}}">
+  <!-- ==================== 儿童端：每日一练 ==================== -->
+  <block wx:if="{{isChild}}">
+    <!-- 选题 -->
+    <block wx:if="{{view === 'setup'}}">
+      <view class="card">
+        <view class="card-title">选择科目</view>
+        <view class="chips">
+          <view class="chip {{subjectId === 0 ? 'active' : ''}}" bindtap="pickSubject" data-id="0">全部</view>
+          <view class="chip {{subjectId === item.id ? 'active' : ''}}" wx:for="{{subjects}}" wx:key="id" bindtap="pickSubject" data-id="{{item.id}}">
+            {{item.icon}} {{item.name}}
+          </view>
+        </view>
+      </view>
+      <view class="card">
+        <view class="card-title">难度（{{grade}} 年级）</view>
+        <view class="chips">
+          <view class="chip {{difficulty === '' ? 'active' : ''}}" bindtap="clearDifficulty">全部</view>
+          <view class="chip {{difficulty === 'basic' ? 'active' : ''}}" bindtap="pickDifficulty" data-d="basic">基础</view>
+          <view class="chip {{difficulty === 'challenge' ? 'active' : ''}}" bindtap="pickDifficulty" data-d="challenge">挑战</view>
+        </view>
+      </view>
+      <view class="card">
+        <view class="card-title">题目数量</view>
+        <view class="chips">
+          <view class="chip {{count === 5 ? 'active' : ''}}" bindtap="pickCount" data-n="5">5 题</view>
+          <view class="chip {{count === 10 ? 'active' : ''}}" bindtap="pickCount" data-n="10">10 题</view>
+          <view class="chip {{count === 20 ? 'active' : ''}}" bindtap="pickCount" data-n="20">20 题</view>
+        </view>
+      </view>
+      <view style="margin:30rpx 24rpx">
+        <button class="btn" style="width:100%" bindtap="startPractice">开始练习 🚀</button>
+      </view>
+    </block>
+
+    <!-- 答题 -->
+    <block wx:if="{{view === 'answer' && current}}">
+      <view class="progress-row">
+        <text class="muted">{{qIndex + 1}} / {{questions.length}}</text>
+        <text class="tag tag-approved">答对 {{stats.correct}}</text>
+      </view>
+
+      <view class="card">
+        <view class="qtype">{{current.typeText}}</view>
+        <view class="qtext">{{current.content.question}}</view>
+
+        <!-- 单选 -->
+        <view wx:if="{{current.type === 'single_choice'}}" class="options">
+          <view
+            wx:for="{{current.options}}"
+            wx:key="label"
+            class="option {{selected === item.label ? 'opt-sel' : ''}} {{feedback && item.label === '' ? '' : ''}}"
+            bindtap="pickOption"
+            data-label="{{item.label}}"
+          >
+            <text class="opt-label">{{item.label}}</text>
+            <text class="grow">{{item.text}}</text>
+          </view>
+        </view>
+
+        <!-- 判断 -->
+        <view wx:if="{{current.type === 'true_false'}}" class="tf-row">
+          <view class="tf-btn {{tfAnswer === 'true' ? 'tf-sel' : ''}}" bindtap="pickTf" data-v="true">对 ✓</view>
+          <view class="tf-btn {{tfAnswer === 'false' ? 'tf-sel' : ''}}" bindtap="pickTf" data-v="false">错 ✗</view>
+        </view>
+
+        <!-- 填空 -->
+        <view wx:if="{{current.type === 'fill_blank'}}">
+          <input
+            wx:for="{{blanks}}"
+            wx:key="*this"
+            wx:for-item="blank"
+            wx:for-index="i"
+            class="input"
+            placeholder="第 {{i + 1}} 空答案"
+            value="{{blank}}"
+            disabled="{{!!feedback}}"
+            data-i="{{i}}"
+            bindinput="onBlankInput"
+          />
+        </view>
+
+        <!-- 判分反馈 -->
+        <view wx:if="{{feedback}}" class="feedback {{feedback.is_correct ? 'fb-ok' : 'fb-no'}}">
+          <view class="bold">{{feedback.is_correct ? '🎉 回答正确！' : '💪 再想想，正确答案是：'}}</view>
+          <view wx:if="{{!feedback.is_correct}}" class="fb-answer">{{feedback.correct_text}}</view>
+          <view wx:if="{{feedback.explanation}}" class="fb-exp">💡 {{feedback.explanation}}</view>
+        </view>
+
+        <button
+          wx:if="{{!feedback}}"
+          class="btn"
+          style="width:100%;margin-top:20rpx"
+          disabled="{{submitting}}"
+          loading="{{submitting}}"
+          bindtap="submitAnswer"
+        >提交答案</button>
+        <button wx:else class="btn {{feedback.is_correct ? '' : 'btn-warn'}}" style="width:100%;margin-top:20rpx" bindtap="nextQuestion">
+          {{qIndex + 1 >= questions.length ? '查看结果 🎯' : '下一题 →'}}
+        </button>
+      </view>
+      <view class="center muted" style="padding:10rpx" bindtap="backToSetup">← 放弃本次练习</view>
+    </block>
+
+    <!-- 结果 -->
+    <block wx:if="{{view === 'result'}}">
+      <view class="card result-card">
+        <view class="result-emoji">{{stats.correct === stats.total ? '🏆' : stats.correct >= stats.total / 2 ? '👍' : '💪'}}</view>
+        <view class="h1">{{stats.correct}} / {{stats.total}}</view>
+        <view class="muted" style="margin-top:8rpx">答对 {{stats.correct}} 题，正确率 {{stats.total ? (stats.correct * 100 / stats.total).toFixed(0) : 0}}%</view>
+        <view wx:if="{{stats.correct < stats.total}}" class="muted small" style="margin-top:8rpx">答错的题已自动收进错题本 📕</view>
+        <button class="btn" style="width:100%;margin-top:40rpx" bindtap="nextRound">再来一组 🔄</button>
+        <button class="btn btn-ghost" style="width:100%;margin-top:20rpx" bindtap="backToSetup">返回选题</button>
+      </view>
+    </block>
+  </block>
+
+  <!-- ==================== 家长端：题库管理 ==================== -->
+  <block wx:else>
+    <view class="segment">
+      <view class="segment-item {{pview === 'list' ? 'active' : ''}}" bindtap="pswitch" data-v="list">题目列表</view>
+      <view class="segment-item {{pview === 'add' ? 'active' : ''}}" bindtap="pswitch" data-v="add">添加题目</view>
+      <view class="segment-item {{pview === 'import' ? 'active' : ''}}" bindtap="pswitch" data-v="import">批量导入</view>
+    </view>
+
+    <!-- 列表 -->
+    <block wx:if="{{pview === 'list'}}">
+      <view class="card">
+        <view class="row-between" style="margin-bottom:14rpx">
+          <view class="chips grow">
+            <view class="chip {{subjectId === 0 ? 'active' : ''}}" bindtap="pSubject" data-id="0">全部</view>
+            <view class="chip {{subjectId === item.id ? 'active' : ''}}" wx:for="{{subjects}}" wx:key="id" bindtap="pSubject" data-id="{{item.id}}">{{item.name}}</view>
+          </view>
+        </view>
+        <view class="row-between">
+          <picker mode="selector" range="{{['全部年级','一年级','二年级','三年级','四年级','五年级','六年级']}}" bindchange="pGrade">
+            <view class="chip {{grade === 0 ? 'active' : ''}}">年级 ▾</view>
+          </picker>
+          <view class="chips" style="margin-left:12rpx">
+            <view class="chip {{difficulty === 'basic' ? 'active' : ''}}" bindtap="pDifficulty" data-d="basic">基础</view>
+            <view class="chip {{difficulty === 'challenge' ? 'active' : ''}}" bindtap="pDifficulty" data-d="challenge">挑战</view>
+          </view>
+        </view>
+      </view>
+
+      <view class="card" wx:if="{{list.length}}">
+        <view class="item" wx:for="{{list}}" wx:key="id" bindtap="toggleItem" data-id="{{item.id}}">
+          <view class="item-main">
+            <view class="item-title">{{item.content.question}}</view>
+            <view class="item-sub">{{item.subject}} · {{item.grade_level}}年级 · {{item.typeText}} · {{item.difficulty === 'challenge' ? '挑战' : '基础'}} · {{item.points}}分</view>
+            <view wx:if="{{expandedId === item.id}}" class="q-expand">
+              <view>答案：<text class="green bold">{{item.answerText}}</text></view>
+              <view wx:if="{{item.explanation}}" class="muted" style="margin-top:6rpx">解析：{{item.explanation}}</view>
+              <button class="btn btn-sm btn-danger" style="margin-top:14rpx" catchtap="deleteQuestion" data-id="{{item.id}}">删除题目</button>
+            </view>
+          </view>
+          <text class="muted">{{expandedId === item.id ? '▾' : '▸'}}</text>
+        </view>
+      </view>
+      <view class="card" wx:elif="{{!listLoading}}">
+        <view class="empty"><view class="empty-icon">📭</view><view>该筛选条件下暂无题目</view></view>
+      </view>
+    </block>
+
+    <!-- 添加题目 -->
+    <block wx:if="{{pview === 'add'}}">
+      <view class="card">
+        <view class="card-title">科目 / 年级</view>
+        <view class="chips" style="margin-bottom:14rpx">
+          <view class="chip {{form.subject_id === item.id ? 'active' : ''}}" wx:for="{{subjects}}" wx:key="id" bindtap="fSubject" data-id="{{item.id}}">{{item.name}}</view>
+        </view>
+        <picker mode="selector" range="{{['一年级','二年级','三年级','四年级','五年级','六年级']}}" value="{{form.grade_level - 1}}" bindchange="fGrade">
+          <view class="input row-between"><text>{{form.grade_level}} 年级</text><text class="muted">▾</text></view>
+        </picker>
+        <view class="chips">
+          <view class="chip {{form.difficulty === 'basic' ? 'active' : ''}}" bindtap="fDifficulty" data-d="basic">基础(默认10分)</view>
+          <view class="chip {{form.difficulty === 'challenge' ? 'active' : ''}}" bindtap="fDifficulty" data-d="challenge">挑战(默认20分)</view>
+        </view>
+      </view>
+
+      <view class="card">
+        <view class="card-title">题型</view>
+        <view class="chips">
+          <view class="chip {{form.type === 'single_choice' ? 'active' : ''}}" bindtap="fType" data-t="single_choice">单选题</view>
+          <view class="chip {{form.type === 'true_false' ? 'active' : ''}}" bindtap="fType" data-t="true_false">判断题</view>
+          <view class="chip {{form.type === 'fill_blank' ? 'active' : ''}}" bindtap="fType" data-t="fill_blank">填空题</view>
+        </view>
+      </view>
+
+      <view class="card">
+        <view class="form-label">题干（填空题用 ___ 表示空）</view>
+        <textarea class="textarea" placeholder="请输入题目内容" value="{{form.question}}" data-field="question" bindinput="fInput" maxlength="500"></textarea>
+
+        <block wx:if="{{form.type === 'single_choice'}}">
+          <view class="form-label">选项（正确答案行首标 ✅）</view>
+          <view class="opt-edit" wx:for="{{form.options}}" wx:key="*this" wx:for-index="i">
+            <text class="opt-label">{{labels[i]}}</text>
+            <input class="input grow" style="margin-bottom:12rpx" placeholder="选项 {{labels[i]}} 内容" value="{{item}}" data-field="option" data-i="{{i}}" bindinput="fInput" />
+            <view class="opt-ans {{form.answer_label === labels[i] ? 'opt-ans-on' : ''}}" bindtap="fAnswerLabel" data-l="{{labels[i]}}">{{form.answer_label === labels[i] ? '✅' : '设为答案'}}</view>
+          </view>
+          <view class="muted small" bindtap="addOptionRow" wx:if="{{form.options.length < 6}}">+ 添加选项</view>
+        </block>
+
+        <block wx:if="{{form.type === 'true_false'}}">
+          <view class="form-label">正确答案</view>
+          <view class="chips">
+            <view class="chip {{form.answer_tf === 'true' ? 'active' : ''}}" bindtap="fAnswerTf" data-v="true">对 ✓</view>
+            <view class="chip {{form.answer_tf === 'false' ? 'active' : ''}}" bindtap="fAnswerTf" data-v="false">错 ✗</view>
+          </view>
+        </block>
+
+        <block wx:if="{{form.type === 'fill_blank'}}">
+          <view class="form-label">答案（多个可接受答案用 / 分隔）</view>
+          <input class="input" placeholder="如：5 或 9/9.0" value="{{form.answer_blank}}" data-field="answer_blank" bindinput="fInput" />
+        </block>
+
+        <view class="form-label">解析（可选）</view>
+        <textarea class="textarea" style="min-height:100rpx" placeholder="解题思路说明" value="{{form.explanation}}" data-field="explanation" bindinput="fInput" maxlength="1000"></textarea>
+
+        <button class="btn" style="width:100%" bindtap="submitQuestion">保存题目</button>
+      </view>
+    </block>
+
+    <!-- 批量导入 -->
+    <block wx:if="{{pview === 'import'}}">
+      <view class="card">
+        <view class="card-title">批量导入题目</view>
+        <view class="muted small" style="margin-bottom:14rpx;line-height:1.8">
+          粘贴 JSON 数组（单次 ≤500 条）。字段：subject_id(1数学/2语文/3英语/4科学/5常识)、grade_level(1-6)、difficulty(basic/challenge)、type(single_choice/true_false/fill_blank)、content: {"question":"...","options":["A内容","B内容"]}(单选)、answer(单选"A"/判断 true/填空"文本")
+        </view>
+        <textarea class="textarea" style="min-height:280rpx" placeholder='[{"subject_id":1,"grade_level":1,"difficulty":"basic","type":"true_false","content":{"question":"1+1=2"},"answer":true}]' value="{{importText}}" bindinput="onImportInput"></textarea>
+        <button class="btn" style="width:100%" bindtap="doImport">开始导入</button>
+      </view>
+      <view class="card" wx:if="{{importResult}}">
+        <view class="bold green">✅ 成功导入 {{importResult.inserted_count}} 条</view>
+        <view wx:if="{{importResult.failed_count > 0}}" class="warn" style="margin-top:10rpx">❌ 失败 {{importResult.failed_count}} 条：</view>
+        <view class="muted small" wx:for="{{importResult.failed}}" wx:key="line" style="margin-top:6rpx">第 {{item.line}} 条：{{item.reason}}</view>
+      </view>
+    </block>
+  </block>
+</view>

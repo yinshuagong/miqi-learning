@@ -1,0 +1,56 @@
+// 自定义 tabBar：按角色渲染不同菜单（原生 tabBar 无法动态切换）
+const auth = require('../utils/auth');
+
+// 两个角色共用同一组页面路径（app.json tabBar.list 固定 5 个），仅图标/文字不同
+const TABS = {
+  child: [
+    { icon: '🏠', text: '首页', path: '/pages/home/home' },
+    { icon: '✏️', text: '练习', path: '/pages/practice/practice' },
+    { icon: '✅', text: '打卡', path: '/pages/checkin/checkin' },
+    { icon: '🦊', text: '宠物', path: '/pages/pet/pet' },
+    { icon: '😊', text: '我的', path: '/pages/profile/profile' },
+  ],
+  parent: [
+    { icon: '📊', text: '总览', path: '/pages/home/home' },
+    { icon: '📋', text: '审核', path: '/pages/checkin/checkin' },
+    { icon: '📚', text: '题库', path: '/pages/practice/practice' },
+    { icon: '🎁', text: '商城', path: '/pages/pet/pet' },
+    { icon: '😊', text: '我的', path: '/pages/profile/profile' },
+  ],
+};
+
+Component({
+  data: {
+    selected: 0,
+    role: 'child',
+    tabs: TABS.child,
+  },
+
+  lifetimes: {
+    attached() {
+      this.refresh();
+    },
+  },
+
+  methods: {
+    /** 各页面 onShow 调用：刷新角色 + 高亮当前页 */
+    setSelected(index) {
+      this.refresh();
+      this.setData({ selected: index });
+    },
+
+    refresh() {
+      const role = auth.isParent() ? 'parent' : 'child';
+      if (role !== this.data.role) {
+        this.setData({ role, tabs: TABS[role] });
+      }
+    },
+
+    onTabTap(e) {
+      const index = Number(e.currentTarget.dataset.index);
+      const path = this.data.tabs[index].path;
+      if (index === this.data.selected) return;
+      wx.switchTab({ url: path });
+    },
+  },
+});

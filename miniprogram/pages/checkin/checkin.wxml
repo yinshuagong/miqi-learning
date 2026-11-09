@@ -1,0 +1,293 @@
+<view class="page-body" wx:if="{{ready}}">
+  <!-- ==================== 儿童端 ==================== -->
+  <block wx:if="{{isChild}}">
+    <view class="segment">
+      <view class="segment-item {{seg === 'tasks' ? 'active' : ''}}" bindtap="switchSeg" data-seg="tasks">📋 任务</view>
+      <view class="segment-item {{seg === 'habits' ? 'active' : ''}}" bindtap="switchSeg" data-seg="habits">⭐ 习惯</view>
+    </view>
+
+    <!-- 任务 -->
+    <block wx:if="{{seg === 'tasks'}}">
+      <view class="card" wx:if="{{tasks.length}}">
+        <view class="item" wx:for="{{tasks}}" wx:key="id">
+          <view class="item-icon">{{item.catIcon}}</view>
+          <view class="item-main">
+            <view class="item-title">{{item.title}}</view>
+            <view class="item-sub">{{item.schedText}} · 今日 {{item.doneCount}}/{{item.limit}} <text wx:if="{{item.pendingN}}">· {{item.pendingN}} 条待审核</text></view>
+          </view>
+          <view class="col-right">
+            <view class="points-badge">+{{item.points}}</view>
+            <button
+              wx:if="{{!item.full}}"
+              class="btn btn-sm"
+              bindtap="completeTask"
+              data-id="{{item.id}}"
+            >完成</button>
+            <view wx:else class="tag {{item.allDone ? 'tag-approved' : 'tag-pending'}}">{{item.allDone ? '已完成' : '待审核'}}</view>
+          </view>
+        </view>
+      </view>
+      <view class="card" wx:else>
+        <view class="empty"><view class="empty-icon">📋</view><view>今天没有任务，去「我的」看看？</view></view>
+      </view>
+    </block>
+
+    <!-- 习惯 -->
+    <block wx:if="{{seg === 'habits'}}">
+      <view class="card" wx:if="{{habits.length}}">
+        <view class="row-between" style="margin-bottom:8rpx">
+          <view class="card-title" style="margin:0">我的习惯</view>
+          <view class="muted small" bindtap="toggleStats">{{showStats ? '收起统计 ▴' : '本周统计 ▾'}}</view>
+        </view>
+        <view class="item" wx:for="{{habits}}" wx:key="id">
+          <view class="item-icon">{{item.icon || item.catIcon}}</view>
+          <view class="item-main">
+            <view class="item-title">{{item.name}} <text class="streak" wx:if="{{item.streak}}">🔥{{item.streak}}</text></view>
+            <view class="item-sub">今日 {{item.today_count || 0}}/{{item.limit}} <text wx:if="{{item.pendingN}}">· {{item.pendingN}} 条待审核</text></view>
+          </view>
+          <view class="col-right">
+            <view class="points-badge">+{{item.points}}</view>
+            <button
+              wx:if="{{!item.checked_today && !item.full}}"
+              class="btn btn-sm btn-green"
+              bindtap="checkinHabit"
+              data-id="{{item.id}}"
+            >打卡</button>
+            <view wx:else class="tag {{item.checked_today ? 'tag-approved' : 'tag-pending'}}">{{item.checked_today ? '已打卡' : '待审核'}}</view>
+          </view>
+        </view>
+      </view>
+      <view class="card" wx:else>
+        <view class="empty"><view class="empty-icon">⭐</view><view>还没有习惯，等家长创建吧</view></view>
+      </view>
+
+      <!-- 本周打卡统计 -->
+      <view class="card" wx:if="{{showStats}}">
+        <view class="card-title">本周打卡统计</view>
+        <view class="chart">
+          <view class="chart-col" wx:for="{{statBars}}" wx:key="date">
+            <view class="chart-num">{{item.count}}</view>
+            <view class="chart-bar-box"><view class="chart-bar bar-green" style="height:{{item.pct}}%"></view></view>
+            <view class="muted chart-date">{{item.date}}</view>
+          </view>
+        </view>
+      </view>
+    </block>
+  </block>
+
+  <!-- ==================== 家长端 ==================== -->
+  <block wx:else>
+    <view class="segment">
+      <view class="segment-item {{pseg === 'review' ? 'active' : ''}}" bindtap="pswitch" data-seg="review">审核</view>
+      <view class="segment-item {{pseg === 'taskMgmt' ? 'active' : ''}}" bindtap="pswitch" data-seg="taskMgmt">任务</view>
+      <view class="segment-item {{pseg === 'habitMgmt' ? 'active' : ''}}" bindtap="pswitch" data-seg="habitMgmt">习惯</view>
+      <view class="segment-item {{pseg === 'badges' ? 'active' : ''}}" bindtap="pswitch" data-seg="badges">徽章</view>
+    </view>
+
+    <!-- 审核中心 -->
+    <block wx:if="{{pseg === 'review'}}">
+      <view class="segment">
+        <view class="segment-item {{reviewStatus === 'pending' ? 'active' : ''}}" bindtap="setReviewStatus" data-s="pending">待审核</view>
+        <view class="segment-item {{reviewStatus === 'all' ? 'active' : ''}}" bindtap="setReviewStatus" data-s="all">全部</view>
+      </view>
+      <view class="card" wx:if="{{reviews.length}}">
+        <view class="review-item" wx:for="{{reviews}}" wx:key="id">
+          <view class="row">
+            <view class="item-icon">{{item.icon}}</view>
+            <view class="item-main">
+              <view class="item-title">{{item.name}}</view>
+              <view class="item-sub">{{item.child_name}} · {{item.dateText}} · {{item.timeText}}</view>
+            </view>
+            <view style="text-align:right">
+              <view class="points-badge">+{{item.pointsText}}</view>
+              <view class="tag tag-{{item.status}}" style="margin-top:8rpx">{{item.status === 'pending' ? '待审核' : item.status === 'approved' ? '已通过' : '已拒绝'}}</view>
+            </view>
+          </view>
+          <view class="review-actions">
+            <block wx:if="{{item.status === 'pending'}}">
+              <button class="btn btn-sm btn-danger" bindtap="doReview" data-kind="{{item.kind}}" data-id="{{item.id}}" data-action="reject">拒绝</button>
+              <button class="btn btn-sm btn-green" bindtap="doReview" data-kind="{{item.kind}}" data-id="{{item.id}}" data-action="approve">通过 ✓</button>
+            </block>
+            <button wx:if="{{item.status === 'approved'}}" class="btn btn-sm btn-ghost" bindtap="doReview" data-kind="{{item.kind}}" data-id="{{item.id}}" data-action="revert">撤销</button>
+          </view>
+        </view>
+      </view>
+      <view class="card" wx:else>
+        <view class="empty"><view class="empty-icon">🎉</view><view>{{reviewStatus === 'pending' ? '太棒了，没有待审核的记录' : '暂无记录'}}</view></view>
+      </view>
+    </block>
+
+    <!-- 任务管理 -->
+    <block wx:if="{{pseg === 'taskMgmt'}}">
+      <view style="margin:0 24rpx 20rpx">
+        <button class="btn" style="width:100%" bindtap="newTask">＋ 布置新任务</button>
+      </view>
+      <view class="card" wx:if="{{parentTasks.length}}">
+        <view class="item" wx:for="{{parentTasks}}" wx:key="id">
+          <view class="item-icon">{{item.catIcon}}</view>
+          <view class="item-main">
+            <view class="item-title">{{item.title}} <text class="muted small" wx:if="{{!item.is_active}}">（已停用）</text></view>
+            <view class="item-sub">
+              {{item.repeat_type === 'daily' ? '每日' : item.schedText ? '指定 ' + item.schedText : '单次'}} · {{item.points}}分 · 限{{item.daily_limit}}次/天 · 今日完成 {{item.doneCount}}
+            </view>
+          </view>
+          <view class="col-right">
+            <view class="row" style="gap:10rpx">
+              <view class="mini-btn" bindtap="editTask" data-id="{{item.id}}">编辑</view>
+              <view class="mini-btn" bindtap="toggleTaskActive" data-id="{{item.id}}" data-active="{{item.is_active}}">{{item.is_active ? '停用' : '启用'}}</view>
+              <view class="mini-btn danger" bindtap="deleteTask" data-id="{{item.id}}">删</view>
+            </view>
+          </view>
+        </view>
+      </view>
+      <view class="card" wx:else>
+        <view class="empty"><view class="empty-icon">📋</view><view>还没有任务，点上方按钮布置</view></view>
+      </view>
+    </block>
+
+    <!-- 习惯管理 -->
+    <block wx:if="{{pseg === 'habitMgmt'}}">
+      <view style="margin:0 24rpx 20rpx">
+        <button class="btn" style="width:100%" bindtap="newHabit">＋ 创建新习惯</button>
+      </view>
+      <view class="card" wx:if="{{parentHabits.length}}">
+        <view class="item" wx:for="{{parentHabits}}" wx:key="id">
+          <view class="item-icon">{{item.icon || item.catIcon}}</view>
+          <view class="item-main">
+            <view class="item-title">{{item.name}} <text class="muted small">{{item.catName}} · {{item.points}}分 · 限{{item.daily_limit}}次/天</text></view>
+            <view class="item-sub">{{item.childText || '暂无孩子数据'}}</view>
+          </view>
+          <view class="row" style="gap:10rpx">
+            <view class="mini-btn" bindtap="editHabit" data-id="{{item.id}}">编辑</view>
+            <view class="mini-btn danger" bindtap="deleteHabit" data-id="{{item.id}}">删</view>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 徽章管理 -->
+    <block wx:if="{{pseg === 'badges'}}">
+      <view style="margin:0 24rpx 20rpx">
+        <button class="btn" style="width:100%" bindtap="newBadge">＋ 创建徽章</button>
+      </view>
+      <view class="card" wx:if="{{badges.length}}">
+        <view class="item" wx:for="{{badges}}" wx:key="id">
+          <view class="item-icon">{{item.icon}}</view>
+          <view class="item-main">
+            <view class="item-title">{{item.name}} <text class="muted small" wx:if="{{item.custom}}">自定义</text></view>
+            <view class="item-sub">{{item.reqName}} ≥ {{item.requirement_value}} · 奖励 {{item.points_reward}} 分</view>
+          </view>
+          <view class="mini-btn danger" bindtap="deleteBadge" data-id="{{item.id}}">删</view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 任务表单（新建/编辑） -->
+    <view class="mask" wx:if="{{taskForm}}" bindtap="closeTaskForm">
+      <view class="sheet" catchtap="">
+        <view class="card-title">{{editingTaskId ? '编辑任务' : '布置新任务'}}</view>
+        <view class="form-label">任务标题</view>
+        <input class="input" placeholder="如：完成口算 20 题" value="{{taskForm.title}}" data-field="title" bindinput="tfInput" maxlength="200" />
+        <view class="form-label">说明（可选）</view>
+        <input class="input" placeholder="补充说明" value="{{taskForm.description}}" data-field="description" bindinput="tfInput" maxlength="500" />
+        <view class="form-label">类别</view>
+        <view class="chips">
+          <view class="chip {{taskForm.category === item.v ? 'active' : ''}}" wx:for="{{cats}}" wx:key="v" bindtap="tfCat" data-v="{{item.v}}">{{item.name}}</view>
+        </view>
+        <view class="form-row2">
+          <view class="grow">
+            <view class="form-label">积分</view>
+            <input class="input" type="number" value="{{taskForm.points}}" data-field="points" bindinput="tfInput" />
+          </view>
+          <view class="grow" style="margin-left:16rpx">
+            <view class="form-label">每天限次数</view>
+            <input class="input" type="number" value="{{taskForm.daily_limit}}" data-field="daily_limit" bindinput="tfInput" />
+          </view>
+        </view>
+        <view class="form-label">重复方式</view>
+        <view class="chips">
+          <view class="chip {{taskForm.repeat_type === 'daily' ? 'active' : ''}}" bindtap="tfRepeat" data-v="daily">每日任务</view>
+          <view class="chip {{taskForm.repeat_type === 'once' ? 'active' : ''}}" bindtap="tfRepeat" data-v="once">指定日期</view>
+        </view>
+        <picker wx:if="{{taskForm.repeat_type === 'once'}}" mode="date" value="{{datePick}}" bindchange="tfDate">
+          <view class="input row-between"><text>{{taskForm.scheduled_date || '选择日期'}}</text><text class="muted">▾</text></view>
+        </picker>
+        <picker mode="date" value="{{taskForm.end_date}}" bindchange="tfEndDate">
+          <view class="input row-between"><text>{{taskForm.end_date || '截止日期（可选）'}}</text><text class="muted">▾</text></view>
+        </picker>
+        <view class="row" style="gap:20rpx;margin-top:10rpx">
+          <button class="btn btn-ghost grow" bindtap="closeTaskForm">取消</button>
+          <button class="btn grow" bindtap="saveTask">保存</button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 习惯表单 -->
+    <view class="mask" wx:if="{{habitForm}}" bindtap="closeHabitForm">
+      <view class="sheet" catchtap="">
+        <view class="card-title">{{editingHabitId ? '编辑习惯' : '创建新习惯'}}</view>
+        <view class="form-label">习惯名称</view>
+        <input class="input" placeholder="如：睡前刷牙" value="{{habitForm.name}}" data-field="name" bindinput="hfInput" maxlength="100" />
+        <view class="form-label">类别</view>
+        <view class="chips">
+          <view class="chip {{habitForm.category === item.v ? 'active' : ''}}" wx:for="{{habitCats}}" wx:key="v" bindtap="hfCat" data-v="{{item.v}}">{{item.name}}</view>
+        </view>
+        <view class="form-row2">
+          <view class="grow">
+            <view class="form-label">图标（emoji）</view>
+            <input class="input" value="{{habitForm.icon}}" data-field="icon" bindinput="hfInput" maxlength="4" />
+          </view>
+          <view class="grow" style="margin-left:16rpx">
+            <view class="form-label">积分</view>
+            <input class="input" type="number" value="{{habitForm.points}}" data-field="points" bindinput="hfInput" />
+          </view>
+          <view class="grow" style="margin-left:16rpx">
+            <view class="form-label">限次/天</view>
+            <input class="input" type="number" value="{{habitForm.daily_limit}}" data-field="daily_limit" bindinput="hfInput" />
+          </view>
+        </view>
+        <view class="form-label">说明（可选）</view>
+        <input class="input" placeholder="补充说明" value="{{habitForm.description}}" data-field="description" bindinput="hfInput" maxlength="500" />
+        <view class="row" style="gap:20rpx;margin-top:10rpx">
+          <button class="btn btn-ghost grow" bindtap="closeHabitForm">取消</button>
+          <button class="btn grow" bindtap="saveHabit">保存</button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 徽章表单 -->
+    <view class="mask" wx:if="{{badgeForm}}" bindtap="closeBadgeForm">
+      <view class="sheet" catchtap="">
+        <view class="card-title">创建徽章</view>
+        <view class="form-row2">
+          <view style="width:160rpx">
+            <view class="form-label">图标</view>
+            <input class="input" value="{{badgeForm.icon}}" data-field="icon" bindinput="bfInput" maxlength="4" />
+          </view>
+          <view class="grow" style="margin-left:16rpx">
+            <view class="form-label">徽章名称</view>
+            <input class="input" placeholder="如：坚持一周" value="{{badgeForm.name}}" data-field="name" bindinput="bfInput" maxlength="50" />
+          </view>
+        </view>
+        <view class="form-label">达成条件</view>
+        <picker mode="selector" range="{{requirementTypes}}" range-key="name" value="{{reqTypeIndex}}" bindchange="bfType">
+          <view class="input row-between"><text>{{requirementTypes[reqTypeIndex].name}}</text><text class="muted">▾</text></view>
+        </picker>
+        <view class="form-row2">
+          <view class="grow">
+            <view class="form-label">条件数值</view>
+            <input class="input" type="number" value="{{badgeForm.requirement_value}}" data-field="requirement_value" bindinput="bfInput" />
+          </view>
+          <view class="grow" style="margin-left:16rpx">
+            <view class="form-label">奖励积分</view>
+            <input class="input" type="number" value="{{badgeForm.points_reward}}" data-field="points_reward" bindinput="bfInput" />
+          </view>
+        </view>
+        <view class="row" style="gap:20rpx;margin-top:10rpx">
+          <button class="btn btn-ghost grow" bindtap="closeBadgeForm">取消</button>
+          <button class="btn grow" bindtap="saveBadge">保存</button>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

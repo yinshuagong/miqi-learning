@@ -1,0 +1,160 @@
+/**app.wxss 全局样式（对齐 web 版配色：主蓝 #4AA8E8/#5DC7F5，辅以绿/紫/橙/黄）**/
+page {
+  background: #f5f7fa;
+  font-size: 28rpx;
+  color: #333;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+/* ============ 通用布局 ============ */
+.page-body { padding: 24rpx 0 140rpx; } /* 底部留出 tab-bar 高度 */
+
+.card {
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 24rpx;
+  margin: 0 24rpx 20rpx;
+  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.04);
+}
+
+.card-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  margin-bottom: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.row { display: flex; align-items: center; }
+.row-between { display: flex; align-items: center; justify-content: space-between; }
+.flex-wrap { display: flex; flex-wrap: wrap; gap: 12rpx; }
+.grow { flex: 1; }
+.center { text-align: center; }
+
+.muted { color: #999; font-size: 24rpx; }
+.small { font-size: 24rpx; }
+.bold { font-weight: 600; }
+.h1 { font-size: 40rpx; font-weight: 700; }
+.pri { color: #4aa8e8; }
+.warn { color: #ff7043; }
+.green { color: #35c08e; }
+
+/* ============ 按钮 ============ */
+.btn {
+  background: linear-gradient(135deg, #4aa8e8, #5dc7f5);
+  color: #fff;
+  border-radius: 44rpx;
+  font-size: 30rpx;
+  padding: 0 36rpx;
+  height: 80rpx;
+  line-height: 80rpx;
+  text-align: center;
+  border: none;
+}
+.btn::after { border: none; }
+.btn[disabled] { opacity: 0.5; color: #fff; }
+.btn-sm { height: 56rpx; line-height: 56rpx; font-size: 24rpx; padding: 0 24rpx; border-radius: 28rpx; }
+.btn-warn { background: linear-gradient(135deg, #ff9800, #ffb74d); }
+.btn-ghost {
+  background: #fff;
+  color: #4aa8e8;
+  border: 2rpx solid #4aa8e8;
+}
+.btn-danger { background: #ffecec; color: #e53935; }
+.btn-green { background: linear-gradient(135deg, #35c08e, #5ddba8); }
+
+/* ============ 标签/筛选 chips ============ */
+.chips { display: flex; flex-wrap: wrap; gap: 14rpx; }
+.chip {
+  padding: 10rpx 26rpx;
+  border-radius: 30rpx;
+  background: #f0f4f8;
+  color: #666;
+  font-size: 26rpx;
+  border: 2rpx solid transparent;
+}
+.chip.active {
+  background: #e8f5fe;
+  color: #2c8fd0;
+  border-color: #4aa8e8;
+  font-weight: 600;
+}
+
+/* ============ 表单 ============ */
+.input {
+  background: #f7f9fb;
+  border-radius: 14rpx;
+  padding: 18rpx 22rpx;
+  font-size: 28rpx;
+  margin-bottom: 18rpx;
+}
+.textarea {
+  background: #f7f9fb;
+  border-radius: 14rpx;
+  padding: 18rpx 22rpx;
+  font-size: 28rpx;
+  width: auto;
+  min-height: 140rpx;
+  margin-bottom: 18rpx;
+}
+.form-label { font-size: 26rpx; color: #666; margin: 10rpx 0 8rpx; }
+
+/* ============ 列表项 ============ */
+.item {
+  display: flex;
+  align-items: center;
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid #f0f2f5;
+}
+.item:last-child { border-bottom: none; }
+.item-icon {
+  width: 76rpx;
+  height: 76rpx;
+  border-radius: 20rpx;
+  background: #e8f5fe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40rpx;
+  margin-right: 20rpx;
+  flex-shrink: 0;
+}
+.item-main { flex: 1; min-width: 0; }
+.item-title { font-size: 30rpx; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-sub { font-size: 24rpx; color: #999; margin-top: 4rpx; }
+
+/* ============ 状态徽标 ============ */
+.tag {
+  display: inline-block;
+  padding: 4rpx 16rpx;
+  border-radius: 20rpx;
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+.tag-pending { background: #fff7e6; color: #fa8c16; }
+.tag-approved { background: #e6f9f0; color: #35c08e; }
+.tag-rejected { background: #ffecec; color: #e53935; }
+.tag-done { background: #e8f5fe; color: #2c8fd0; }
+
+/* ============ 进度条 ============ */
+.bar { background: #eef2f6; border-radius: 10rpx; height: 16rpx; overflow: hidden; flex: 1; }
+.bar-inner { height: 100%; border-radius: 10rpx; background: linear-gradient(90deg, #4aa8e8, #5dc7f5); }
+.bar-green { background: linear-gradient(90deg, #35c08e, #5ddba8); }
+.bar-orange { background: linear-gradient(90deg, #ff9800, #ffb74d); }
+
+/* ============ 空状态 ============ */
+.empty { text-align: center; padding: 60rpx 0; color: #bbb; font-size: 26rpx; }
+.empty-icon { font-size: 80rpx; margin-bottom: 16rpx; }
+
+/* ============ 分段器 ============ */
+.segment { display: flex; background: #eef2f6; border-radius: 16rpx; padding: 6rpx; margin: 0 24rpx 20rpx; }
+.segment-item {
+  flex: 1;
+  text-align: center;
+  padding: 14rpx 0;
+  font-size: 26rpx;
+  color: #666;
+  border-radius: 12rpx;
+}
+.segment-item.active { background: #fff; color: #2c8fd0; font-weight: 600; box-shadow: 0 2rpx 6rpx rgba(0,0,0,0.06); }

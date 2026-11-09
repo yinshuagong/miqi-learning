@@ -1,0 +1,114 @@
+.user-card {
+  background: linear-gradient(135deg, #4aa8e8, #5dc7f5);
+  color: #fff;
+}
+.user-card .muted {
+  color: rgba(255, 255, 255, 0.75);
+}
+.avatar {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 44rpx;
+  font-weight: 700;
+  color: #fff;
+  flex-shrink: 0;
+}
+.points-pill {
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 30rpx;
+  padding: 8rpx 24rpx;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.stat-grid {
+  display: flex;
+  flex-wrap: wrap;
+}
+.stat-cell {
+  width: 33.33%;
+  text-align: center;
+  padding: 14rpx 0;
+}
+.stat-num {
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.grid8 {
+  display: flex;
+  flex-wrap: wrap;
+}
+.grid8-item {
+  width: 25%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18rpx 0;
+}
+.grid8-icon {
+  font-size: 52rpx;
+}
+.grid8-text {
+  font-size: 24rpx;
+  color: #666;
+  margin-top: 10rpx;
+}
+
+.notif {
+  display: flex;
+  gap: 14rpx;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid #f0f2f5;
+  align-items: flex-start;
+}
+.notif:last-child { border-bottom: none; }
+.notif-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: #ff7043;
+  margin-top: 14rpx;
+  flex-shrink: 0;
+}
+.notif-dot.read { background: #ddd; }
+
+.chart {
+  display: flex;
+  align-items: flex-end;
+  height: 260rpx;
+}
+.chart-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  justify-content: flex-end;
+}
+.chart-num {
+  font-size: 20rpx;
+  color: #999;
+}
+.chart-bar-box {
+  width: 30rpx;
+  height: 160rpx;
+  background: #eef2f6;
+  border-radius: 10rpx;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  margin: 8rpx 0;
+}
+.chart-bar {
+  width: 100%;
+  background: linear-gradient(180deg, #5dc7f5, #4aa8e8);
+  border-radius: 10rpx;
+}
+.chart-date {
+  font-size: 20rpx;
+}

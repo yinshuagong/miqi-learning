@@ -1,0 +1,64 @@
+.pet-card {
+  background: linear-gradient(160deg, #fff, #f0f9ff);
+}
+.pet-emoji {
+  font-size: 130rpx;
+  line-height: 1.4;
+}
+.pet-stat {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 22rpx;
+}
+.pet-stat text:first-child {
+  width: 110rpx;
+  flex-shrink: 0;
+}
+.pet-stat text:last-child {
+  width: 90rpx;
+  text-align: right;
+  flex-shrink: 0;
+}
+.review-item {
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid #f0f2f5;
+}
+.review-item:last-child { border-bottom: none; }
+.review-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16rpx;
+  margin-top: 16rpx;
+}
+.mini-btn {
+  font-size: 24rpx;
+  color: #2c8fd0;
+  background: #e8f5fe;
+  padding: 8rpx 20rpx;
+  border-radius: 24rpx;
+}
+.mini-btn.danger {
+  color: #e53935;
+  background: #ffecec;
+}
+.mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+}
+.sheet {
+  background: #fff;
+  border-radius: 32rpx 32rpx 0 0;
+  width: 100%;
+  padding: 32rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+.form-row2 {
+  display: flex;
+}

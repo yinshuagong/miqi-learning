@@ -5,6 +5,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { query } from '../config/database.js';
 import { AppError, ValidationError, AuthError, ForbiddenError, NotFoundError } from '../middleware/errorHandler.js';
+import { recordLogin } from '../services/auditService.js';
 
 // bcrypt 加密轮数
 const BCRYPT_ROUNDS = 10;
@@ -49,6 +50,20 @@ const sanitizeUser = (user) => {
 };
 
 // ============ 注册（家长/孩子） ============
+
+/**
+ * 提取客户端信息（登录日志用）
+ * nginx 反代后真实 IP 在 X-Forwarded-For 首段
+ */
+const clientInfo = (req) => ({
+  ip: (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || '',
+  ua: req.headers['user-agent'] || '',
+});
+
+/**
+ * 脱敏 openid（仅用于日志展示，避免完整采集标识落日志）
+ */
+const maskOpenid = (openid = '') => (openid.length > 6 ? `${openid.slice(0, 6)}****` : '****');
 
 /**
  * 生成6位绑定码（去除易混淆字符 I/O/0/1）
@@ -129,6 +144,7 @@ export const register = async (req, res, next) => {
 export const login = async (req, res, next) => {
   try {
     const { username, password } = req.body;
+    const { ip, ua } = clientInfo(req);
 
     // 查询用户（仅限活跃账号）
     const selectRes = await query(
@@ -140,6 +156,7 @@ export const login = async (req, res, next) => {
 
     // 用户不存在或被禁用 → 统一返回"用户名或密码错误"
     if (selectRes.rows.length === 0) {
+      await recordLogin({ userId: 0, actorName: username, success: false, ip, ua, detail: '账号密码登录失败: 用户名不存在或已停用' });
       throw new AuthError('用户名或密码错误', 'INVALID_CREDENTIALS');
     }
 
@@ -148,11 +165,13 @@ export const login = async (req, res, next) => {
     // 比对密码
     const isMatch = await bcrypt.compare(password, user.password_hash);
     if (!isMatch) {
+      await recordLogin({ userId: user.id, actorName: user.username, success: false, ip, ua, detail: '账号密码登录失败: 密码错误' });
       throw new AuthError('用户名或密码错误', 'INVALID_CREDENTIALS');
     }
 
     // 签发 JWT
     const token = generateToken(user);
+    await recordLogin({ userId: user.id, actorName: user.username, success: true, ip, ua, detail: '账号密码登录' });
 
     res.json({
       success: true,
@@ -628,6 +647,205 @@ export const switchToChild = async (req, res, next) => {
   }
 };
 
+// ============ 微信小程序登录 ============
+
+// 微信 code2session 接口地址
+const WX_CODE2SESSION_URL = 'https://api.weixin.qq.com/sns/jscode2session';
+// 绑定票据有效期（jwt expiresIn 格式）
+const WX_BIND_TICKET_TTL = '10m';
+
+/**
+ * 调用微信 code2session，用 wx.login 的 code 换取 openid
+ * @param {string} code - 小程序 wx.login 返回的临时凭证
+ * @returns {Promise<{openid: string, unionid: string|null}>}
+ */
+const codeToSession = async (code) => {
+  const appid = process.env.WX_APPID;
+  const secret = process.env.WX_APP_SECRET;
+  if (!appid || !secret) {
+    throw new AppError('服务端未配置微信小程序参数（WX_APPID/WX_APP_SECRET）', 500, 'WX_NOT_CONFIGURED');
+  }
+
+  const url = `${WX_CODE2SESSION_URL}?appid=${encodeURIComponent(appid)}&secret=${encodeURIComponent(secret)}&js_code=${encodeURIComponent(code)}&grant_type=authorization_code`;
+
+  let resp;
+  try {
+    resp = await fetch(url, { signal: AbortSignal.timeout(5000) });
+  } catch (err) {
+    console.error('[wx] code2session 请求失败:', err.message);
+    throw new AppError('微信服务连接失败，请稍后重试', 502, 'WX_NETWORK_ERROR');
+  }
+  if (!resp.ok) {
+    throw new AppError('微信服务响应异常，请稍后重试', 502, 'WX_BAD_RESPONSE');
+  }
+
+  const data = await resp.json();
+  if (data.errcode && data.errcode !== 0) {
+    // 常见错误码：40029 code无效 / 45011 频率限制 / 40226 风险用户 / -1 系统繁忙
+    const friendly = {
+      40029: '登录凭证无效，请退出小程序重新进入',
+      45011: '请求过于频繁，请稍后重试',
+      40226: '登录存在风险，请稍后重试',
+      [-1]: '微信服务繁忙，请稍后重试',
+    }[data.errcode] || '微信登录失败，请稍后重试';
+    console.error('[wx] code2session 失败:', data.errcode, data.errmsg);
+    throw new AppError(friendly, 401, 'WX_CODE2SESSION_FAILED');
+  }
+  if (!data.openid) {
+    throw new AppError('微信登录失败，请稍后重试', 502, 'WX_NO_OPENID');
+  }
+  return { openid: data.openid, unionid: data.unionid || null };
+};
+
+/**
+ * POST /api/auth/wx/login
+ * 小程序 wx.login 静默登录：
+ * - openid 已绑定账号 → 直接签发 JWT（免密登录）
+ * - 未绑定 → 返回 10 分钟有效的绑定票据，前端引导输入已有账号完成绑定
+ */
+export const wxLogin = async (req, res, next) => {
+  try {
+    const { code } = req.body;
+    const { ip, ua } = clientInfo(req);
+
+    const { openid, unionid } = await codeToSession(code);
+
+    // 查绑定关系及对应账号
+    const bindRes = await query(
+      `SELECT u.id, u.username, u.password_hash, u.role, u.nickname, u.avatar_color, u.grade_level, u.points, u.is_active, u.created_at, u.updated_at
+       FROM user_wechat w
+       INNER JOIN users u ON u.id = w.user_id
+       WHERE w.openid = $1`,
+      [openid]
+    );
+
+    if (bindRes.rows.length > 0) {
+      const user = bindRes.rows[0];
+      if (!user.is_active) {
+        await recordLogin({ userId: user.id, actorName: user.username, success: false, ip, ua, detail: `微信登录失败: 账号已停用 openid=${maskOpenid(openid)}` });
+        throw new AuthError('账号已被停用，请联系家长处理', 'ACCOUNT_DISABLED');
+      }
+      const token = generateToken(user);
+      await recordLogin({ userId: user.id, actorName: user.username, success: true, ip, ua, detail: `微信小程序登录 openid=${maskOpenid(openid)}` });
+      return res.json({
+        success: true,
+        data: {
+          status: 'bound',
+          token,
+          user: sanitizeUser(user),
+        },
+      });
+    }
+
+    // 未绑定：签发短期绑定票据（无状态 JWT 承载 openid，无需落库）
+    const bindTicket = jwt.sign(
+      { openid, unionid, purpose: 'wx-bind' },
+      process.env.JWT_SECRET,
+      { expiresIn: WX_BIND_TICKET_TTL }
+    );
+    res.json({
+      success: true,
+      data: {
+        status: 'need_bind',
+        bind_ticket: bindTicket,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * POST /api/auth/wx/bind
+ * 小程序首次绑定：绑定票据 + 已有账号（用户名密码）→ 绑定并登录
+ * 家长/孩子账号均可绑定；一个微信只能绑定一个账号，账号换微信则覆盖旧绑定
+ */
+export const wxBind = async (req, res, next) => {
+  try {
+    const { bind_ticket: bindTicket, username, password } = req.body;
+    const { ip, ua } = clientInfo(req);
+
+    // 1. 验票据，取 openid
+    let ticketPayload;
+    try {
+      ticketPayload = jwt.verify(bindTicket, process.env.JWT_SECRET);
+    } catch (err) {
+      throw new ValidationError('绑定会话已过期，请退出小程序重新进入', 'WX_BIND_TICKET_INVALID');
+    }
+    if (ticketPayload.purpose !== 'wx-bind' || !ticketPayload.openid) {
+      throw new ValidationError('绑定凭证无效，请退出小程序重新进入', 'WX_BIND_TICKET_INVALID');
+    }
+    const { openid, unionid } = ticketPayload;
+
+    // 2. 验账号密码（与 login 同口径，防账号枚举）
+    const selectRes = await query(
+      `SELECT id, username, password_hash, role, nickname, avatar_color, grade_level, points, is_active, created_at, updated_at
+       FROM users
+       WHERE username = $1 AND is_active = true`,
+      [username]
+    );
+    if (selectRes.rows.length === 0) {
+      await recordLogin({ userId: 0, actorName: username, success: false, ip, ua, detail: `微信绑定失败: 用户名不存在 openid=${maskOpenid(openid)}` });
+      throw new AuthError('用户名或密码错误', 'INVALID_CREDENTIALS');
+    }
+    const user = selectRes.rows[0];
+    const isMatch = await bcrypt.compare(password, user.password_hash);
+    if (!isMatch) {
+      await recordLogin({ userId: user.id, actorName: user.username, success: false, ip, ua, detail: `微信绑定失败: 密码错误 openid=${maskOpenid(openid)}` });
+      throw new AuthError('用户名或密码错误', 'INVALID_CREDENTIALS');
+    }
+
+    // 3. 该微信已绑定其他账号 → 拒绝
+    const conflictRes = await query(
+      'SELECT user_id FROM user_wechat WHERE openid = $1 AND user_id <> $2',
+      [openid, user.id]
+    );
+    if (conflictRes.rows.length > 0) {
+      throw new AppError('该微信已绑定其他账号，请先用原账号在「我的-微信绑定」中解绑', 409, 'WX_OPENID_TAKEN');
+    }
+
+    // 4. 绑定（该账号此前绑过其他微信则覆盖）
+    await query(
+      `INSERT INTO user_wechat (user_id, openid, unionid)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (user_id) DO UPDATE SET openid = EXCLUDED.openid, unionid = EXCLUDED.unionid`,
+      [user.id, openid, unionid]
+    );
+
+    const token = generateToken(user);
+    await recordLogin({ userId: user.id, actorName: user.username, success: true, ip, ua, detail: `微信绑定成功并登录 openid=${maskOpenid(openid)}` });
+
+    res.json({
+      success: true,
+      data: {
+        token,
+        user: sanitizeUser(user),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * POST /api/auth/wx/unbind
+ * 解除当前登录账号的微信绑定（小程序「我的」页操作）
+ */
+export const wxUnbind = async (req, res, next) => {
+  try {
+    const delRes = await query('DELETE FROM user_wechat WHERE user_id = $1', [req.user.id]);
+    res.json({
+      success: true,
+      data: {
+        unbound: delRes.rowCount > 0,
+        message: delRes.rowCount > 0 ? '已解除微信绑定' : '当前账号未绑定微信',
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export default {
   register,
   login,
@@ -644,4 +862,7 @@ export default {
   resetMyBindCode,
   verifyPassword,
   switchToChild,
+  wxLogin,
+  wxBind,
+  wxUnbind,
 };

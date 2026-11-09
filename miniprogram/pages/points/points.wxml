@@ -1,0 +1,79 @@
+<view class="page-body" wx:if="{{ready}}">
+  <!-- 家长选择孩子 -->
+  <view class="chips" style="padding:0 24rpx;margin-bottom:20rpx" wx:if="{{!isChild && children.length}}">
+    <view class="chip {{item.id === childId ? 'active' : ''}}" wx:for="{{children}}" wx:key="id" bindtap="onChildPick" data-id="{{item.id}}">
+      {{item.nickname}}
+    </view>
+  </view>
+
+  <!-- 余额卡片 -->
+  <view class="card total-card">
+    <view class="muted small" style="color:rgba(255,255,255,0.8)">{{isChild ? '我的积分' : '当前余额'}}</view>
+    <view class="total-num">⭐ {{totalPoints}}</view>
+  </view>
+
+  <!-- 家长扣分入口 -->
+  <view style="margin:0 24rpx 20rpx" wx:if="{{!isChild && childId}}">
+    <button class="btn btn-warn" style="width:100%" bindtap="openDeduct">− 扣除积分</button>
+  </view>
+
+  <view class="segment">
+    <view class="segment-item {{seg === 'ledger' ? 'active' : ''}}" bindtap="switchSeg" data-seg="ledger">积分流水</view>
+    <view class="segment-item {{seg === 'deduct' ? 'active' : ''}}" bindtap="switchSeg" data-seg="deduct">扣除记录</view>
+  </view>
+
+  <!-- 流水 -->
+  <view class="card" wx:if="{{seg === 'ledger'}}">
+    <view wx:if="{{entries.length}}">
+      <view class="item" wx:for="{{entries}}" wx:key="id">
+        <view class="item-main">
+          <view class="item-title small bold">{{item.description || item.sourceText}}</view>
+          <view class="item-sub">{{item.sourceText}} · {{item.timeText}}</view>
+        </view>
+        <view class="ledger-amount {{item.change_amount >= 0 ? 'green' : 'warn'}}">
+          {{item.change_amount >= 0 ? '+' : ''}}{{item.change_amount}}
+        </view>
+      </view>
+    </view>
+    <view wx:else class="empty"><view class="empty-icon">💰</view><view>还没有积分记录</view></view>
+  </view>
+
+  <!-- 扣除记录 -->
+  <view class="card" wx:if="{{seg === 'deduct'}}">
+    <view wx:if="{{records.length}}">
+      <view class="item" wx:for="{{records}}" wx:key="id">
+        <view class="item-main">
+          <view class="item-title small bold">{{item.reason || '家长扣除积分'}}</view>
+          <view class="item-sub">{{item.child_nickname ? item.child_nickname + ' · ' : ''}}{{item.timeText}}</view>
+        </view>
+        <view class="col-right">
+          <view class="ledger-amount warn">-{{item.points}}</view>
+          <view class="tag {{item.status === 'active' ? 'tag-pending' : 'tag-rejected'}}">{{item.status === 'active' ? '已扣除' : '已退回'}}</view>
+        </view>
+        <view
+          wx:if="{{item.status === 'active' && !isChild}}"
+          class="mini-btn"
+          style="margin-left:16rpx"
+          bindtap="revertDeduct"
+          data-id="{{item.id}}"
+        >撤销</view>
+      </view>
+    </view>
+    <view wx:else class="empty"><view class="empty-icon">✨</view><view>没有扣除记录</view></view>
+  </view>
+
+  <!-- 扣分表单 -->
+  <view class="mask" wx:if="{{deductForm}}" bindtap="closeDeduct">
+    <view class="sheet" catchtap="">
+      <view class="card-title">扣除积分</view>
+      <view class="form-label">扣除分数</view>
+      <input class="input" type="number" placeholder="如：10" value="{{deductForm.points}}" data-field="points" bindinput="dfInput" />
+      <view class="form-label">原因</view>
+      <input class="input" placeholder="如：屏幕时间超了" value="{{deductForm.reason}}" data-field="reason" bindinput="dfInput" maxlength="200" />
+      <view class="row" style="gap:20rpx;margin-top:10rpx">
+        <button class="btn btn-ghost grow" bindtap="closeDeduct">取消</button>
+        <button class="btn btn-warn grow" bindtap="saveDeduct">确认扣除</button>
+      </view>
+    </view>
+  </view>
+</view>

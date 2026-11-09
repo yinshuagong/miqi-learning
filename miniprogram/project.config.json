@@ -1,0 +1,14 @@
+{
+  "appid": "wxe623c2a47e22ae55",
+  "compileType": "miniprogram",
+  "libVersion": "latest",
+  "projectname": "miqi-learning-mp",
+  "setting": {
+    "es6": true,
+    "postcss": true,
+    "minified": true,
+    "urlCheck": true,
+    "enhance": true
+  },
+  "condition": {}
+}

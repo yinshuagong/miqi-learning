@@ -1,0 +1,24 @@
+<view class="login-wrap">
+  <view class="logo">
+    <text class="logo-icon">🌟</text>
+    <view class="logo-title">米奇学习大闯关</view>
+    <view class="logo-sub">绑定已有账号，之后打开即可自动登录</view>
+  </view>
+
+  <view class="card">
+    <view class="form-label">用户名（家长或孩子的账号）</view>
+    <input class="input" placeholder="请输入用户名" value="{{username}}" data-field="username" bindinput="onInput" />
+
+    <view class="form-label">密码</view>
+    <input class="input" password placeholder="请输入密码" value="{{password}}" data-field="password" bindinput="onInput" />
+
+    <button class="btn" style="width:100%" loading="{{submitting}}" disabled="{{submitting}}" bindtap="onSubmit">
+      绑定并登录
+    </button>
+  </view>
+
+  <view class="tips">
+    <view>· 没有账号？请先在网页端注册，家长可为孩子创建账号</view>
+    <view>· 一个微信只能绑定一个账号；解绑可在「我的-微信绑定」操作</view>
+  </view>
+</view>

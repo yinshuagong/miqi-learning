@@ -1,0 +1,47 @@
+.total-card {
+  background: linear-gradient(135deg, #4aa8e8, #5dc7f5);
+  color: #fff;
+  text-align: center;
+  padding: 40rpx 24rpx;
+}
+.total-num {
+  font-size: 64rpx;
+  font-weight: 700;
+  margin-top: 8rpx;
+}
+.ledger-amount {
+  font-size: 32rpx;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.col-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8rpx;
+  flex-shrink: 0;
+}
+.mini-btn {
+  font-size: 24rpx;
+  color: #2c8fd0;
+  background: #e8f5fe;
+  padding: 8rpx 20rpx;
+  border-radius: 24rpx;
+}
+.mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+}
+.sheet {
+  background: #fff;
+  border-radius: 32rpx 32rpx 0 0;
+  width: 100%;
+  padding: 32rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  max-height: 85vh;
+  overflow-y: auto;
+}

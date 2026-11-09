@@ -1,0 +1,28 @@
+.login-wrap {
+  padding: 80rpx 40rpx 40rpx;
+}
+.logo {
+  text-align: center;
+  margin-bottom: 50rpx;
+}
+.logo-icon {
+  font-size: 100rpx;
+}
+.logo-title {
+  font-size: 42rpx;
+  font-weight: 700;
+  color: #2c8fd0;
+  margin-top: 10rpx;
+}
+.logo-sub {
+  font-size: 26rpx;
+  color: #999;
+  margin-top: 10rpx;
+}
+.tips {
+  margin-top: 30rpx;
+  padding: 0 12rpx;
+  color: #aaa;
+  font-size: 24rpx;
+  line-height: 1.9;
+}

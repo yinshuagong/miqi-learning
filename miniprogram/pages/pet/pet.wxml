@@ -1,0 +1,206 @@
+<view class="page-body" wx:if="{{ready}}">
+  <!-- ==================== 儿童端 ==================== -->
+  <block wx:if="{{isChild}}">
+    <view class="segment">
+      <view class="segment-item {{seg === 'pet' ? 'active' : ''}}" bindtap="switchSeg" data-seg="pet">🦊 宠物</view>
+      <view class="segment-item {{seg === 'shop' ? 'active' : ''}}" bindtap="switchSeg" data-seg="shop">🛍 商城</view>
+      <view class="segment-item {{seg === 'redeem' ? 'active' : ''}}" bindtap="switchSeg" data-seg="redeem">🎁 兑换</view>
+    </view>
+
+    <!-- 宠物 -->
+    <block wx:if="{{seg === 'pet'}}">
+      <view class="card pet-card" wx:if="{{pet}}">
+        <view class="center">
+          <view class="pet-emoji">🦊</view>
+          <view class="bold" style="font-size:34rpx">{{pet.name}} · Lv.{{pet.level}}</view>
+          <view class="muted small">距离下一级还需 {{pet.level * 100 - (pet.exp % 100)}} 经验</view>
+        </view>
+        <view class="pet-stat">
+          <text class="small">经验</text>
+          <view class="bar"><view class="bar-inner" style="width:{{pet.exp % 100}}%"></view></view>
+          <text class="muted small">{{pet.exp % 100}}/100</text>
+        </view>
+        <view class="pet-stat">
+          <text class="small">🍖 饱食</text>
+          <view class="bar"><view class="bar-inner bar-orange" style="width:{{pet.hunger}}%"></view></view>
+          <text class="muted small">{{pet.hunger}}</text>
+        </view>
+        <view class="pet-stat">
+          <text class="small">💛 心情</text>
+          <view class="bar"><view class="bar-inner bar-green" style="width:{{pet.mood}}%"></view></view>
+          <text class="muted small">{{pet.mood}}</text>
+        </view>
+        <button class="btn" style="width:100%;margin-top:30rpx" bindtap="interact">
+          🎾 陪它玩一会（今日 {{pet.today_interactions || 0}}/3，每次 +5 经验）
+        </button>
+      </view>
+
+      <view class="card">
+        <view class="card-title">喂点好吃的 🍖</view>
+        <view class="muted small" style="margin-bottom:14rpx">食物购买后立即喂给宠物，提升饱食度</view>
+        <view class="item" wx:for="{{shopItems}}" wx:key="id">
+          <block wx:if="{{item.type === 'food'}}">
+            <view class="item-icon">{{item.typeIcon}}</view>
+            <view class="item-main">
+              <view class="item-title">{{item.name}}</view>
+              <view class="item-sub">{{item.effectText}} · 需 Lv.{{item.min_level}}</view>
+            </view>
+            <button class="btn btn-sm btn-warn" bindtap="feed" data-id="{{item.id}}">{{item.price}} 分喂食</button>
+          </block>
+        </view>
+      </view>
+    </block>
+
+    <!-- 商城 -->
+    <block wx:if="{{seg === 'shop'}}">
+      <view class="segment">
+        <view class="segment-item {{shopTab === 'food' ? 'active' : ''}}" bindtap="setShopTab" data-t="food">🍖 食物</view>
+        <view class="segment-item {{shopTab === 'dress' ? 'active' : ''}}" bindtap="setShopTab" data-t="dress">🎨 装扮</view>
+      </view>
+      <view class="card" wx:if="{{shopItems.length}}">
+        <block wx:if="{{shopTab === 'food'}}">
+          <view class="item" wx:for="{{shopItems}}" wx:key="id">
+            <block wx:if="{{item.type === 'food'}}">
+              <view class="item-icon">{{item.typeIcon}}</view>
+              <view class="item-main">
+                <view class="item-title">{{item.name}}</view>
+                <view class="item-sub">{{item.effectText}} · 需 Lv.{{item.min_level}}</view>
+              </view>
+              <button class="btn btn-sm btn-warn" bindtap="feed" data-id="{{item.id}}">{{item.price}} 分</button>
+            </block>
+          </view>
+        </block>
+        <block wx:if="{{shopTab === 'dress'}}">
+          <view class="item" wx:for="{{shopItems}}" wx:key="id">
+            <block wx:if="{{item.type !== 'food'}}">
+              <view class="item-icon">{{item.typeIcon}}</view>
+              <view class="item-main">
+                <view class="item-title">{{item.name}} <text class="tag tag-done" wx:if="{{item.is_equipped}}">已装备</text> <text class="muted small" wx:elif="{{item.is_owned}}">已拥有</text></view>
+                <view class="item-sub">{{item.typeName}} · {{item.description || item.effectText}} · 需 Lv.{{item.min_level}}</view>
+              </view>
+              <button wx:if="{{item.is_owned && !item.is_equipped}}" class="btn btn-sm btn-ghost" bindtap="equip" data-id="{{item.id}}">装备</button>
+              <button wx:elif="{{!item.is_owned}}" class="btn btn-sm" bindtap="purchase" data-id="{{item.id}}">{{item.price}} 分</button>
+            </block>
+          </view>
+        </block>
+      </view>
+    </block>
+
+    <!-- 兑换商城 -->
+    <block wx:if="{{seg === 'redeem'}}">
+      <view class="card">
+        <view class="card-title">积分兑换 <text class="muted small">当前 ⭐ {{user.points}}</text></view>
+        <view class="muted small" style="margin-bottom:8rpx">用积分兑换家长准备的奖励，兑换后家长确认发放</view>
+      </view>
+      <view class="card" wx:if="{{rewards.length}}">
+        <view class="item" wx:for="{{rewards}}" wx:key="id">
+          <view class="item-icon">{{item.icon}}</view>
+          <view class="item-main">
+            <view class="item-title">{{item.title}}</view>
+            <view class="item-sub" wx:if="{{item.description}}">{{item.description}}</view>
+          </view>
+          <button class="btn btn-sm" bindtap="redeem" data-id="{{item.id}}">{{item.points}} 分兑换</button>
+        </view>
+      </view>
+      <view class="card" wx:else>
+        <view class="empty"><view class="empty-icon">🎁</view><view>家长还没有设置奖励</view></view>
+      </view>
+
+      <view class="card" wx:if="{{redemptions.length}}">
+        <view class="card-title">我的兑换记录</view>
+        <view class="item" wx:for="{{redemptions}}" wx:key="id">
+          <view class="item-icon">{{item.reward_icon}}</view>
+          <view class="item-main">
+            <view class="item-title">{{item.reward_title}}</view>
+            <view class="item-sub">{{item.points_spent}} 分 · {{item.timeText}}</view>
+          </view>
+          <view class="tag tag-{{item.status}}">{{item.statusText}}</view>
+        </view>
+      </view>
+    </block>
+  </block>
+
+  <!-- ==================== 家长端 ==================== -->
+  <block wx:else>
+    <view class="segment">
+      <view class="segment-item {{pseg === 'redeem' ? 'active' : ''}}" bindtap="pswitch" data-seg="redeem">兑换审核</view>
+      <view class="segment-item {{pseg === 'goods' ? 'active' : ''}}" bindtap="pswitch" data-seg="goods">奖励管理</view>
+    </view>
+
+    <!-- 兑换审核 -->
+    <block wx:if="{{pseg === 'redeem'}}">
+      <view class="card" wx:if="{{redemptions.length}}">
+        <view class="review-item" wx:for="{{redemptions}}" wx:key="id">
+          <view class="row">
+            <view class="item-icon">{{item.reward_icon}}</view>
+            <view class="item-main">
+              <view class="item-title">{{item.reward_title}}</view>
+              <view class="item-sub">{{item.child_nickname}} · {{item.points_spent}} 分 · {{item.timeText}}</view>
+            </view>
+            <view class="tag tag-{{item.status}}">{{item.statusText}}</view>
+          </view>
+          <view class="review-actions">
+            <block wx:if="{{item.status === 'pending'}}">
+              <button class="btn btn-sm btn-danger" bindtap="doRedemption" data-id="{{item.id}}" data-action="reject">拒绝</button>
+              <button class="btn btn-sm btn-green" bindtap="doRedemption" data-id="{{item.id}}" data-action="approve">通过（扣分）</button>
+            </block>
+            <block wx:if="{{item.status === 'approved'}}">
+              <button class="btn btn-sm btn-ghost" bindtap="doRedemption" data-id="{{item.id}}" data-action="cancelled">取消</button>
+              <button class="btn btn-sm" bindtap="doRedemption" data-id="{{item.id}}" data-action="done">标记已兑现</button>
+            </block>
+          </view>
+        </view>
+      </view>
+      <view class="card" wx:else>
+        <view class="empty"><view class="empty-icon">🎁</view><view>暂无兑换记录</view></view>
+      </view>
+    </block>
+
+    <!-- 奖励管理 -->
+    <block wx:if="{{pseg === 'goods'}}">
+      <view style="margin:0 24rpx 20rpx">
+        <button class="btn" style="width:100%" bindtap="newReward">＋ 新增奖励</button>
+      </view>
+      <view class="card" wx:if="{{rewards.length}}">
+        <view class="item" wx:for="{{rewards}}" wx:key="id">
+          <view class="item-icon">{{item.icon}}</view>
+          <view class="item-main">
+            <view class="item-title">{{item.title}} <text class="muted small" wx:if="{{!item.is_active}}">（已停用）</text></view>
+            <view class="item-sub">{{item.points}} 分 <text wx:if="{{item.description}}">· {{item.description}}</text></view>
+          </view>
+          <view class="row" style="gap:10rpx">
+            <view class="mini-btn" bindtap="editReward" data-id="{{item.id}}">编辑</view>
+            <view class="mini-btn danger" bindtap="deleteReward" data-id="{{item.id}}">删</view>
+          </view>
+        </view>
+      </view>
+      <view class="card" wx:else>
+        <view class="empty"><view class="empty-icon">🎁</view><view>还没有奖励，点上方按钮添加</view></view>
+      </view>
+
+      <view class="mask" wx:if="{{rewardForm}}" bindtap="closeRewardForm">
+        <view class="sheet" catchtap="">
+          <view class="card-title">{{editingRewardId ? '编辑奖励' : '新增奖励'}}</view>
+          <view class="form-row2">
+            <view style="width:160rpx">
+              <view class="form-label">图标</view>
+              <input class="input" value="{{rewardForm.icon}}" data-field="icon" bindinput="rfInput" maxlength="4" />
+            </view>
+            <view class="grow" style="margin-left:16rpx">
+              <view class="form-label">奖励名称</view>
+              <input class="input" placeholder="如：周末看一场电影" value="{{rewardForm.title}}" data-field="title" bindinput="rfInput" maxlength="100" />
+            </view>
+          </view>
+          <view class="form-label">所需积分</view>
+          <input class="input" type="number" value="{{rewardForm.points}}" data-field="points" bindinput="rfInput" />
+          <view class="form-label">说明（可选）</view>
+          <input class="input" placeholder="补充说明" value="{{rewardForm.description}}" data-field="description" bindinput="rfInput" maxlength="500" />
+          <view class="row" style="gap:20rpx;margin-top:10rpx">
+            <button class="btn btn-ghost grow" bindtap="closeRewardForm">取消</button>
+            <button class="btn grow" bindtap="saveReward">保存</button>
+          </view>
+        </view>
+      </view>
+    </block>
+  </block>
+</view>

@@ -1,0 +1,34 @@
+{
+  "pages": [
+    "pages/home/home",
+    "pages/practice/practice",
+    "pages/checkin/checkin",
+    "pages/pet/pet",
+    "pages/profile/profile",
+    "pages/login/login",
+    "pages/points/points",
+    "pages/wrong-questions/wrong-questions"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#4AA8E8",
+    "navigationBarTitleText": "米奇学习大闯关",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#F5F7FA",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "custom": true,
+    "color": "#999999",
+    "selectedColor": "#4AA8E8",
+    "backgroundColor": "#ffffff",
+    "list": [
+      { "pagePath": "pages/home/home", "text": "首页" },
+      { "pagePath": "pages/practice/practice", "text": "练习" },
+      { "pagePath": "pages/checkin/checkin", "text": "打卡" },
+      { "pagePath": "pages/pet/pet", "text": "宠物" },
+      { "pagePath": "pages/profile/profile", "text": "我的" }
+    ]
+  },
+  "lazyCodeLoading": "requiredComponents",
+  "sitemapLocation": "sitemap.json"
+}

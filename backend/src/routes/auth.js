@@ -120,4 +120,29 @@ router.post('/verify-password', authenticate, authController.verifyPassword);
 // POST /api/auth/switch/:childId — 家长切换至儿童模式
 router.post('/switch/:childId', authenticate, requireParent(), authController.switchToChild);
 
+// ============ 微信小程序登录 ============
+
+// POST /api/auth/wx/login — wx.login code 换登录态（已绑定直接登录，未绑定返回绑定票据）
+router.post(
+  '/wx/login',
+  [body('code').notEmpty().withMessage('code 不能为空').trim()],
+  validateRequest,
+  authController.wxLogin
+);
+
+// POST /api/auth/wx/bind — 首次绑定已有账号（绑定票据 + 用户名密码）
+router.post(
+  '/wx/bind',
+  [
+    body('bind_ticket').notEmpty().withMessage('绑定票据不能为空'),
+    body('username').notEmpty().withMessage('用户名不能为空').trim(),
+    body('password').notEmpty().withMessage('密码不能为空'),
+  ],
+  validateRequest,
+  authController.wxBind
+);
+
+// POST /api/auth/wx/unbind — 解除当前账号的微信绑定
+router.post('/wx/unbind', authenticate, authController.wxUnbind);
+
 export default router;
