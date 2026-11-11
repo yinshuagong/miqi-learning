@@ -26,7 +26,8 @@ export const listReviews = async (req, res, next) => {
     const tasks = [];
     const habits = [];
 
-    // 任务完成记录（归属校验：任务必须属于该家长）
+    // 任务完成记录（按「我绑定的孩子」过滤，而非按任务创建者）
+    // 多家长共管同一孩子时，孩子提交的记录属于孩子本人，任何绑定家长都应能审核
     if (type === 'all' || type === 'task') {
       const t = await pool.query(
         `SELECT tc.id, tc.child_id, tc.completed_date, tc.points_earned, tc.status, tc.created_at,
@@ -34,7 +35,7 @@ export const listReviews = async (req, res, next) => {
          FROM task_completions tc
          JOIN tasks t ON t.id = tc.task_id
          JOIN users u ON u.id = tc.child_id
-         WHERE t.parent_id = $1${taskStatusFilter}
+         WHERE tc.child_id IN (SELECT child_id FROM parent_children WHERE parent_id = $1)${taskStatusFilter}
          ORDER BY tc.created_at DESC
          LIMIT 100`,
         params
@@ -50,7 +51,7 @@ export const listReviews = async (req, res, next) => {
          FROM habit_checkins hc
          JOIN habits h ON h.id = hc.habit_id
          JOIN users u ON u.id = hc.child_id
-         WHERE h.parent_id = $1${habitStatusFilter}
+         WHERE hc.child_id IN (SELECT child_id FROM parent_children WHERE parent_id = $1)${habitStatusFilter}
          ORDER BY hc.created_at DESC
          LIMIT 100`,
         params

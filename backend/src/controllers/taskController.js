@@ -55,11 +55,7 @@ export const getTasks = async (req, res, next) => {
     const date = normalizeDate(req.query.date);
     const { status } = req.query; // completed | pending，未指定则返回全部
 
-    // 家长：查自己创建的任务；儿童：查所有活跃任务
-    const baseQuery = role === 'parent'
-      ? 'SELECT * FROM tasks WHERE parent_id = $1'
-      : 'SELECT * FROM tasks WHERE is_active = true';
-
+    // 家长：查「我绑定孩子所属家庭」创建的任务；儿童：查所有活跃任务
     // LEFT JOIN task_completions：同一个查询里带上指定日期的完成情况
     // 儿童只需要自己的完成记录；家长需要每个孩子的完成记录（这里返回完成过的孩子列表）
     const sql =
@@ -81,7 +77,12 @@ export const getTasks = async (req, res, next) => {
           FROM tasks t
           LEFT JOIN task_completions tc
             ON tc.task_id = t.id AND tc.completed_date = $2
-          WHERE t.parent_id = $1
+          WHERE t.parent_id IN (
+            SELECT fp.parent_id FROM parent_children fp
+            WHERE fp.child_id IN (
+              SELECT cp.child_id FROM parent_children cp WHERE cp.parent_id = $1
+            )
+          )
           GROUP BY t.id
           ORDER BY t.created_at DESC
         `

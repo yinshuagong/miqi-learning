@@ -22,8 +22,14 @@ export const getRewards = async (req, res, next) => {
     const { role, id: userId } = req.user;
     let rows;
     if (role === 'parent') {
+      // 显示「我绑定孩子所属家庭」创建的奖励，避免多家长共管时看不到对方创建的奖励
       const result = await pool.query(
-        `SELECT * FROM reward_items WHERE parent_id = $1 AND is_active = true ORDER BY points ASC, created_at DESC`,
+        `SELECT * FROM reward_items WHERE parent_id IN (
+           SELECT fp.parent_id FROM parent_children fp
+           WHERE fp.child_id IN (
+             SELECT cp.child_id FROM parent_children cp WHERE cp.parent_id = $1
+           )
+         ) AND is_active = true ORDER BY points ASC, created_at DESC`,
         [userId]
       );
       rows = result.rows;
@@ -192,7 +198,7 @@ export const getRedemptions = async (req, res, next) => {
          FROM reward_redemptions rr
          INNER JOIN reward_items ri ON ri.id = rr.reward_id
          INNER JOIN users u ON u.id = rr.child_id
-         WHERE ri.parent_id = $1
+         WHERE rr.child_id IN (SELECT child_id FROM parent_children WHERE parent_id = $1)
          ORDER BY rr.redeemed_at DESC`,
         [userId]
       );

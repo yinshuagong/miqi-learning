@@ -114,12 +114,20 @@ export const getHabits = async (req, res, next) => {
       );
       habits = habitsResult.rows;
     } else {
-      // ---- 家长视角：只显示自己创建的习惯 ----
+      // ---- 家长视角：显示「我绑定孩子所属家庭」创建的习惯 ----
+      // 注意：不能写成 h.parent_id = $1。多个家长共管同一个孩子时
+      // （如 admin 与 zsj 都绑定米奇同学），习惯由其中一位家长创建，
+      // 若只按当前登录家长的 id 过滤，另一位家长进来会是空列表。
       const params = [userId];
       if (category) params.push(category);
       const habitsResult = await pool.query(
         `SELECT h.* FROM habits h
-         WHERE h.parent_id = $1 AND h.is_active = true${categoryFilter}
+         WHERE h.parent_id IN (
+           SELECT fp.parent_id FROM parent_children fp
+           WHERE fp.child_id IN (
+             SELECT cp.child_id FROM parent_children cp WHERE cp.parent_id = $1
+           )
+         ) AND h.is_active = true${categoryFilter}
          ORDER BY h.sort_order ASC, h.id ASC`,
         params
       );
