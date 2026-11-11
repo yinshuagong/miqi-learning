@@ -25,6 +25,11 @@
   border-bottom: 1rpx solid #f0f2f5;
 }
 .review-item:last-child { border-bottom: none; }
+.review-audit {
+  margin-top: 2rpx;
+  color: #8a94a6;
+  font-size: 22rpx;
+}
 .review-actions {
   display: flex;
   justify-content: flex-end;

@@ -97,6 +97,7 @@
             <view class="item-main">
               <view class="item-title">{{item.name}}</view>
               <view class="item-sub">{{item.child_name}} · {{item.dateText}} · {{item.timeText}}</view>
+              <view class="item-sub review-audit" wx:if="{{item.status !== 'pending'}}">{{item.reviewerText}}<text wx:if="{{item.reviewedText}}"> · {{item.reviewedText}}</text></view>
             </view>
             <view style="text-align:right">
               <view class="points-badge">+{{item.pointsText}}</view>

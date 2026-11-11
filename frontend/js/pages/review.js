@@ -78,6 +78,10 @@
             <div style="font-size:12px;color:#999;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
               ${esc(r.child_name || '孩子')} · ${fmtTime(r.created_at)} 提交
             </div>
+            ${r.status !== 'pending' ? `
+            <div style="font-size:12px;color:#8a94a6;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              ${esc(r.reviewer_name || '历史记录')} 审核${r.reviewed_at ? ` · ${fmtTime(r.reviewed_at)}` : ''}
+            </div>` : ''}
           </div>
           <div style="text-align:right;flex-shrink:0;">
             <div style="font-weight:700;color:#FF8A65;font-size:14px;white-space:nowrap;">+${r.points || r.points_earned || 0}分</div>

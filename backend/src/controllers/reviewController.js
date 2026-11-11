@@ -30,11 +30,14 @@ export const listReviews = async (req, res, next) => {
     // 多家长共管同一孩子时，孩子提交的记录属于孩子本人，任何绑定家长都应能审核
     if (type === 'all' || type === 'task') {
       const t = await pool.query(
-        `SELECT tc.id, tc.child_id, tc.completed_date, tc.points_earned, tc.status, tc.created_at,
-                t.title AS name, t.points, u.nickname AS child_name
+        `SELECT tc.id, tc.child_id, tc.completed_date, tc.points_earned, tc.status,
+                tc.created_at, tc.reviewed_at,
+                t.title AS name, t.points, u.nickname AS child_name,
+                COALESCE(rv.nickname, rv.username) AS reviewer_name
          FROM task_completions tc
          JOIN tasks t ON t.id = tc.task_id
          JOIN users u ON u.id = tc.child_id
+         LEFT JOIN users rv ON rv.id = tc.reviewer_id
          WHERE tc.child_id IN (SELECT child_id FROM parent_children WHERE parent_id = $1)${taskStatusFilter}
          ORDER BY tc.created_at DESC
          LIMIT 100`,
@@ -46,11 +49,14 @@ export const listReviews = async (req, res, next) => {
     // 习惯打卡记录
     if (type === 'all' || type === 'habit') {
       const h = await pool.query(
-        `SELECT hc.id, hc.child_id, hc.checkin_date, hc.status, hc.created_at,
-                h.name, h.points, u.nickname AS child_name
+        `SELECT hc.id, hc.child_id, hc.checkin_date, hc.status,
+                hc.created_at, hc.reviewed_at,
+                h.name, h.points, u.nickname AS child_name,
+                COALESCE(rv.nickname, rv.username) AS reviewer_name
          FROM habit_checkins hc
          JOIN habits h ON h.id = hc.habit_id
          JOIN users u ON u.id = hc.child_id
+         LEFT JOIN users rv ON rv.id = hc.reviewer_id
          WHERE hc.child_id IN (SELECT child_id FROM parent_children WHERE parent_id = $1)${habitStatusFilter}
          ORDER BY hc.created_at DESC
          LIMIT 100`,
@@ -71,7 +77,7 @@ export const listReviews = async (req, res, next) => {
  * 审核通过（任务或习惯）
  * 校验归属 → status=approved → 发放积分（事务）
  */
-const approveTask = async (client, recordId) => {
+const approveTask = async (client, recordId, reviewerId) => {
   const rec = await client.query(
     `SELECT tc.id, tc.task_id, tc.child_id, tc.status, t.parent_id, t.points, t.title
      FROM task_completions tc JOIN tasks t ON t.id = tc.task_id
@@ -82,14 +88,16 @@ const approveTask = async (client, recordId) => {
   const r = rec.rows[0];
   if (r.status !== 'pending') throw new ValidationError('该记录已审核过');
   await client.query(
-    `UPDATE task_completions SET status = 'approved', updated_at = NOW() WHERE id = $1`,
-    [recordId]
+    `UPDATE task_completions
+     SET status = 'approved', reviewer_id = $2, reviewed_at = NOW(), updated_at = NOW()
+     WHERE id = $1`,
+    [recordId, reviewerId]
   );
   const total = await awardPoints(r.child_id, r.points, `任务完成审核通过: ${r.title}`, client, 'task');
   return { points: r.points, total };
 };
 
-const approveHabit = async (client, recordId) => {
+const approveHabit = async (client, recordId, reviewerId) => {
   const rec = await client.query(
     `SELECT hc.id, hc.habit_id, hc.child_id, hc.status, h.parent_id, h.points, h.name
      FROM habit_checkins hc JOIN habits h ON h.id = hc.habit_id
@@ -100,14 +108,16 @@ const approveHabit = async (client, recordId) => {
   const r = rec.rows[0];
   if (r.status !== 'pending') throw new ValidationError('该记录已审核过');
   await client.query(
-    `UPDATE habit_checkins SET status = 'approved', updated_at = NOW() WHERE id = $1`,
-    [recordId]
+    `UPDATE habit_checkins
+     SET status = 'approved', reviewer_id = $2, reviewed_at = NOW(), updated_at = NOW()
+     WHERE id = $1`,
+    [recordId, reviewerId]
   );
   const total = await awardPoints(r.child_id, r.points, `习惯打卡审核通过: ${r.name}`, client, 'habit');
   return { points: r.points, total };
 };
 
-const rejectRecord = async (client, table, recordId) => {
+const rejectRecord = async (client, table, recordId, reviewerId) => {
   const rec = await client.query(
     `SELECT id, status FROM ${table} WHERE id = $1 FOR UPDATE`,
     [recordId]
@@ -115,8 +125,10 @@ const rejectRecord = async (client, table, recordId) => {
   if (rec.rows.length === 0) throw new NotFoundError('记录不存在');
   if (rec.rows[0].status !== 'pending') throw new ValidationError('该记录已审核过');
   await client.query(
-    `UPDATE ${table} SET status = 'rejected', updated_at = NOW() WHERE id = $1`,
-    [recordId]
+    `UPDATE ${table}
+     SET status = 'rejected', reviewer_id = $2, reviewed_at = NOW(), updated_at = NOW()
+     WHERE id = $1`,
+    [recordId, reviewerId]
   );
 };
 
@@ -133,10 +145,11 @@ export const approveReview = async (req, res, next) => {
 
     await client.query('BEGIN');
     let result;
+    const reviewerId = req.user.id;
     if (kind === 'task') {
-      result = await approveTask(client, recordId);
+      result = await approveTask(client, recordId, reviewerId);
     } else if (kind === 'habit') {
-      result = await approveHabit(client, recordId);
+      result = await approveHabit(client, recordId, reviewerId);
     } else {
       throw new ValidationError('kind 必须是 task 或 habit');
     }
@@ -166,7 +179,7 @@ export const rejectReview = async (req, res, next) => {
     if (kind !== 'task' && kind !== 'habit') throw new ValidationError('kind 必须是 task 或 habit');
 
     await client.query('BEGIN');
-    await rejectRecord(client, kind === 'task' ? 'task_completions' : 'habit_checkins', recordId);
+    await rejectRecord(client, kind === 'task' ? 'task_completions' : 'habit_checkins', recordId, req.user.id);
     await client.query('COMMIT');
     // 操作日志
     const actor = req.user;
@@ -216,10 +229,12 @@ export const revertReview = async (req, res, next) => {
     const r = rec.rows[0];
     if (r.status !== 'approved') throw new ValidationError('只有已通过的记录可以撤销');
 
-    // 状态回到待审核
+    // 状态回到待审核，同时清空审核人记录（撤销后由下一位审核的家长重新记录）
     const table = kind === 'task' ? 'task_completions' : 'habit_checkins';
     await client.query(
-      `UPDATE ${table} SET status = 'pending', updated_at = NOW() WHERE id = $1`,
+      `UPDATE ${table}
+       SET status = 'pending', reviewer_id = NULL, reviewed_at = NULL, updated_at = NOW()
+       WHERE id = $1`,
       [recordId]
     );
 

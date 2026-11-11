@@ -227,6 +227,9 @@ Page({
         pointsText: r.points || r.points_earned || 0,
         dateText: r.completed_date || r.checkin_date || '',
         timeText: fmt.dateTime(r.created_at),
+        // 审核人：已通过的记录显示是哪位家长审的（老数据无记录时用「历史记录」兜底）
+        reviewerText: r.reviewer_name || (r.status !== 'pending' ? '历史记录' : ''),
+        reviewedText: r.reviewed_at ? fmt.dateTime(r.reviewed_at) : '',
       }));
       this.setData({ reviews, reviewTotal: res.total || 0 });
       ui.hideLoading();

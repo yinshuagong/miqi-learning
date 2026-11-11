@@ -158,6 +158,8 @@ CREATE TABLE task_completions (
     completed_date DATE NOT NULL DEFAULT CURRENT_DATE,
     points_earned  INT NOT NULL,
     status         VARCHAR(10) DEFAULT 'approved' CHECK (status IN ('pending', 'approved', 'rejected')),
+    reviewer_id    INT REFERENCES users(id) ON DELETE SET NULL,  -- 审核人（多家长共管时区分是谁审的）
+    reviewed_at    TIMESTAMP,                                   -- 审核时间
     created_at     TIMESTAMP DEFAULT NOW(),
     updated_at     TIMESTAMP DEFAULT NOW()
 );
@@ -190,6 +192,8 @@ CREATE TABLE habit_checkins (
     child_id     INT REFERENCES users(id) ON DELETE CASCADE,
     checkin_date DATE NOT NULL DEFAULT CURRENT_DATE,
     status       VARCHAR(10) DEFAULT 'approved' CHECK (status IN ('pending', 'approved', 'rejected')),
+    reviewer_id  INT REFERENCES users(id) ON DELETE SET NULL,  -- 审核人
+    reviewed_at  TIMESTAMP,                                   -- 审核时间
     created_at   TIMESTAMP DEFAULT NOW(),
     updated_at   TIMESTAMP DEFAULT NOW()
 );
