@@ -113,6 +113,7 @@
           <view class="item-main">
             <view class="item-title">{{item.reward_title}}</view>
             <view class="item-sub">{{item.points_spent}} 分 · {{item.timeText}}</view>
+            <view class="item-sub review-audit" wx:if="{{item.reviewer_name}}">{{item.reviewer_name}} · {{item.reviewTimeText}}</view>
           </view>
           <view class="tag tag-{{item.status}}">{{item.statusText}}</view>
         </view>
@@ -136,6 +137,7 @@
             <view class="item-main">
               <view class="item-title">{{item.reward_title}}</view>
               <view class="item-sub">{{item.child_nickname}} · {{item.points_spent}} 分 · {{item.timeText}}</view>
+              <view class="item-sub review-audit" wx:if="{{item.reviewer_name}}">{{item.status === 'approved' || item.status === 'rejected' ? '审核人' : '操作人'}}：{{item.reviewer_name}} · {{item.reviewTimeText}}</view>
             </view>
             <view class="tag tag-{{item.status}}">{{item.statusText}}</view>
           </view>

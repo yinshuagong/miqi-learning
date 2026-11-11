@@ -182,6 +182,7 @@ Page({
           ...r,
           statusText: STATUS_TEXT[r.status] || r.status,
           timeText: (r.redeemed_at || '').replace('T', ' ').slice(0, 16),
+          reviewTimeText: (r.reviewed_at || '').replace('T', ' ').slice(0, 16),
         })),
       });
     } catch (e) {

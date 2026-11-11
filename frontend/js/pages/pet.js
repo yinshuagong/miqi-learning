@@ -843,6 +843,7 @@
               <div style="flex:1;">
                 <div style="font-size:14px;">${escapeHtml(rd.child_nickname || '')} 兑换了「${escapeHtml(rd.reward_title || '')}」</div>
                 <div style="font-size:12px;color:#999;">${rd.points_spent} 积分 · ${new Date(rd.redeemed_at).toLocaleString('zh-CN')}</div>
+                ${rd.reviewer_name ? `<div style="font-size:12px;color:#999;margin-top:1px;">${rd.status === 'approved' || rd.status === 'rejected' ? '审核人' : '操作人'}：${escapeHtml(rd.reviewer_name)}${rd.reviewed_at ? ' · ' + new Date(rd.reviewed_at).toLocaleString('zh-CN') : ''}</div>` : ''}
               </div>
               <span class="status-badge status-${rd.status}">${rd.status === 'done' ? '✅ 已兑现' : rd.status === 'cancelled' ? '❌ 已取消' : rd.status === 'approved' ? '✅ 已通过(待兑现)' : rd.status === 'rejected' ? '❌ 已拒绝' : '⏳ 待审核'}</span>
               ${rd.status === 'pending' ? `

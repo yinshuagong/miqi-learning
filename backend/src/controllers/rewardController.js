@@ -194,19 +194,23 @@ export const getRedemptions = async (req, res, next) => {
     let result;
     if (role === 'parent') {
       result = await pool.query(
-        `SELECT rr.*, ri.title AS reward_title, ri.icon AS reward_icon, u.nickname AS child_nickname
+        `SELECT rr.*, ri.title AS reward_title, ri.icon AS reward_icon,
+                u.nickname AS child_nickname, rv.nickname AS reviewer_name
          FROM reward_redemptions rr
          INNER JOIN reward_items ri ON ri.id = rr.reward_id
          INNER JOIN users u ON u.id = rr.child_id
+         LEFT JOIN users rv ON rv.id = rr.reviewer_id
          WHERE rr.child_id IN (SELECT child_id FROM parent_children WHERE parent_id = $1)
          ORDER BY rr.redeemed_at DESC`,
         [userId]
       );
     } else {
       result = await pool.query(
-        `SELECT rr.*, ri.title AS reward_title, ri.icon AS reward_icon
+        `SELECT rr.*, ri.title AS reward_title, ri.icon AS reward_icon,
+                rv.nickname AS reviewer_name
          FROM reward_redemptions rr
          INNER JOIN reward_items ri ON ri.id = rr.reward_id
+         LEFT JOIN users rv ON rv.id = rr.reviewer_id
          WHERE rr.child_id = $1
          ORDER BY rr.redeemed_at DESC`,
         [userId]
@@ -249,8 +253,11 @@ export const approveRedemption = async (req, res, next) => {
     await deductPoints(r.child_id, r.points_spent, client, `兑换奖励: ${r.title}`, 'reward');
 
     await client.query(
-      `UPDATE reward_redemptions SET status = 'approved', completed_at = NOW() WHERE id = $1`,
-      [redemptionId]
+      `UPDATE reward_redemptions
+       SET status = 'approved', completed_at = NOW(),
+           reviewer_id = $2, reviewed_at = NOW()
+       WHERE id = $1`,
+      [redemptionId, req.user.id]
     );
 
     // 通知孩子
@@ -298,8 +305,11 @@ export const rejectRedemption = async (req, res, next) => {
     if (r.status !== 'pending') throw new ValidationError('该兑换申请已处理过');
 
     await client.query(
-      `UPDATE reward_redemptions SET status = 'rejected', completed_at = NOW() WHERE id = $1`,
-      [redemptionId]
+      `UPDATE reward_redemptions
+       SET status = 'rejected', completed_at = NOW(),
+           reviewer_id = $2, reviewed_at = NOW()
+       WHERE id = $1`,
+      [redemptionId, req.user.id]
     );
 
     // 检查该兑换是否已扣过积分（审核制改造前的旧记录：兑换时立即扣分）
@@ -426,11 +436,24 @@ export const completeRedemption = async (req, res, next) => {
     }
 
     const result = await client.query(
-      `UPDATE reward_redemptions SET status = $1, completed_at = NOW()
+      `UPDATE reward_redemptions
+       SET status = $1, completed_at = NOW(),
+           reviewer_id = $3, reviewed_at = NOW()
        WHERE id = $2 RETURNING *`,
-      [status, redemptionId]
+      [status, redemptionId, req.user.id]
     );
     await client.query('COMMIT');
+
+    // 审计日志：兑现 / 取消
+    const actor = req.user;
+    await logAudit(
+      actor.id, actor.nickname || actor.username,
+      status === 'done' ? 'complete' : 'cancel', 'reward', redemptionId,
+      status === 'done'
+        ? `兑换「${r.title}」已兑现`
+        : (refunded > 0 ? `取消兑换「${r.title}」，退回 ${refunded} 积分` : `取消兑换「${r.title}」`)
+    );
+
     res.json({ success: true, data: { ...result.rows[0], refunded } });
   } catch (err) {
     await client.query('ROLLBACK');

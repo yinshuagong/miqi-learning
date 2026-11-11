@@ -349,7 +349,10 @@ CREATE TABLE reward_redemptions (
     points_spent  INT NOT NULL,
     status        VARCHAR(10) DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'done', 'cancelled')),
     redeemed_at   TIMESTAMP DEFAULT NOW(),
-    completed_at  TIMESTAMP
+    completed_at  TIMESTAMP,
+    -- 处理人：审核（通过/拒绝）或兑现/取消的家长，多家长共管时用于区分
+    reviewer_id   INT REFERENCES users(id) ON DELETE SET NULL,
+    reviewed_at   TIMESTAMP
 );
 
 CREATE INDEX idx_reward_redemptions_child ON reward_redemptions(child_id);
