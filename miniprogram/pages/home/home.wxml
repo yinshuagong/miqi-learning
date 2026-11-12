@@ -109,11 +109,12 @@
       <view class="card">
         <view class="segment" style="margin:0 0 18rpx">
           <view class="segment-item {{reportMode === 'day' ? 'active' : ''}}" bindtap="setReportMode" data-m="day">今日</view>
+          <view class="segment-item {{reportMode === 'yesterday' ? 'active' : ''}}" bindtap="setReportMode" data-m="yesterday">昨日</view>
           <view class="segment-item {{reportMode === 'week' ? 'active' : ''}}" bindtap="setReportMode" data-m="week">近7天</view>
           <view class="segment-item {{reportMode === 'month' ? 'active' : ''}}" bindtap="setReportMode" data-m="month">近30天</view>
         </view>
         <view class="row-between" style="margin-bottom:14rpx">
-          <view class="bold" style="font-size:30rpx">{{reportMode === 'day' ? '当日报告' : '区间汇总'}}</view>
+          <view class="bold" style="font-size:30rpx">{{reportIsRange ? '区间汇总' : '当日报告'}}</view>
           <picker wx:if="{{reportMode === 'day'}}" mode="date" value="{{reportDate}}" bindchange="onDatePick">
             <view class="date-chip">{{reportDate}} ▾</view>
           </picker>
@@ -121,7 +122,7 @@
         </view>
         <block wx:if="{{report}}">
           <view class="stat-grid">
-            <view class="stat-cell"><view class="stat-num pri">{{report.questions_answered || 0}}</view><view class="muted small">{{reportMode === 'day' ? '答题数' : '总答题'}}</view></view>
+            <view class="stat-cell"><view class="stat-num pri">{{report.questions_answered || 0}}</view><view class="muted small">{{reportIsRange ? '总答题' : '答题数'}}</view></view>
             <view class="stat-cell"><view class="stat-num green">{{report.accuracy || 0}}%</view><view class="muted small">正确率</view></view>
             <view class="stat-cell"><view class="stat-num">{{report.study_minutes || 0}}</view><view class="muted small">学习(分钟)</view></view>
             <view class="stat-cell"><view class="stat-num warn">+{{report.points_earned || 0}}</view><view class="muted small">获得积分</view></view>
@@ -129,7 +130,7 @@
             <view class="stat-cell"><view class="stat-num">{{report.habits_checked || 0}}</view><view class="muted small">习惯打卡</view></view>
           </view>
         </block>
-        <view wx:else class="center muted" style="padding:24rpx 0">该{{reportMode === 'day' ? '日期' : '区间'}}暂无学习数据</view>
+        <view wx:else class="center muted" style="padding:24rpx 0">该{{reportIsRange ? '区间' : '日期'}}暂无学习数据</view>
       </view>
 
       <!-- 答题趋势 -->

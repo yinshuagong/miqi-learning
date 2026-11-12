@@ -34,7 +34,8 @@ Page({
     // ---- 家长端 ----
     children: [],
     currentChildId: 0,
-    reportMode: 'day', // day | week | month
+    reportMode: 'day', // day | yesterday | week | month
+    reportIsRange: false,
     reportDate: '',
     report: null,
     weekBars: [],
@@ -159,13 +160,14 @@ Page({
   },
 
   async loadParentData(childId) {
-    const mode = this.data.reportMode; // day | week | month
-    const reportPromise =
-      mode === 'day'
-        ? api.get('/reports/daily', { date: this.data.reportDate, child_id: childId })
-        : mode === 'week'
-        ? api.get('/reports/weekly', { child_id: childId })
-        : api.get('/reports/range', { child_id: childId, days: 30 });
+    const mode = this.data.reportMode; // day | yesterday | week | month
+    const isSingleDay = mode === 'day' || mode === 'yesterday';
+    const date = mode === 'yesterday' ? fmt.addDays(fmt.todayStr(), -1) : this.data.reportDate;
+    const reportPromise = isSingleDay
+      ? api.get('/reports/daily', { date, child_id: childId })
+      : mode === 'week'
+      ? api.get('/reports/weekly', { child_id: childId })
+      : api.get('/reports/range', { child_id: childId, days: 30 });
 
     const [reportRes, reviewRes, notifRes] = await Promise.allSettled([
       reportPromise,
@@ -173,12 +175,12 @@ Page({
       api.get('/notifications', { limit: 5 }),
     ]);
 
-    // 报告数据：day 直接用；week/month 用逐日数据聚合 + 生成柱状图
+    // 报告数据：单日直接用；区间用逐日数据聚合 + 生成柱状图
     let report = null;
     let weekBars = [];
     if (reportRes.status === 'fulfilled' && reportRes.value) {
       const val = reportRes.value;
-      if (mode === 'day') {
+      if (isSingleDay) {
         report = val.report || null;
         this.setData({ streaks: [] });
       } else {
@@ -224,11 +226,11 @@ Page({
     this.setData({ report, weekBars, pendingReviews, notifications, unread });
   },
 
-  /** 切换 今日/近7天/近30天 */
+  /** 切换 今日/昨日/近7天/近30天 */
   setReportMode(e) {
     const m = e.currentTarget.dataset.m;
     if (m === this.data.reportMode) return;
-    this.setData({ reportMode: m });
+    this.setData({ reportMode: m, reportIsRange: m === 'week' || m === 'month' });
     if (this.data.currentChildId) this.loadParentData(this.data.currentChildId);
   },
 
