@@ -91,9 +91,24 @@
         <view class="segment-item {{reviewStatus === 'all' ? 'active' : ''}}" bindtap="setReviewStatus" data-s="all">全部</view>
       </view>
       <view class="card" wx:if="{{reviews.length}}">
+        <!-- 批量操作栏（仅待审核模式） -->
+        <view class="batch-bar" wx:if="{{reviewStatus === 'pending'}}">
+          <view class="check-circle {{allChecked ? 'checked' : ''}}" bindtap="onCheckAll">✓</view>
+          <text class="small muted">全选</text>
+          <text class="small pri" wx:if="{{checkedCount > 0}}">已选 {{checkedCount}}</text>
+          <view class="grow"></view>
+          <button class="btn btn-sm btn-danger" disabled="{{!checkedCount}}" bindtap="batchReview" data-action="reject">批量拒绝</button>
+          <button class="btn btn-sm btn-green" style="margin-left:14rpx" disabled="{{!checkedCount}}" bindtap="batchReview" data-action="approve">批量通过</button>
+        </view>
         <view class="review-item" wx:for="{{reviews}}" wx:key="id">
           <view class="row">
-            <view class="item-icon">{{item.icon}}</view>
+            <view
+              wx:if="{{item.status === 'pending' && reviewStatus === 'pending'}}"
+              class="check-circle {{item.checked ? 'checked' : ''}}"
+              catchtap="onCheckReview"
+              data-id="{{item.id}}"
+            >✓</view>
+            <view class="item-icon" style="margin-left:{{reviewStatus === 'pending' ? '0' : '0'}}">{{item.icon}}</view>
             <view class="item-main">
               <view class="item-title">{{item.name}}</view>
               <view class="item-sub">{{item.child_name}} · {{item.dateText}} · {{item.timeText}}</view>

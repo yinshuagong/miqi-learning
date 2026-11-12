@@ -30,6 +30,8 @@ Page({
     reviewStatus: 'pending', // pending | all
     reviews: [],
     reviewTotal: 0,
+    checkedCount: 0,
+    allChecked: false,
     // 任务/习惯管理表单
     taskForm: null, // null=关闭
     editingTaskId: 0,
@@ -230,13 +232,70 @@ Page({
         // 审核人：已通过的记录显示是哪位家长审的（老数据无记录时用「历史记录」兜底）
         reviewerText: r.reviewer_name || (r.status !== 'pending' ? '历史记录' : ''),
         reviewedText: r.reviewed_at ? fmt.dateTime(r.reviewed_at) : '',
+        checked: false,
       }));
-      this.setData({ reviews, reviewTotal: res.total || 0 });
+      this.setData({ reviews, reviewTotal: res.total || 0, checkedCount: 0, allChecked: false });
       ui.hideLoading();
     } catch (e) {
       ui.hideLoading();
       ui.errMsg(e);
     }
+  },
+
+  // ---- 批量勾选与批量审核 ----
+
+  onCheckReview(e) {
+    const id = Number(e.currentTarget.dataset.id);
+    const reviews = this.data.reviews.map((r) =>
+      r.id === id && r.status === 'pending' ? { ...r, checked: !r.checked } : r
+    );
+    this.syncCheckState(reviews);
+  },
+
+  onCheckAll() {
+    const target = !this.data.allChecked;
+    const reviews = this.data.reviews.map((r) =>
+      r.status === 'pending' ? { ...r, checked: target } : r
+    );
+    this.syncCheckState(reviews);
+  },
+
+  syncCheckState(reviews) {
+    const checkedCount = reviews.filter((r) => r.checked).length;
+    const pendingCount = reviews.filter((r) => r.status === 'pending').length;
+    this.setData({ reviews, checkedCount, allChecked: pendingCount > 0 && checkedCount === pendingCount });
+  },
+
+  async batchReview(e) {
+    const action = e.currentTarget.dataset.action;
+    const targets = this.data.reviews.filter((r) => r.checked && r.status === 'pending');
+    if (!targets.length) {
+      ui.toast('请先勾选要操作的记录');
+      return;
+    }
+    const tips = {
+      approve: `确定批量通过 ${targets.length} 条并发放积分吗？`,
+      reject: `确定批量拒绝 ${targets.length} 条吗？`,
+    };
+    if (!(await ui.confirm(tips[action] || '确定操作吗？', '批量操作'))) return;
+    ui.loading('批量处理中...');
+    let ok = 0;
+    let fail = 0;
+    for (const t of targets) {
+      try {
+        await api.post(`/reviews/${t.kind}/${t.id}/${action}`, {});
+        ok++;
+      } catch (err) {
+        fail++;
+      }
+    }
+    ui.hideLoading();
+    wx.showModal({
+      title: '批量操作完成',
+      content: `成功 ${ok} 条${fail ? `，失败 ${fail} 条（可能已被处理过）` : ''}`,
+      showCancel: false,
+    });
+    this.loadReviews();
   },
 
   async doReview(e) {
