@@ -36,6 +36,15 @@ const checkinValidation = [
   param('id').isInt({ min: 1 }).withMessage('习惯 ID 必须为正整数'),
 ];
 
+const reorderHabitsValidation = [
+  body('ids')
+    .isArray({ min: 1, max: 500 })
+    .withMessage('习惯顺序必须包含 1-500 个习惯'),
+  body('ids.*')
+    .isInt({ min: 1 })
+    .withMessage('习惯 ID 必须为正整数'),
+];
+
 /**
  * 统计参数校验链
  * - child_id: 可选，正整数（家长指定查看的儿童）
@@ -71,6 +80,16 @@ router.get(
   statisticsValidation,
   validateRequest,
   habitController.getStatistics
+);
+
+// 儿童保存个人习惯顺序（必须位于 /:id 之前）
+router.put(
+  '/reorder',
+  authenticate,
+  requireChild(),
+  reorderHabitsValidation,
+  validateRequest,
+  habitController.reorderHabits
 );
 
 // 习惯打卡（仅儿童）

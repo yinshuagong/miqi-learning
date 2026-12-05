@@ -11,6 +11,18 @@ import { pool } from '../config/database.js';
  * @param {number|null} relatedId 关联记录 id
  * @param {object|null} client 可选事务连接
  */
+export const runNotificationHook = async (client, operation) => {
+  await client.query('SAVEPOINT miqi_notification');
+  try {
+    await operation();
+    await client.query('RELEASE SAVEPOINT miqi_notification');
+  } catch (err) {
+    await client.query('ROLLBACK TO SAVEPOINT miqi_notification');
+    await client.query('RELEASE SAVEPOINT miqi_notification');
+    console.error('[notify] 通知写入失败:', err.message);
+  }
+};
+
 export const notifyParents = async (childId, type, content, relatedId = null, client = null) => {
   const conn = client || pool;
   await conn.query(
@@ -35,4 +47,4 @@ export const notifyChild = async (childId, type, content, relatedId = null, clie
   );
 };
 
-export default { notifyParents, notifyChild };
+export default { notifyParents, notifyChild, runNotificationHook };

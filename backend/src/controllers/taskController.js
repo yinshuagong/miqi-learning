@@ -5,7 +5,9 @@
 import { pool } from '../config/database.js';
 import { awardPoints } from '../services/pointService.js';
 import { logAudit } from '../services/auditService.js';
-import { notifyParents } from '../services/notificationService.js';
+import { notifyParents, runNotificationHook } from '../services/notificationService.js';
+import { cancelSourceReminders, createReviewReminder, runReminderHook } from '../services/reminderService.js';
+import { formatBusinessDate } from '../utils/businessDate.js';
 import {
   NotFoundError,
   ForbiddenError,
@@ -28,17 +30,18 @@ function isValidDateStr(s) {
  * @returns {string} YYYY-MM-DD 格式日期
  */
 const normalizeDate = (input) => {
-  // 本地时区日期格式化（不能用 toISOString，UTC 会错位一天）
-  const fmtLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  if (!input) {
-    // 未指定时使用当天
-    return fmtLocal(new Date());
-  }
-  const date = new Date(input);
-  if (Number.isNaN(date.getTime())) {
+  if (!input) return formatBusinessDate();
+  const value = String(input).trim();
+  if (!isValidDateStr(value)) {
     throw new ValidationError('日期格式无效，请使用 YYYY-MM-DD', 'INVALID_DATE');
   }
-  return fmtLocal(date);
+  return value;
+};
+
+const validateDateRange = (scheduledDate, endDate) => {
+  if (scheduledDate && endDate && endDate < scheduledDate) {
+    throw new ValidationError('结束日期不能早于任务日期', 'INVALID_DATE_RANGE');
+  }
 };
 
 /**
@@ -55,7 +58,7 @@ export const getTasks = async (req, res, next) => {
     const date = normalizeDate(req.query.date);
     const { status } = req.query; // completed | pending，未指定则返回全部
 
-    // 家长：查「我绑定孩子所属家庭」创建的任务；儿童：查所有活跃任务
+    // 家长：查「我绑定孩子所属家庭」创建的任务；儿童：查自己家庭创建的活跃任务
     // LEFT JOIN task_completions：同一个查询里带上指定日期的完成情况
     // 儿童只需要自己的完成记录；家长需要每个孩子的完成记录（这里返回完成过的孩子列表）
     const sql =
@@ -84,23 +87,36 @@ export const getTasks = async (req, res, next) => {
             )
           )
           GROUP BY t.id
-          ORDER BY t.created_at DESC
+          ORDER BY t.sort_order ASC, t.id ASC
         `
         : `
           SELECT
             t.*,
             COALESCE(SUM(CASE WHEN tc.id IS NOT NULL AND tc.status = 'approved' THEN 1 ELSE 0 END), 0)::int AS today_count,
             COALESCE(SUM(CASE WHEN tc.id IS NOT NULL AND tc.status = 'pending' THEN 1 ELSE 0 END), 0)::int AS pending_count,
-            COALESCE(MAX(tc.points_earned), 0) AS points_earned
+            COALESCE(MAX(tc.points_earned), 0) AS points_earned,
+            COALESCE(
+              JSON_AGG(
+                JSON_BUILD_OBJECT('id', tc.id, 'created_at', tc.created_at)
+                ORDER BY tc.created_at DESC, tc.id DESC
+              ) FILTER (WHERE tc.status = 'pending'),
+              '[]'::json
+            ) AS pending_records
           FROM tasks t
           LEFT JOIN task_completions tc
             ON tc.task_id = t.id
             AND tc.child_id = $1
             AND tc.completed_date = $2
           WHERE t.is_active = true
+            AND t.parent_id IN (SELECT parent_id FROM parent_children WHERE child_id = $1)
             AND (t.scheduled_date IS NULL OR t.scheduled_date = $2::date)
+            AND (t.end_date IS NULL OR t.end_date >= $2::date)
           GROUP BY t.id
-          ORDER BY t.created_at DESC
+          ORDER BY COALESCE((
+            SELECT o.sort_order
+            FROM checkin_item_orders o
+            WHERE o.child_id = $1 AND o.item_type = 'task' AND o.item_id = t.id
+          ), t.sort_order, 0) ASC, t.id ASC
         `;
 
     const params = [userId, date];
@@ -147,10 +163,12 @@ export const createTask = async (req, res, next) => {
     const end = end_date ? String(end_date).trim() : null;
     if (sched && !isValidDateStr(sched)) throw new ValidationError('scheduled_date 格式必须为 YYYY-MM-DD');
     if (end && !isValidDateStr(end)) throw new ValidationError('end_date 格式必须为 YYYY-MM-DD');
+    validateDateRange(sched, end);
 
     const result = await pool.query(
-      `INSERT INTO tasks (parent_id, title, description, points, repeat_type, category, daily_limit, scheduled_date, end_date)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      `INSERT INTO tasks (parent_id, title, description, points, repeat_type, category, daily_limit, scheduled_date, end_date, sort_order)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+         (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM tasks WHERE parent_id = $1))
        RETURNING *`,
       [
         parentId,
@@ -191,7 +209,7 @@ export const updateTask = async (req, res, next) => {
 
     // 先校验任务存在且属于当前家长
     const ownerCheck = await pool.query(
-      'SELECT id FROM tasks WHERE id = $1 AND parent_id = $2',
+      'SELECT id, scheduled_date, end_date FROM tasks WHERE id = $1 AND parent_id = $2',
       [taskId, req.user.id]
     );
 
@@ -214,6 +232,9 @@ export const updateTask = async (req, res, next) => {
     ];
     const updates = [];
     const values = [];
+    const currentTask = ownerCheck.rows[0];
+    let nextScheduledDate = currentTask.scheduled_date ? String(currentTask.scheduled_date).slice(0, 10) : null;
+    let nextEndDate = currentTask.end_date ? String(currentTask.end_date).slice(0, 10) : null;
     let paramIndex = 1;
 
     for (const field of allowedFields) {
@@ -235,6 +256,8 @@ export const updateTask = async (req, res, next) => {
             }
             value = s;
           }
+          if (field === 'scheduled_date') nextScheduledDate = value;
+          if (field === 'end_date') nextEndDate = value;
         }
         updates.push(`${field} = $${paramIndex}`);
         values.push(value);
@@ -245,6 +268,8 @@ export const updateTask = async (req, res, next) => {
     if (updates.length === 0) {
       throw new ValidationError('没有可更新的字段', 'NO_UPDATE_FIELDS');
     }
+
+    validateDateRange(nextScheduledDate, nextEndDate);
 
     // 加上 updated_at 字段
     updates.push(`updated_at = NOW()`);
@@ -330,8 +355,13 @@ export const completeTask = async (req, res, next) => {
 
     // 1. 查任务是否存在且活跃（行锁，防止任务在完成过程中被修改）
     const taskResult = await client.query(
-      'SELECT id, title, points, is_active FROM tasks WHERE id = $1 FOR UPDATE',
-      [taskId]
+      `SELECT id, title, points, is_active, daily_limit,
+              scheduled_date::text AS scheduled_date, end_date::text AS end_date
+       FROM tasks t
+       WHERE t.id = $1
+         AND t.parent_id IN (SELECT parent_id FROM parent_children WHERE child_id = $2)
+       FOR UPDATE OF t`,
+      [taskId, childId]
     );
 
     if (taskResult.rows.length === 0) {
@@ -341,6 +371,12 @@ export const completeTask = async (req, res, next) => {
     const task = taskResult.rows[0];
     if (!task.is_active) {
       throw new ForbiddenError('该任务已停用，无法完成', 'TASK_INACTIVE');
+    }
+
+    const scheduledDate = task.scheduled_date ? String(task.scheduled_date).slice(0, 10) : null;
+    const endDate = task.end_date ? String(task.end_date).slice(0, 10) : null;
+    if ((scheduledDate && scheduledDate !== today) || (endDate && today > endDate)) {
+      throw new ValidationError('当前日期不在任务有效期内', 'TASK_NOT_AVAILABLE');
     }
 
     // 2. 查今日已通过审核的完成次数（多次完成：每天最多 daily_limit 次；待审核/被拒不计）
@@ -357,16 +393,33 @@ export const completeTask = async (req, res, next) => {
     }
 
     // 4. 插入完成记录（pending，待家长审核，审核通过后才发积分）
-    await client.query(
+    const completion = await client.query(
       `INSERT INTO task_completions (task_id, child_id, completed_date, points_earned, status)
-       VALUES ($1, $2, $3, $4, 'pending')`,
+       VALUES ($1, $2, $3, $4, 'pending')
+       RETURNING id`,
       [taskId, childId, today, task.points]
     );
 
+    const child = await client.query('SELECT nickname FROM users WHERE id = $1', [childId]);
+    const childName = child.rows[0]?.nickname || '孩子';
+    await runReminderHook(client, async () => {
+      await cancelSourceReminders(client, {
+        childId,
+        kind: 'task',
+        sourceId: taskId,
+        businessDate: today,
+      });
+      await createReviewReminder(client, {
+        childId,
+        kind: 'task',
+        sourceId: completion.rows[0].id,
+        childName,
+        sourceName: task.title,
+      });
+    });
+
     // 5. 通知绑定家长：有任务待审核
-    try {
-      const child = await client.query('SELECT nickname FROM users WHERE id = $1', [childId]);
-      const childName = child.rows[0]?.nickname || '孩子';
+    await runNotificationHook(client, async () => {
       await notifyParents(
         childId,
         'review',
@@ -374,10 +427,7 @@ export const completeTask = async (req, res, next) => {
         null,
         client
       );
-    } catch (notifErr) {
-      // 通知失败不影响主流程
-      console.error('[notify] 任务通知失败:', notifErr.message);
-    }
+    });
 
     // 5. 提交事务（积分在家长审核通过时发放）
     await client.query('COMMIT');
@@ -386,11 +436,53 @@ export const completeTask = async (req, res, next) => {
       success: true,
       data: {
         status: 'pending',
+        record_id: completion.rows[0].id,
         message: '已完成，等待家长审核',
       },
     });
   } catch (err) {
     // 出错回滚
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+};
+
+export const reorderTasks = async (req, res, next) => {
+  const client = await pool.connect();
+
+  try {
+    const childId = req.user.id;
+    const ids = Array.isArray(req.body.ids) ? req.body.ids.map((id) => Number(id)) : [];
+    if (ids.length === 0 || ids.length > 500 || ids.some((id) => !Number.isInteger(id) || id <= 0) || new Set(ids).size !== ids.length) {
+      throw new ValidationError('任务顺序格式无效', 'INVALID_TASK_ORDER');
+    }
+
+    await client.query('BEGIN');
+    const visible = await client.query(
+      `SELECT t.id FROM tasks t
+       WHERE t.id = ANY($1::int[])
+         AND t.is_active = true
+         AND t.parent_id IN (SELECT parent_id FROM parent_children WHERE child_id = $2)`,
+      [ids, childId]
+    );
+    if (visible.rowCount !== ids.length) {
+      throw new ValidationError('任务列表已变化，请刷新后重试', 'TASK_ORDER_STALE');
+    }
+
+    await client.query(
+      `INSERT INTO checkin_item_orders (child_id, item_type, item_id, sort_order, updated_at)
+       SELECT $1, 'task', item_id, position - 1, NOW()
+       FROM unnest($2::int[]) WITH ORDINALITY AS ordered(item_id, position)
+       ON CONFLICT (child_id, item_type, item_id)
+       DO UPDATE SET sort_order = EXCLUDED.sort_order, updated_at = NOW()`,
+      [childId, ids]
+    );
+
+    await client.query('COMMIT');
+    return res.json({ success: true, data: { updated: ids.length } });
+  } catch (err) {
     await client.query('ROLLBACK');
     next(err);
   } finally {
@@ -404,4 +496,5 @@ export default {
   updateTask,
   deleteTask,
   completeTask,
+  reorderTasks,
 };

@@ -139,6 +139,7 @@ CREATE TABLE tasks (
     repeat_type  VARCHAR(10) DEFAULT 'daily' CHECK (repeat_type IN ('daily', 'once')),
     category     VARCHAR(50) DEFAULT 'study',
     daily_limit  INT DEFAULT 3,
+    sort_order   INT NOT NULL DEFAULT 0,
     scheduled_date DATE,  -- NULL=每日常规任务；非NULL=仅在该日期出现
     end_date     DATE,    -- 可选：每日任务的结束日期
     is_active    BOOLEAN DEFAULT true,
@@ -149,7 +150,7 @@ CREATE INDEX IF NOT EXISTS idx_tasks_scheduled ON tasks (parent_id, scheduled_da
 
 -- ----------------------------------------------------------------------------
 -- 9. task_completions - 任务完成记录
---    UNIQUE(task_id, child_id, completed_date) 防止同一天重复领取
+--    同一天允许多次完成，由控制器按 daily_limit 限制待审核/已通过数量
 -- ----------------------------------------------------------------------------
 CREATE TABLE task_completions (
     id             SERIAL PRIMARY KEY,
@@ -157,12 +158,28 @@ CREATE TABLE task_completions (
     child_id       INT REFERENCES users(id) ON DELETE CASCADE,
     completed_date DATE NOT NULL DEFAULT CURRENT_DATE,
     points_earned  INT NOT NULL,
-    status         VARCHAR(10) DEFAULT 'approved' CHECK (status IN ('pending', 'approved', 'rejected')),
+    status         VARCHAR(10) DEFAULT 'approved' CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled')),
     reviewer_id    INT REFERENCES users(id) ON DELETE SET NULL,  -- 审核人（多家长共管时区分是谁审的）
     reviewed_at    TIMESTAMP,                                   -- 审核时间
     created_at     TIMESTAMP DEFAULT NOW(),
     updated_at     TIMESTAMP DEFAULT NOW()
 );
+
+CREATE INDEX IF NOT EXISTS idx_tc_child_date_status
+    ON task_completions (child_id, completed_date, status);
+
+-- 儿童个人打卡顺序：覆盖任务/习惯的默认 sort_order，多个孩子互不影响
+CREATE TABLE checkin_item_orders (
+    child_id    INT REFERENCES users(id) ON DELETE CASCADE,
+    item_type   VARCHAR(10) NOT NULL CHECK (item_type IN ('task', 'habit')),
+    item_id     INT NOT NULL,
+    sort_order  INT NOT NULL DEFAULT 0,
+    updated_at  TIMESTAMP DEFAULT NOW(),
+    PRIMARY KEY (child_id, item_type, item_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_checkin_orders_child_type
+    ON checkin_item_orders (child_id, item_type, sort_order);
 
 -- ----------------------------------------------------------------------------
 -- 10. habits - 习惯项目
@@ -184,19 +201,23 @@ CREATE TABLE habits (
 
 -- ----------------------------------------------------------------------------
 -- 11. habit_checkins - 习惯打卡记录
---     UNIQUE(habit_id, child_id, checkin_date) 防止重复打卡
+--    同一天允许多次打卡，由控制器按 daily_limit 限制待审核/已通过数量
 -- ----------------------------------------------------------------------------
 CREATE TABLE habit_checkins (
-    id           SERIAL PRIMARY KEY,
-    habit_id     INT REFERENCES habits(id) ON DELETE CASCADE,
-    child_id     INT REFERENCES users(id) ON DELETE CASCADE,
-    checkin_date DATE NOT NULL DEFAULT CURRENT_DATE,
-    status       VARCHAR(10) DEFAULT 'approved' CHECK (status IN ('pending', 'approved', 'rejected')),
-    reviewer_id  INT REFERENCES users(id) ON DELETE SET NULL,  -- 审核人
-    reviewed_at  TIMESTAMP,                                   -- 审核时间
-    created_at   TIMESTAMP DEFAULT NOW(),
-    updated_at   TIMESTAMP DEFAULT NOW()
+    id            SERIAL PRIMARY KEY,
+    habit_id      INT REFERENCES habits(id) ON DELETE CASCADE,
+    child_id      INT REFERENCES users(id) ON DELETE CASCADE,
+    checkin_date  DATE NOT NULL DEFAULT CURRENT_DATE,
+    status        VARCHAR(10) DEFAULT 'approved' CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled')),
+    points_earned INT NOT NULL DEFAULT 0,
+    reviewer_id   INT REFERENCES users(id) ON DELETE SET NULL,  -- 审核人
+    reviewed_at   TIMESTAMP,                                   -- 审核时间
+    created_at    TIMESTAMP DEFAULT NOW(),
+    updated_at    TIMESTAMP DEFAULT NOW()
 );
+
+CREATE INDEX IF NOT EXISTS idx_hc_child_date_status
+    ON habit_checkins (child_id, checkin_date, status);
 
 -- ----------------------------------------------------------------------------
 -- 12. pets - 宠物状态
@@ -421,3 +442,98 @@ CREATE TABLE IF NOT EXISTS point_deductions (
 );
 CREATE INDEX IF NOT EXISTS idx_point_deductions_child ON point_deductions (child_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_point_deductions_parent ON point_deductions (parent_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS reminder_rules (
+    id                SERIAL PRIMARY KEY,
+    parent_id         INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    child_id          INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind              VARCHAR(20) NOT NULL CHECK (kind IN ('task', 'habit', 'review', 'custom')),
+    source_id         INT,
+    title             VARCHAR(200) NOT NULL,
+    message_template  TEXT,
+    time_of_day       TIME NOT NULL DEFAULT '19:00',
+    days_of_week      INT NOT NULL DEFAULT 127 CHECK (days_of_week BETWEEN 1 AND 127),
+    delay_minutes     INT NOT NULL DEFAULT 0 CHECK (delay_minutes BETWEEN 0 AND 1440),
+    speaker_target    VARCHAR(100) NOT NULL DEFAULT 'touchscreen',
+    speaker_targets   TEXT[] NOT NULL DEFAULT ARRAY['touchscreen']::TEXT[],
+    quiet_start       TIME NOT NULL DEFAULT '23:00',
+    quiet_end         TIME NOT NULL DEFAULT '06:00',
+    starts_on         DATE,
+    ends_on           DATE,
+    enabled           BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_reminder_rules_parent
+    ON reminder_rules (parent_id, enabled, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_reminder_rules_child_kind
+    ON reminder_rules (child_id, kind, enabled);
+CREATE INDEX IF NOT EXISTS idx_reminder_rules_source
+    ON reminder_rules (kind, source_id) WHERE source_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_reminder_rules_review_child
+    ON reminder_rules (child_id) WHERE kind = 'review' AND enabled = TRUE;
+
+CREATE TABLE IF NOT EXISTS reminder_instances (
+    id              SERIAL PRIMARY KEY,
+    rule_id         INT NOT NULL REFERENCES reminder_rules(id) ON DELETE CASCADE,
+    parent_id       INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    child_id        INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind            VARCHAR(20) NOT NULL CHECK (kind IN ('task', 'habit', 'review', 'review_result', 'custom')),
+    source_id       INT,
+    business_date   DATE NOT NULL,
+    scheduled_at    TIMESTAMPTZ NOT NULL,
+    status          VARCHAR(20) NOT NULL DEFAULT 'pending'
+                    CHECK (status IN ('pending', 'processing', 'accepted', 'failed', 'skipped', 'cancelled')),
+    message         TEXT NOT NULL,
+    speaker_target  VARCHAR(100) NOT NULL DEFAULT 'touchscreen',
+    review_status   VARCHAR(10),
+    points_earned   INTEGER,
+    points_balance  INTEGER,
+    dedupe_key      VARCHAR(220) NOT NULL UNIQUE,
+    delivery_key    VARCHAR(32) NOT NULL DEFAULT md5(random()::text || clock_timestamp()::text),
+    delivery_batch_key VARCHAR(32),
+    attempts        INT NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    next_attempt_at TIMESTAMPTZ,
+    lease_until     TIMESTAMPTZ,
+    last_error      TEXT,
+    accepted_at     TIMESTAMPTZ,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT reminder_instances_review_status_check CHECK (
+        (kind = 'review_result' AND review_status IN ('approved', 'rejected'))
+        OR (kind <> 'review_result' AND review_status IS NULL)
+    )
+);
+
+CREATE INDEX IF NOT EXISTS idx_reminder_instances_due
+    ON reminder_instances (status, next_attempt_at, scheduled_at)
+    WHERE status IN ('pending', 'processing');
+CREATE INDEX IF NOT EXISTS idx_reminder_instances_parent
+    ON reminder_instances (parent_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_reminder_instances_source_date
+    ON reminder_instances (child_id, kind, source_id, business_date);
+CREATE INDEX IF NOT EXISTS idx_reminder_instances_lease
+    ON reminder_instances (status, lease_until) WHERE status = 'processing';
+CREATE UNIQUE INDEX IF NOT EXISTS uq_reminder_instances_delivery_key
+    ON reminder_instances (delivery_key);
+CREATE INDEX IF NOT EXISTS idx_reminder_instances_review_batch
+    ON reminder_instances (parent_id, child_id, speaker_target, kind, status)
+    WHERE kind IN ('review', 'review_result') AND delivery_batch_key IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS reminder_deliveries (
+    id              SERIAL PRIMARY KEY,
+    instance_id     INT NOT NULL REFERENCES reminder_instances(id) ON DELETE CASCADE,
+    delivery_key    VARCHAR(32) NOT NULL,
+    attempt_no      INT NOT NULL CHECK (attempt_no > 0),
+    status          VARCHAR(20) NOT NULL CHECK (status IN ('accepted', 'failed')),
+    http_status     INT,
+    response_excerpt TEXT,
+    error_message   TEXT,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_reminder_deliveries_instance
+    ON reminder_deliveries (instance_id, attempt_no DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_reminder_deliveries_attempt
+    ON reminder_deliveries (instance_id, delivery_key, attempt_no);

@@ -30,9 +30,9 @@
 
   /** 科目中文名 + 颜色 */
   const SUBJECT_MAP = {
-    chinese: { name: '语文', color: '#EF5350' },
-    math:    { name: '数学', color: '#42A5F5' },
-    english: { name: '英语', color: '#AB47BC' },
+    chinese: { name: '语文', color: 'var(--color-accent-red)' },
+    math:    { name: '数学', color: 'var(--color-primary-blue)' },
+    english: { name: '英语', color: 'var(--color-purple)' },
   };
 
   // ---------- DOM ----------
@@ -68,6 +68,7 @@
     if (btnAudit) btnAudit.addEventListener('click', showAuditLogsModal);
     const btnBind = document.getElementById('btnBindChild');
     if (btnBind) btnBind.addEventListener('click', showBindChildModal);
+    $('#currentChildBtn').addEventListener('click', showChildSwitchModal);
   }
 
   // ---------- 加载儿童列表 ----------
@@ -99,12 +100,12 @@
 
   // ---------- 操作记录弹窗 ----------
   const AUDIT_ACTION_META = {
-    create: { label: '新增', color: '#2E7D32', bg: '#E8F7EE', icon: '➕' },
-    update: { label: '修改', color: '#1565C0', bg: '#E3F2FD', icon: '✏️' },
-    delete: { label: '删除', color: '#C62828', bg: '#FDECEA', icon: '🗑️' },
-    approve: { label: '审核通过', color: '#2E7D32', bg: '#E8F7EE', icon: '✅' },
-    reject: { label: '审核拒绝', color: '#C62828', bg: '#FDECEA', icon: '❌' },
-    revert: { label: '撤销审核', color: '#E65100', bg: '#FFF3E0', icon: '↩️' },
+    create: { label: '新增', color: 'var(--color-primary-green)', bg: 'var(--color-bg-green)', icon: '➕' },
+    update: { label: '修改', color: 'var(--color-primary-blue)', bg: 'var(--color-bg-blue)', icon: '✏️' },
+    delete: { label: '删除', color: 'var(--color-accent-red)', bg: 'var(--color-surface-muted)', icon: '🗑️' },
+    approve: { label: '审核通过', color: 'var(--color-primary-green)', bg: 'var(--color-bg-green)', icon: '✅' },
+    reject: { label: '审核拒绝', color: 'var(--color-accent-red)', bg: 'var(--color-surface-muted)', icon: '❌' },
+    revert: { label: '撤销审核', color: 'var(--color-accent-orange)', bg: 'var(--color-page)', icon: '↩️' },
   };
   const AUDIT_TARGET_META = {
     task: '任务',
@@ -119,7 +120,7 @@
       const logs = (res && (res.logs || res.data?.logs)) || [];
       if (!logs.length) {
         if (window.ui && ui.showModal) {
-          ui.showModal({ title: '📋 操作记录', content: '<div style="text-align:center;color:#999;padding:30px 0;">暂无操作记录</div>', confirmText: '关闭', showCancel: false });
+          ui.showModal({ title: '📋 操作记录', content: '<div class="empty-state"><p class="empty-state-text">暂无操作记录</p></div>', confirmText: '关闭', showCancel: false });
         }
         return;
       }
@@ -129,23 +130,23 @@
         const time = new Date(l.created_at);
         const timeStr = `${String(time.getMonth() + 1).padStart(2, '0')}-${String(time.getDate()).padStart(2, '0')} ${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`;
         return `
-          <div style="display:flex;align-items:flex-start;gap:8px;padding:8px 4px;border-bottom:1px solid #F5F5F5;">
-            <span style="font-size:15px;flex-shrink:0;">${a.icon}</span>
-            <div style="flex:1;min-width:0;">
-              <div style="font-size:13px;color:#333;word-break:break-all;">${escapeHtml(l.detail || '')}</div>
-              <div style="font-size:11px;color:#999;margin-top:2px;">
-                <span style="display:inline-block;background:${a.bg};color:${a.color};border-radius:6px;padding:0 6px;font-weight:600;">${a.label}</span>
-                <span style="margin-left:4px;">${t}</span>
-                <span style="margin-left:4px;">${escapeHtml(l.actor_name || '')}</span>
+          <div class="audit-row">
+            <span aria-hidden="true">${a.icon}</span>
+            <div class="audit-detail">
+              <div>${escapeHtml(l.detail || '')}</div>
+              <div class="audit-meta">
+                <span class="ui-status">${a.label}</span>
+                <span>${escapeHtml(t)}</span>
+                <span>${escapeHtml(l.actor_name || '')}</span>
               </div>
             </div>
-            <span style="font-size:11px;color:#BBB;flex-shrink:0;">${timeStr}</span>
+            <span class="audit-time">${timeStr}</span>
           </div>`;
       }).join('');
       if (window.ui && ui.showModal) {
         ui.showModal({
           title: '📋 操作记录',
-          content: `<div style="max-height:60vh;overflow-y:auto;">${rowsHtml}</div>`,
+          content: `<div class="audit-list">${rowsHtml}</div>`,
           confirmText: '关闭',
           showCancel: false,
         });
@@ -166,14 +167,12 @@
     const initial = name.charAt(0).toUpperCase();
     const gradeText = current.grade_level ? `${current.grade_level}年级` : '未设年级';
     $('#currentChildBtn').innerHTML = `
-      <span style="display:inline-flex;align-items:center;gap:6px;">
-        <span class="child-avatar" style="width:20px;height:20px;font-size:0.65rem;">${escapeHtml(initial)}</span>
-        <span style="font-weight:600;">${escapeHtml(name)}</span>
-        <span style="font-size:11px;color:#5DC7F5;background:#EAF6FE;border-radius:8px;padding:0 6px;">${gradeText}</span>
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      <span class="child-current">
+        <span class="child-avatar" aria-hidden="true">${escapeHtml(initial)}</span>
+        <span class="child-current-name">${escapeHtml(name)}</span>
+        <span class="child-current-grade">${gradeText}</span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
       </span>`;
-    // 绑定：点击弹出切换弹窗
-    document.getElementById('currentChildBtn').addEventListener('click', showChildSwitchModal);
   }
 
   // 孩子切换弹窗（列表选择 + 每个孩子的编辑入口）
@@ -185,13 +184,12 @@
       const active = String(c.id) === String(currentChildId);
       const gradeText = c.grade_level ? `${c.grade_level}年级` : '未设年级';
       return `
-        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;cursor:pointer;${active ? 'background:#EAF6FE;border:1.5px solid #5DC7F5;' : 'border:1.5px solid #EEE;'}margin-bottom:8px;" data-switch-id="${c.id}">
-          <span class="child-avatar" style="width:28px;height:28px;font-size:0.8rem;">${escapeHtml(initial)}</span>
-          <span style="flex:1;font-weight:${active ? '700' : '500'};">${escapeHtml(name)}
-            <span style="font-size:11px;color:#999;margin-left:6px;">${gradeText}</span>
-            ${active ? '<span style="font-size:11px;color:#5DC7F5;margin-left:4px;">✓ 当前</span>' : ''}
-          </span>
-          <button data-edit-id="${c.id}" style="background:none;border:none;cursor:pointer;font-size:14px;padding:4px;" title="管理（设置年级）">✏️</button>
+        <div class="child-option-row${active ? ' active' : ''}">
+          <button type="button" data-switch-id="${c.id}" class="child-switch-btn">
+            <span class="child-avatar" aria-hidden="true">${escapeHtml(initial)}</span>
+            <span class="child-option-meta">${escapeHtml(name)}<small>${gradeText}${active ? ' · 当前孩子' : ''}</small></span>
+          </button>
+          <button type="button" data-edit-id="${c.id}" class="icon-button" title="管理（设置年级）" aria-label="管理 ${escapeHtml(name)}">✏️</button>
         </div>`;
     }).join('');
     if (window.ui && ui.showModal) {
@@ -232,23 +230,25 @@
       `<option value="${g}" ${child.grade_level === g ? 'selected' : ''}>${g}年级</option>`
     ).join('');
     const formHtml = `
-      <div style="display:flex;flex-direction:column;gap:12px;">
-        <div>
-          <label style="font-size:13px;color:#666;">昵称</label>
+      <div class="modal-stack">
+        <div class="modal-field">
+          <label for="childName">昵称</label>
           <input type="text" class="input-field" id="childName" value="${escapeHtml(child.nickname || '')}" maxlength="50" placeholder="孩子昵称">
         </div>
-        <div>
-          <label style="font-size:13px;color:#666;">年级 <span style="color:#999;font-size:12px;">（每日一练按年级出题）</span></label>
+        <div class="modal-field">
+          <label for="childGrade">年级</label>
           <select class="input-field" id="childGrade">
             <option value="">未设置</option>
             ${gradeOptions}
           </select>
+          <span class="field-hint">每日一练按年级出题</span>
         </div>
-        <div style="background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:10px;padding:10px 12px;">
-          <label style="font-size:13px;color:#666;">🔑 绑定码 <span style="color:#999;font-size:12px;">（其他家长凭此码绑定孩子）</span></label>
-          <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
-            <span id="childBindCodeDisplay" style="font-size:18px;font-weight:800;letter-spacing:5px;color:#1565C0;background:#E3F2FD;border-radius:8px;padding:4px 12px;font-family:monospace;">${escapeHtml(child.bind_code || '——')}</span>
-            <button type="button" class="btn-secondary btn-sm" id="btnResetBindCode" style="margin-left:auto;">重新生成</button>
+        <div class="bind-code-box">
+          <span class="field-label">绑定码</span>
+          <p class="field-hint">其他家长可凭此码绑定孩子</p>
+          <div class="bind-code-row">
+            <span id="childBindCodeDisplay" class="bind-code">${escapeHtml(child.bind_code || '——')}</span>
+            <button type="button" class="btn-secondary" id="btnResetBindCode">重新生成</button>
           </div>
         </div>
       </div>`;
@@ -294,15 +294,15 @@
   // ---------- 绑定已有孩子弹窗 ----------
   function showBindChildModal() {
     const formHtml = `
-      <div style="display:flex;flex-direction:column;gap:12px;">
-        <div>
-          <label style="font-size:13px;color:#666;">孩子用户名 <span style="color:#c62828;">*</span></label>
-          <input type="text" class="input-field" id="bindChildUsername" maxlength="50" placeholder="孩子注册时用的用户名" autocomplete="off">
+      <div class="modal-stack">
+        <div class="modal-field">
+          <label for="bindChildUsername">孩子用户名 <span aria-hidden="true">*</span></label>
+          <input type="text" class="input-field" id="bindChildUsername" maxlength="50" placeholder="孩子注册时用的用户名" autocomplete="off" required>
         </div>
-        <div>
-          <label style="font-size:13px;color:#666;">绑定码 <span style="color:#c62828;">*</span></label>
-          <input type="text" class="input-field" id="bindChildCode" maxlength="6" placeholder="6位绑定码（问孩子要）" style="text-transform:uppercase;letter-spacing:4px;text-align:center;font-weight:700;font-size:16px;" autocomplete="off">
-          <div style="font-size:12px;color:#999;margin-top:4px;">绑定码在孩子端「宠物页 → 我的绑定码」可查看</div>
+        <div class="modal-field">
+          <label for="bindChildCode">绑定码 <span aria-hidden="true">*</span></label>
+          <input type="text" class="input-field bind-code-input" id="bindChildCode" maxlength="6" placeholder="6位绑定码（问孩子要）" autocomplete="off" required>
+          <span class="field-hint">绑定码在孩子端「宠物页 → 我的绑定码」可查看</span>
         </div>
       </div>`;
     if (window.ui && ui.showModal) {
@@ -343,11 +343,16 @@
         child_id: currentChildId,
       });
       dailyReport = res.report || res.data || res;
+      $('#dailyReportDate').textContent = `数据日期：${getToday()}`;
+      $('#dailyReportStatus').textContent = '已更新';
+      $('#statsGrid').setAttribute('aria-busy', 'false');
       renderStatsCards();
       fillSettings();
     } catch (error) {
       console.error('加载每日报告失败:', error);
-      showEmpty('#dailyReport', '暂无每日数据');
+      $('#dailyReportStatus').textContent = '加载失败';
+      $('#statsGrid').setAttribute('aria-busy', 'false');
+      showError('#statsGrid', error.message || '今日学习数据加载失败', loadDailyReport);
     }
   }
 
@@ -356,6 +361,7 @@
     try {
       const res = await api.get('/reports/weekly', { child_id: currentChildId });
       weeklyReport = res.report || res.data || res;
+      $('#habitStatus').textContent = '已更新';
       renderWeeklyChart();
       // 错题/薄弱/习惯/宠物数据来自 weekly 接口，加载完成后统一渲染
       renderPointsBreakdown();
@@ -365,7 +371,9 @@
       renderPetGrowth();
     } catch (error) {
       console.error('加载每周报告失败:', error);
-      showEmpty('#weeklyChart', '暂无每周数据');
+      $('#habitStatus').textContent = '加载失败';
+      showError('#weeklyChart', error.message || '每周数据加载失败', loadWeeklyReport);
+      showError('#habitInfo', '近7日习惯数据加载失败', loadWeeklyReport);
     }
   }
 
@@ -399,19 +407,22 @@
         color: 'purple',
         clickable: true, // 可点击查看积分增减明细
         detail: detailParts.length
-          ? `<div style="font-size:10px;color:#9575CD;margin-top:2px;">今日获得 ${points} 分（${detailParts.join(' · ')}）</div>`
-          : `<div style="font-size:10px;color:#9575CD;margin-top:2px;">今日获得 0 分</div>`,
+          ? `<div class="stat-detail">今日获得 ${points} 分（${detailParts.join(' · ')}）</div>`
+          : '<div class="stat-detail">今日获得 0 分</div>',
       },
     ];
 
-    $('#statsGrid').innerHTML = cards.map((c) => `
-      <div class="stat-card ${c.color}" ${c.clickable ? 'style="cursor:pointer;" onclick="location.href=\'points.html\'" title="点击查看积分增减明细"' : ''}>
+    $('#statsGrid').innerHTML = cards.map((c) => {
+      const tag = c.clickable ? 'a' : 'div';
+      const linkAttrs = c.clickable ? ' href="points.html"' : '';
+      return `<${tag} class="stat-card ${c.color}"${linkAttrs}>
         <div class="stat-icon">${c.icon}</div>
         <div class="stat-value">${c.value}<span class="stat-unit">${c.unit}</span></div>
         <div class="stat-label">${c.label}</div>
         ${c.detail || ''}
-      </div>
-    `).join('');
+        ${c.clickable ? '<span class="sr-only">，查看积分明细</span>' : ''}
+      </${tag}>`;
+    }).join('');
   }
 
   // ---------- 渲染本周积分来源 ----------
@@ -433,19 +444,13 @@
     };
     const items = Object.entries(SOURCE_LABELS).filter(([k]) => bySource[k]);
     if (!items.length) {
-      container.innerHTML = '<div style="margin-top:12px;padding-top:10px;border-top:1px dashed #EEE;font-size:12px;color:#999;">本周暂无积分记录</div>';
+      container.innerHTML = '<p class="breakdown-empty">本周暂无积分记录</p>';
       return;
     }
     container.innerHTML = `
-      <div style="margin-top:12px;padding-top:10px;border-top:1px dashed #EEE;">
-        <div style="font-size:13px;font-weight:700;color:#666;margin-bottom:8px;">本周积分来源 <span style="color:#FF9800;font-weight:700;">共 ${total} 分</span></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${items.map(([k, v]) => `
-            <span style="background:#FFF8E1;border-radius:8px;padding:3px 10px;font-size:12px;color:#8D6E63;">
-              ${v.icon} ${v.label} <b style="color:#FF9800;">${bySource[k]}</b>
-            </span>
-          `).join('')}
-        </div>
+      <div class="points-breakdown-title">本周积分来源 <span>共 ${total} 分</span></div>
+      <div class="points-breakdown-items">
+        ${items.map(([k, v]) => `<span class="points-source">${v.icon} ${v.label} <strong>${bySource[k]}</strong></span>`).join('')}
       </div>`;
   }
 
@@ -510,7 +515,7 @@
             <span style="color:${info.color};">${val} 道</span>
           </div>
           <div class="subject-bar-track">
-            <div class="subject-bar-fill" style="width:${pct}%;background:linear-gradient(90deg, ${info.color}, ${info.color}cc);">${val}</div>
+            <div class="subject-bar-fill" style="width:${pct}%;background:${info.color};">${val}</div>
           </div>
         </div>
       `;
@@ -563,30 +568,26 @@
     if (Array.isArray(habitStreaks) && habitStreaks.length) {
       streak = Math.max(...habitStreaks.map((h) => h.streak_days || 0));
     }
-    // 最近 7 天打卡情况：[true, false, true, ...]
     const recentDays = habit.recent_7_days || habit.recent_days || r.habit_recent || [];
     const container = $('#habitInfo');
 
     // 本周习惯获得积分（points_summary.by_source.habit）
     const pointsSummary = r.points_summary || {};
     const habitPoints = (pointsSummary.by_source && pointsSummary.by_source.habit) || 0;
-
-    // 如果没有最近打卡数据，生成 7 个占位
-    const days = recentDays.length ? recentDays.slice(-7) : new Array(7).fill(false);
     const dayLabels = ['一', '二', '三', '四', '五', '六', '日'];
-
-    const daysHtml = days.map((done, i) => `
-      <div class="habit-day ${done ? 'done' : 'miss'}" title="周${dayLabels[i]}">${dayLabels[i]}</div>
-    `).join('');
+    const days = recentDays.slice(-7);
+    const daysHtml = days.map((done, i) => {
+      const isDone = typeof done === 'boolean' ? done : Boolean(done?.completed ?? done?.done);
+      return `<div class="habit-day ${isDone ? 'done' : 'miss'}" title="周${dayLabels[i]}：${isDone ? '已打卡' : '未打卡'}">${dayLabels[i]}</div>`;
+    }).join('');
 
     container.innerHTML = `
       <div class="habit-streak">
         <div class="habit-streak-num">${streak}</div>
         <div class="habit-streak-label">连续打卡天数</div>
       </div>
-      <div class="habit-days">${daysHtml}</div>
-      <div style="margin-top:10px;font-size:12px;color:#666;">本周习惯获得：<span style="color:#FF9800;font-weight:700;">⭐ ${habitPoints} 分</span></div>
-    `;
+      ${days.length ? `<div class="habit-days" aria-label="近7日打卡情况">${daysHtml}</div>` : '<p class="habit-unavailable">暂无近7日逐日打卡数据</p>'}
+      <p class="habit-points">本周习惯获得：<strong>${habitPoints} 分</strong></p>`;
   }
 
   // ---------- 渲染宠物成长 ----------
@@ -642,12 +643,12 @@
 
     try {
       showLoading('保存中...');
-      // 假设设置接口（后端可能有 /reports/settings 或 /tasks/settings）
-      // 尝试调用，失败则提示
-      await api.put('/reports/settings', body).catch(() => {});
+      await api.put('/reports/settings', body);
+      $('#settingsStatus').textContent = '设置已保存';
       hideLoading();
       showToast('设置已保存', 'success');
     } catch (error) {
+      $('#settingsStatus').textContent = '保存失败，请重试';
       hideLoading();
       showToast(error.message || '保存失败', 'error');
       console.error('保存设置失败:', error);
@@ -768,12 +769,12 @@
     // 多个儿童，弹窗选择
     const optionsHtml = children.map((c) => {
       const name = c.nickname || c.username || '儿童';
-      return `<button class="btn-secondary" style="width:100%;margin-bottom:8px;" data-child-id="${c.id}">${escapeHtml(name)}</button>`;
+      return `<button class="btn-secondary" type="button" data-child-id="${c.id}">${escapeHtml(name)}</button>`;
     }).join('');
 
     showModal({
       title: '选择儿童账号',
-      content: `<p style="text-align:center;margin-bottom:12px;">选择要切换到的儿童模式</p><div id="childOptions">${optionsHtml}</div>`,
+      content: `<p class="modal-copy">选择要切换到的儿童模式</p><div id="childOptions" class="modal-options">${optionsHtml}</div>`,
       confirmText: '取消',
       showCancel: false,
       onConfirm: () => {},

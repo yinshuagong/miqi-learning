@@ -39,15 +39,18 @@ Component({
      * （不能传固定下标——两个角色 tab 顺序不同，家长在打卡页应高亮「审核」而非「题库」）
      */
     setSelected(pagePath) {
-      this.refresh();
-      const idx = this.data.tabs.findIndex((t) => t.path === pagePath);
-      this.setData({ selected: idx < 0 ? 0 : idx });
+      this.refresh(() => {
+        const idx = this.data.tabs.findIndex((t) => t.path === pagePath);
+        this.setData({ selected: idx < 0 ? 0 : idx });
+      });
     },
 
-    refresh() {
+    refresh(callback) {
       const role = auth.isParent() ? 'parent' : 'child';
       if (role !== this.data.role) {
-        this.setData({ role, tabs: TABS[role] });
+        this.setData({ role, tabs: TABS[role] }, callback);
+      } else if (callback) {
+        callback();
       }
     },
 

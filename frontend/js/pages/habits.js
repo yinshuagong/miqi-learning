@@ -24,8 +24,10 @@
     weekStats: [],             // 周打卡统计
     badges: [],                // 徽章列表
     checkinIngIds: new Set(),  // 正在打卡的习惯ID（防重复）
+    cancellingIds: new Set(),  // 正在撤销的待审核记录（防重复）
     isParent: false,           // 当前用户是否为家长（家长显示管理操作）
   };
+  let sortableList = null;
 
   /* ============================================================
      分类配置
@@ -64,6 +66,10 @@
     statsPeriod: document.getElementById('statsPeriod'),
     badgesGrid: document.getElementById('badgesGrid'),
     badgesSection: document.getElementById('badgesSection'),
+    habitOverview: document.getElementById('habitOverview'),
+    habitPending: document.getElementById('habitPending'),
+    habitDone: document.getElementById('habitDone'),
+    habitNextHint: document.getElementById('habitNextHint'),
   };
 
   /* ============================================================
@@ -83,6 +89,12 @@
   function getWeekdayName(date) {
     const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
     return days[new Date(date).getDay()];
+  }
+
+  function fmtRecordTime(value) {
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return '';
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   }
 
   /* ============================================================
@@ -155,7 +167,12 @@
     if (state.habits.length === 0) {
       const catName = CATEGORY_CONFIG[state.currentCategory]?.name || '';
       if (window.ui && ui.showEmpty) {
-        ui.showEmpty(el.habitsList, `还没有${catName}类习惯，去添加一个吧！`);
+        ui.showEmpty(el.habitsList, `还没有${catName}类习惯，选一个分类看看吧。`,
+          state.isParent ? '添加习惯' : '看看其他分类',
+          state.isParent ? showAddHabitModal : () => {
+            const next = state.currentCategory === 'study' ? 'life' : 'study';
+            document.querySelector(`.category-tab[data-category="${next}"]`)?.click();
+          });
       } else {
         el.habitsList.innerHTML = `<p class="text-light" style="text-align:center;padding:40px;">还没有${catName}类习惯</p>`;
       }
@@ -170,52 +187,57 @@
       const streak = habit.streak || habit.current_streak || 0;
       const todayCount = habit.today_count || 0;
       const pendingCount = habit.pending_count || 0;
+      const usedCount = todayCount + pendingCount;
       const dailyLimit = habit.daily_limit || 3;
       const habitPoints = habit.points || 10;
-      const checkedToday = todayCount > 0;
+      const checkedToday = usedCount > 0;
       const isPending = pendingCount > 0;
+      const isCompleted = todayCount >= dailyLimit;
       const iconSvg = habit.icon || config.icon;
+      const pendingRecords = state.isParent || !Array.isArray(habit.pending_records) ? [] : habit.pending_records;
+      const pendingHtml = pendingRecords.length > 0 ? `
+        <div class="pending-records">
+          ${pendingRecords.map((record) => `
+            <div class="pending-record">
+              <span>${esc(fmtRecordTime(record.created_at))} · 待审核</span>
+              <button type="button" class="pending-cancel-btn" data-record-id="${Number(record.id)}" aria-label="撤销 ${esc(fmtRecordTime(record.created_at))} 的打卡">撤销</button>
+            </div>`).join('')}
+        </div>` : '';
 
       // 家长模式：管理操作（编辑/删除）；儿童模式：打卡按钮
       if (state.isParent) {
         return `
-        <div class="habit-card" data-habit-id="${habitId}">
-          <div class="habit-icon ${config.iconClass}">
-            ${iconSvg}
-          </div>
+        <article class="habit-card" data-habit-id="${habitId}">
+          <div class="habit-icon ${config.iconClass}" aria-hidden="true">${iconSvg}</div>
           <div class="habit-content">
-            <div class="habit-name">${esc(name)}</div>
-            <div class="habit-points-info" style="font-size:13px;color:#FF8A65;margin-top:3px;font-weight:600;">⭐ 每次 +${habitPoints} 积分 · 每日上限 ${dailyLimit} 次</div>
-            ${habit.description ? `<div class="habit-desc" style="font-size:12px;color:#999;margin-top:2px;">${esc(habit.description)}</div>` : ''}
+            <h3 class="habit-name">${esc(name)}</h3>
+            <p class="habit-points-info">每次 +${habitPoints} 积分 · 每日上限 ${dailyLimit} 次</p>
+            ${habit.description ? `<p class="habit-desc">${esc(habit.description)}</p>` : ''}
           </div>
-          <div class="habit-manage-actions" style="display:flex;gap:6px;">
-            <button class="btn-mini-primary" data-action="edit" data-habit-id="${habitId}">编辑</button>
-            <button class="btn-mini-danger" data-action="del" data-habit-id="${habitId}">删除</button>
+          <div class="habit-manage-actions">
+            <button type="button" class="btn-mini-primary" data-action="edit" data-habit-id="${habitId}">编辑</button>
+            <button type="button" class="btn-mini-danger" data-action="del" data-habit-id="${habitId}">删除</button>
           </div>
-        </div>
+        </article>
       `;
       }
 
-      // 打卡按钮状态（待审核 > 多次打卡上限）
+      // 打卡按钮状态（已通过 + 待审核达到上限时禁用）
       let btnClass = 'habit-checkin-btn ';
       let btnText = '';
       let btnIcon = '';
-      if (isPending) {
-        btnClass += 'btn-checked';
-        btnText = '⏳ 待审核';
-        btnIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
-      } else if (todayCount >= dailyLimit) {
-        btnClass += 'btn-checked';
-        btnText = `已满 ${dailyLimit}/${dailyLimit}`;
-        btnIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+      if (usedCount >= dailyLimit) {
+        btnClass += isPending ? 'btn-checked pending' : 'btn-checked';
+        btnText = isPending ? `待审核 ${pendingCount} 次` : '已完成';
+        btnIcon = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
       } else if (checkedToday) {
-        btnClass += 'btn-checked';
-        btnText = `打卡 ${todayCount}/${dailyLimit}`;
-        btnIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+        btnClass += 'btn-unchecked';
+        btnText = `再打卡 +${habitPoints}`;
+        btnIcon = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
       } else {
         btnClass += 'btn-unchecked';
         btnText = `打卡 +${habitPoints}`;
-        btnIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
+        btnIcon = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
       }
 
       // 连续天数展示（有streak才显示）
@@ -224,35 +246,74 @@
              <svg class="fire-icon" width="14" height="14" viewBox="0 0 24 24" fill="#FF8A65"><path d="M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67zM11.71 19c-1.78 0-3.22-1.4-3.22-3.14 0-1.62 1.05-2.76 2.81-3.12 1.77-.36 3.6-1.21 4.62-2.58.39 1.29.59 2.65.59 4.04 0 2.65-2.15 4.8-4.8 4.8z"/></svg>
              连续 ${streak} 天
            </span>`
-        : (checkedToday ? '<span class="habit-checked-text">今日已完成 ✓</span>' : '');
+        : (checkedToday ? '<span class="habit-checked-text">今日已有打卡记录</span>' : '');
 
-      // 每日次数/积分标注（儿童可见）
-      const limitHtml = `<div class="habit-limit-info" style="font-size:12px;color:#999;margin-top:2px;">每日 ${dailyLimit} 次 · 每次 +${habitPoints} 积分</div>`;
+      const statusBadge = isCompleted
+        ? '<span class="habit-status done">已完成</span>'
+        : isPending ? '<span class="habit-status pending">⏳ 待审核</span>'
+          : checkedToday ? `<span class="habit-status">进行中 ${usedCount}/${dailyLimit}</span>`
+            : '<span class="habit-status">待打卡</span>';
 
       return `
-        <div class="habit-card" data-habit-id="${habitId}">
-          <div class="habit-icon ${config.iconClass}">
-            ${iconSvg}
-          </div>
+        <article class="habit-card ${isCompleted ? 'is-complete' : ''} ${isPending ? 'is-pending' : ''} is-sortable" data-habit-id="${habitId}">
+          <button type="button" class="sort-handle" aria-label="拖动调整${esc(name)}的顺序" title="按住拖动排序">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="8" cy="5" r="1.6"/><circle cx="16" cy="5" r="1.6"/><circle cx="8" cy="12" r="1.6"/><circle cx="16" cy="12" r="1.6"/><circle cx="8" cy="19" r="1.6"/><circle cx="16" cy="19" r="1.6"/></svg>
+          </button>
+          <div class="habit-icon ${config.iconClass}" aria-hidden="true">${iconSvg}</div>
           <div class="habit-content">
-            <div class="habit-name">${esc(name)}</div>
-            ${limitHtml}
+            <div class="habit-heading">
+              <h3 class="habit-name">${esc(name)}</h3>
+              ${statusBadge}
+            </div>
+            <p class="habit-limit-info">每日 ${dailyLimit} 次 · 每次 +${habitPoints} 积分</p>
             ${streakHtml}
+            ${pendingHtml}
           </div>
-          <button class="${btnClass}" data-habit-id="${habitId}" ${(isPending || todayCount >= dailyLimit) ? 'disabled' : ''}>
+          <button type="button" class="${btnClass}" data-habit-id="${habitId}" aria-label="${esc(name)}：${esc(btnText)}" ${usedCount >= dailyLimit ? 'disabled' : ''}>
             ${btnIcon}
             <span>${btnText}</span>
           </button>
-        </div>
+        </article>
       `;
     }).join('');
 
     el.habitsList.innerHTML = html;
+    updateTodayOverview();
 
     // 绑定打卡按钮事件
     bindCheckinEvents();
     // 绑定家长管理按钮事件
     bindManageEvents();
+    if (!state.isParent && window.SortableList) {
+      if (!sortableList) {
+        sortableList = SortableList.init({
+          container: el.habitsList,
+          itemSelector: '.habit-card',
+          handleSelector: '.sort-handle',
+          onReorder: async (ids) => {
+            try {
+              await api.put('/habits/reorder', { ids: ids.map(Number) });
+              const byId = new Map(state.habits.map((habit) => [String(habit.id), habit]));
+              state.habits = ids.map((id) => byId.get(String(id))).filter(Boolean);
+            } catch (error) {
+              showToast(error.message || '保存顺序失败', 'error');
+              throw error;
+            }
+          },
+        });
+      } else {
+        sortableList.refresh();
+      }
+    }
+  }
+
+  function updateTodayOverview() {
+    const pending = state.habits.filter((h) => (h.pending_count || 0) > 0 && (h.today_count || 0) < (h.daily_limit || 3)).length;
+    const done = state.habits.filter((h) => (h.today_count || 0) >= (h.daily_limit || 3)).length;
+    const todo = state.habits.filter((h) => (h.today_count || 0) + (h.pending_count || 0) < (h.daily_limit || 3)).length;
+    el.habitPending.textContent = pending;
+    el.habitDone.textContent = done;
+    el.habitNextHint.textContent = todo > 0 ? `还有 ${todo} 个习惯可以打卡` : pending > 0 ? '打卡已提交，等家长审核吧' : '今天的打卡目标已完成';
   }
 
   /**
@@ -278,6 +339,38 @@
         checkinHabit(habitId, btn);
       });
     });
+    el.habitsList.querySelectorAll('.pending-cancel-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        confirmCancelSubmission('habit', parseInt(btn.dataset.recordId, 10));
+      });
+    });
+  }
+
+  function confirmCancelSubmission(kind, recordId) {
+    const key = `${kind}:${recordId}`;
+    if (state.cancellingIds.has(key)) return;
+    state.cancellingIds.add(key);
+    showModal({
+      title: '撤销待审核记录',
+      content: '<p style="text-align:center;">确定撤销这次打卡吗？撤销后可以重新打卡。</p>',
+      confirmText: '撤销',
+      danger: true,
+      onConfirm: () => cancelSubmission(kind, recordId, key),
+      onCancel: () => state.cancellingIds.delete(key),
+    });
+  }
+
+  async function cancelSubmission(kind, recordId, key) {
+    try {
+      await api.post(`/reviews/${kind}/${recordId}/cancel`, {});
+      showToast('已撤销，可以重新打卡', 'success');
+      await loadHabits();
+    } catch (error) {
+      showToast(error.message || '撤销失败', 'error');
+      if (error.status === 409) await loadHabits();
+    } finally {
+      state.cancellingIds.delete(key);
+    }
   }
 
   /* ============================================================
@@ -395,6 +488,7 @@
         title: '删除习惯',
         content: `<p style="text-align:center;">确定删除「${esc(habit.name)}」吗？孩子的打卡记录会保留。</p>`,
         confirmText: '删除',
+        danger: true,
         onConfirm: () => resolve(true),
         onCancel: () => resolve(false),
       });
@@ -428,13 +522,7 @@
 
     try {
       // POST /api/habits/:id/checkin
-      // 返回 { streak, new_badges, points_earned, total_points }
       const res = await api.post(`/habits/${habitId}/checkin`, {});
-
-      const streak = res.streak || res.current_streak || 0;
-      const newBadges = res.new_badges || res.newBadges || [];
-      const pointsEarned = res.points_earned != null ? res.points_earned : (res.points || 0);
-      const totalPoints = res.total_points != null ? res.total_points : null;
 
       // 更新本地习惯状态（打卡→pending 待审核，计入次数防继续点）
       const habit = state.habits.find((h) => h.id === habitId);
@@ -443,8 +531,12 @@
         habit.isChecked = true;
         habit.is_checked_today = true;
         habit.pending_count = (habit.pending_count || 0) + 1;
-        habit.streak = streak;
-        habit.current_streak = streak;
+        if (res.record_id) {
+          habit.pending_records = [
+            { id: res.record_id, created_at: new Date().toISOString() },
+            ...(habit.pending_records || []),
+          ];
+        }
       }
 
       // 重新渲染
@@ -458,23 +550,8 @@
         burstParticles(card);
       }
 
-      // 提示成功（审核模式：打卡积分待家长审核后到账）
-      const habitPoints = res.habit_points || 0;
-      const msg = pointsEarned > 0
-        ? `打卡成功！徽章+${pointsEarned}分，打卡${habitPoints}分待家长审核${streak > 1 ? `，已连续${streak}天` : ''}`
-        : `打卡成功！${habitPoints}分待家长审核${streak > 1 ? `，已连续${streak}天` : ''}`;
-      showToast(msg, 'success');
-
-      // 新徽章解锁弹窗
-      if (newBadges.length > 0) {
-        setTimeout(() => showNewBadgeModal(newBadges[0]), 600);
-      }
-
-      // 更新导航栏积分
-      if (totalPoints != null && window.auth) {
-        auth.updateUser({ points: totalPoints });
-        if (window.renderNav) renderNav({ container: '#nav-container' });
-      }
+      // 提示成功（审核模式：打卡积分和徽章待家长审核通过后到账）
+      showToast(res.message || '打卡成功，等待家长审核', 'success');
 
       // 刷新周统计和徽章
       loadWeekStats();
@@ -838,16 +915,24 @@
       else showToast('徽章不存在', 'error');
     });
   };
-  window.__delBadge = async (id) => {
-    if (!confirm('确定删除该徽章吗？删除后孩子无法再解锁它。')) return;
-    try {
-      await api.delete(`/badges/${id}`);
-      showToast('徽章已删除', 'success');
-      closeModal();
-      showBadgeManageModal();
-    } catch (e) {
-      showToast('删除失败: ' + (e.message || ''), 'error');
-    }
+  window.__delBadge = (id) => {
+    // 用项目内弹窗确认（WebView 壳不支持原生 confirm）
+    showModal({
+      title: '删除徽章',
+      content: '<p style="text-align:center;">确定删除该徽章吗？删除后孩子无法再解锁它。</p>',
+      confirmText: '删除',
+      danger: true,
+      onConfirm: async () => {
+        try {
+          await api.delete(`/badges/${id}`);
+          showToast('徽章已删除', 'success');
+          closeModal();
+          showBadgeManageModal();
+        } catch (e) {
+          showToast('删除失败: ' + (e.message || ''), 'error');
+        }
+      },
+    });
   };
 
   // 全局图标选择（表单内联 onclick 使用）：更新输入框 + 高亮选中
@@ -881,6 +966,7 @@
     // 更新Tab高亮
     el.categoryTabs.querySelectorAll('.category-tab').forEach((tab) => {
       tab.classList.toggle('active', tab.dataset.category === category);
+      tab.setAttribute('aria-selected', String(tab.dataset.category === category));
     });
 
     // 重新加载该分类的数据

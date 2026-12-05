@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { param, query } from 'express-validator';
 import { authenticate } from '../middleware/auth.js';
-import { requireParent } from '../middleware/role.js';
+import { requireChild, requireParent } from '../middleware/role.js';
 import { validateRequest } from '../middleware/validator.js';
 import reviewController from '../controllers/reviewController.js';
 
@@ -15,10 +15,20 @@ router.get(
   requireParent(),
   [
     query('type').optional().isIn(['all', 'task', 'habit']).withMessage('type 必须是 all/task/habit'),
-    query('status').optional().isIn(['all', 'pending', 'approved', 'rejected']).withMessage('status 必须是 all/pending/approved/rejected'),
+    query('status').optional().isIn(['all', 'pending', 'approved', 'rejected', 'cancelled']).withMessage('status 必须是 all/pending/approved/rejected/cancelled'),
   ],
   validateRequest,
   reviewController.listReviews
+);
+
+// 儿童撤销自己的待审核记录
+router.post(
+  '/:kind/:id/cancel',
+  authenticate,
+  requireChild(),
+  [param('kind').isIn(['task', 'habit']).withMessage('kind 必须是 task/habit'), param('id').isInt({ min: 1 })],
+  validateRequest,
+  reviewController.cancelSubmission
 );
 
 // 审核通过（任务或习惯）

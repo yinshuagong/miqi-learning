@@ -11,18 +11,18 @@
 .logo-title {
   font-size: 42rpx;
   font-weight: 700;
-  color: #2c8fd0;
+  color: #1677B8;
   margin-top: 10rpx;
 }
 .logo-sub {
   font-size: 26rpx;
-  color: #999;
+  color: #5E6E78;
   margin-top: 10rpx;
 }
 .tips {
   margin-top: 30rpx;
   padding: 0 12rpx;
-  color: #aaa;
+  color: #5E6E78;
   font-size: 24rpx;
   line-height: 1.9;
 }

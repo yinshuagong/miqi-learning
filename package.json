@@ -1,4 +1,7 @@
 {
+  "scripts": {
+    "test:ui": "node test/e2e/ui-responsive-a11y.mjs"
+  },
   "dependencies": {
     "playwright-core": "^1.62.1"
   }

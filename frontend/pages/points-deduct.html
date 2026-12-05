@@ -8,42 +8,75 @@
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/components.css">
   <style>
-    .deduct-form-card { background:#fff;border-radius:14px;padding:16px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:16px; }
-    .deduct-form-row { display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px; }
-    .deduct-record { display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #F5F5F5; }
-    .deduct-record:last-child { border-bottom:none; }
+    .deduct-main { max-width: 760px; margin: 0 auto; padding: calc(84px + var(--safe-top, 0px)) var(--space-4) var(--space-7); }
+    .deduct-card { padding: var(--space-4); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); box-shadow: var(--shadow-soft); }
+    .deduct-form-card { margin-bottom: var(--space-5); border-left: var(--space-1) solid var(--color-accent-red); }
+    .deduct-form-card select, .deduct-form-card input { width: 100%; min-height: 44px; }
+    .deduct-form-card > label { margin-top: var(--space-3); }
+    .deduct-form-row { display: flex; gap: var(--space-3); align-items: end; flex-wrap: wrap; margin-top: var(--space-3); }
+    .deduct-form-row > div { flex: 1; min-width: 150px; }
+    .deduct-record { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border); }
+    .deduct-record:last-child { border-bottom: none; }
+    .deduct-reason { font-size: var(--font-sm); font-weight: 600; overflow-wrap: anywhere; }
+    .deduct-time { margin-top: var(--space-1); font-size: var(--font-xs); color: var(--color-text-light); }
+    .deduct-amount { text-align: right; font-size: var(--font-lg); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .deduct-amount.minus { color: var(--color-accent-red); }
+    .deduct-amount.plus { color: var(--color-primary-green); }
+    .deduct-record > button, .deduct-record .btn-danger { min-height: 44px; min-width: 88px; color: var(--color-accent-red); background: var(--color-surface); border: 1px solid var(--color-accent-red); }
+    .deduct-icon { font-size: var(--font-lg); }
+    .deduct-desc { flex: 1; min-width: 0; }
+    .deduct-status { display: inline-flex; align-items: center; margin-top: var(--space-1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); background: var(--color-bg-cream); color: var(--color-accent-red); font-size: var(--font-xs); }
+    .deduct-status.reverted { background: var(--color-bg-green); color: var(--color-primary-green); }
+    .deduct-confirm { line-height: var(--leading-normal); }
+    .deduct-confirm-amount { color: var(--color-accent-red); font-size: var(--font-xl); font-weight: 800; }
+    .deduct-confirm-balance { margin: var(--space-3) 0; padding: var(--space-3); border-radius: var(--radius-control); background: var(--color-surface-muted); }
+    .deduct-confirm-reason { color: var(--color-text-light); font-size: var(--font-sm); overflow-wrap: anywhere; }
+    .deduct-empty, .deduct-error { padding: var(--space-5) var(--space-3); text-align: center; color: var(--color-text-light); }
+    .deduct-error { color: var(--color-accent-red); }
+    @media (max-width: 480px) {
+      .deduct-main { padding-inline: var(--space-3); }
+      .deduct-record { grid-template-columns: auto minmax(0, 1fr) auto; }
+      .deduct-record > button { grid-column: 2 / -1; justify-self: start; }
+    }
   </style>
+
+  <!-- 主题：按角色切换（儿童端闯关风 / 家长端扁平风），须在页面专属样式之后 -->
+  <link rel="stylesheet" href="../css/theme-quest.css?v=20261205">
+  <link rel="stylesheet" href="../css/theme-flat.css?v=20261205">
+  <!-- 主题脚本：同步执行，先于渲染注入 html class，避免主题闪烁 -->
+  <script src="../js/utils/theme.js"></script>
 </head>
 <body>
   <div id="nav-container"></div>
 
-  <main class="page-main" style="max-width:720px;margin:0 auto;">
-    <header style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-      <h1 style="font-size:22px;margin:0;">➖ 积分扣除</h1>
+  <main class="deduct-main">
+    <header class="ui-page-header">
+      <div>
+        <h1 class="ui-page-title">积分扣除</h1>
+        <p class="ui-page-subtitle" id="pageTip">扣除立即生效，孩子会收到通知；家长可撤销并退回积分。</p>
+      </div>
     </header>
-    <p id="pageTip" style="color:#999;font-size:13px;margin:0 0 14px;">家长可直接扣除孩子积分（无需审批），扣除后孩子会收到通知；可随时撤销退回。</p>
 
-    <!-- 家长：扣除表单 -->
-    <div id="parentDeductForm" class="deduct-form-card" style="display:none;">
-      <div style="font-weight:700;font-size:15px;margin-bottom:4px;">🔽 扣除孩子积分</div>
-      <div style="font-size:12px;color:#999;margin-bottom:10px;">扣除立即生效，孩子将收到通知</div>
+    <section id="parentDeductForm" class="deduct-card deduct-form-card" aria-labelledby="deductFormTitle" hidden>
+      <h2 class="ui-section-title" id="deductFormTitle">扣除孩子积分</h2>
+      <label class="field-label" for="ddChild">选择孩子</label>
+      <select id="ddChild" aria-label="选择孩子"></select>
       <div class="deduct-form-row">
-        <select id="ddChild" style="flex:1;min-width:130px;padding:9px 10px;border:1.5px solid #E0E0E0;border-radius:10px;font-size:14px;background:#fff;"></select>
+        <div>
+          <label class="field-label" for="ddPoints">扣除积分数</label>
+          <input id="ddPoints" type="number" min="1" max="10000" aria-label="扣除积分数" placeholder="例如：10">
+        </div>
+        <button type="button" id="ddBtn" class="btn-danger">确认扣除</button>
       </div>
-      <div class="deduct-form-row">
-        <input id="ddPoints" type="number" min="1" max="10000" placeholder="扣除积分数" style="flex:1;min-width:110px;padding:9px 10px;border:1.5px solid #E0E0E0;border-radius:10px;font-size:14px;">
-        <button id="ddBtn" class="btn-danger" style="padding:9px 18px;border-radius:10px;font-weight:700;white-space:nowrap;">扣除积分</button>
-      </div>
-      <div class="deduct-form-row">
-        <input id="ddReason" type="text" placeholder="扣除原因（如：不按时完成作业）" maxlength="100" autocomplete="off" inputmode="text" enterkeyhint="done" style="flex:1;padding:9px 10px;border:1.5px solid #E0E0E0;border-radius:10px;font-size:14px;">
-      </div>
-    </div>
+      <label class="field-label" for="ddReason">扣除原因</label>
+      <input id="ddReason" type="text" aria-label="扣除原因" placeholder="例如：不按时完成作业" maxlength="100" autocomplete="off" inputmode="text" enterkeyhint="done">
+      <p class="field-hint">请填写明确原因，扣除前会再次向你确认。</p>
+    </section>
 
-    <!-- 记录列表 -->
-    <div class="deduct-form-card">
-      <div style="font-weight:700;font-size:15px;margin-bottom:6px;">📋 扣除记录</div>
-      <div id="ddList"><div style="text-align:center;color:#999;padding:30px 0;">加载中...</div></div>
-    </div>
+    <section class="deduct-card" aria-labelledby="deductListTitle">
+      <h2 class="ui-section-title" id="deductListTitle">扣除记录</h2>
+      <div id="ddList" aria-live="polite"><p class="deduct-empty">加载中...</p></div>
+    </section>
   </main>
 
   <script src="../js/utils/api.js"></script>

@@ -50,6 +50,8 @@
             wx:for="{{current.options}}"
             wx:key="label"
             class="option {{selected === item.label ? 'opt-sel' : ''}} {{feedback && item.label === '' ? '' : ''}}"
+            hover-class="tap-active"
+            aria-role="button"
             bindtap="pickOption"
             data-label="{{item.label}}"
           >
@@ -60,8 +62,8 @@
 
         <!-- 判断 -->
         <view wx:if="{{current.type === 'true_false'}}" class="tf-row">
-          <view class="tf-btn {{tfAnswer === 'true' ? 'tf-sel' : ''}}" bindtap="pickTf" data-v="true">对 ✓</view>
-          <view class="tf-btn {{tfAnswer === 'false' ? 'tf-sel' : ''}}" bindtap="pickTf" data-v="false">错 ✗</view>
+          <view class="tf-btn {{tfAnswer === 'true' ? 'tf-sel' : ''}}" hover-class="tap-active" aria-role="button" bindtap="pickTf" data-v="true">对 ✓</view>
+          <view class="tf-btn {{tfAnswer === 'false' ? 'tf-sel' : ''}}" hover-class="tap-active" aria-role="button" bindtap="pickTf" data-v="false">错 ✗</view>
         </view>
 
         <!-- 填空 -->
@@ -99,7 +101,7 @@
           {{qIndex + 1 >= questions.length ? '查看结果 🎯' : '下一题 →'}}
         </button>
       </view>
-      <view class="center muted" style="padding:10rpx" bindtap="backToSetup">← 放弃本次练习</view>
+      <view class="text-action" style="padding:10rpx" hover-class="tap-active" aria-role="button" bindtap="backToSetup">← 放弃本次练习</view>
     </block>
 
     <!-- 结果 -->
@@ -144,7 +146,7 @@
       </view>
 
       <view class="card" wx:if="{{list.length}}">
-        <view class="item" wx:for="{{list}}" wx:key="id" bindtap="toggleItem" data-id="{{item.id}}">
+        <view class="item" wx:for="{{list}}" wx:key="id" hover-class="tap-active" aria-role="button" bindtap="toggleItem" data-id="{{item.id}}">
           <view class="item-main">
             <view class="item-title">{{item.content.question}}</view>
             <view class="item-sub">{{item.subject}} · {{item.grade_level}}年级 · {{item.typeText}} · {{item.difficulty === 'challenge' ? '挑战' : '基础'}} · {{item.points}}分</view>
@@ -196,9 +198,9 @@
           <view class="opt-edit" wx:for="{{form.options}}" wx:key="*this" wx:for-index="i">
             <text class="opt-label">{{labels[i]}}</text>
             <input class="input grow" style="margin-bottom:12rpx" placeholder="选项 {{labels[i]}} 内容" value="{{item}}" data-field="option" data-i="{{i}}" bindinput="fInput" />
-            <view class="opt-ans {{form.answer_label === labels[i] ? 'opt-ans-on' : ''}}" bindtap="fAnswerLabel" data-l="{{labels[i]}}">{{form.answer_label === labels[i] ? '✅' : '设为答案'}}</view>
+            <view class="opt-ans {{form.answer_label === labels[i] ? 'opt-ans-on' : ''}}" hover-class="tap-active" aria-role="button" bindtap="fAnswerLabel" data-l="{{labels[i]}}">{{form.answer_label === labels[i] ? '✅' : '设为答案'}}</view>
           </view>
-          <view class="muted small" bindtap="addOptionRow" wx:if="{{form.options.length < 6}}">+ 添加选项</view>
+          <view class="text-action" hover-class="tap-active" aria-role="button" bindtap="addOptionRow" wx:if="{{form.options.length < 6}}">+ 添加选项</view>
         </block>
 
         <block wx:if="{{form.type === 'true_false'}}">

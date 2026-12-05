@@ -1,9 +1,12 @@
-<view class="tab-bar {{hidden ? 'tab-bar-hidden' : ''}}">
+<view class="tab-bar {{hidden ? 'tab-bar-hidden' : ''}}" aria-role="tablist">
   <view
     wx:for="{{tabs}}"
     wx:key="text"
     class="tab-item {{selected === index ? 'active' : ''}}"
     data-index="{{index}}"
+    hover-class="tab-active"
+    aria-role="tab"
+    aria-selected="{{selected === index}}"
     bindtap="onTabTap"
   >
     <text class="tab-icon">{{item.icon}}</text>

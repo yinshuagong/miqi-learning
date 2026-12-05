@@ -35,6 +35,9 @@ const NAV_ICONS = {
   star: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>',
   // 礼物 - 积分兑换奖励图标
   gift: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>',
+  // 小爱提醒 - 音箱图标
+  reminders: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="14" r="4"/><circle cx="12" cy="7" r="1"/></svg>',
+  more: '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
 };
 
 /**
@@ -42,11 +45,14 @@ const NAV_ICONS = {
  */
 const CHILD_NAV_ITEMS = [
   { id: 'daily', label: '每日一练', icon: NAV_ICONS.daily, page: 'daily-practice.html' },
-  { id: 'tasks', label: '任务清单', icon: NAV_ICONS.tasks, page: 'tasks.html' },
-  { id: 'habits', label: '好习惯', icon: NAV_ICONS.habits, page: 'habits.html' },
+  { id: 'tasks', label: '任务', icon: NAV_ICONS.tasks, page: 'tasks.html' },
+  { id: 'habits', label: '习惯', icon: NAV_ICONS.habits, page: 'habits.html' },
   { id: 'mistakes', label: '错题本', icon: NAV_ICONS.mistakes, page: 'wrong-questions.html' },
-  { id: 'pet', label: '我的宠物', icon: NAV_ICONS.pet, page: 'pet.html' },
-  { id: 'points', label: '积分', icon: NAV_ICONS.star, page: 'points.html' },
+  { id: 'pet', label: '宠物', icon: NAV_ICONS.pet, page: 'pet.html' },
+];
+
+const CHILD_MORE_ITEMS = [
+  { id: 'points', label: '积分明细', icon: NAV_ICONS.star, page: 'points.html' },
   { id: 'pointsDeduct', label: '积分扣除', icon: '➖', page: 'points-deduct.html' },
 ];
 
@@ -59,6 +65,10 @@ const PARENT_NAV_ITEMS = [
   { id: 'rewards', label: '积分兑换', icon: NAV_ICONS.gift, page: 'pet.html' },
   { id: 'habits', label: '习惯管理', icon: NAV_ICONS.habits, page: 'habits.html' },
   { id: 'manage', label: '任务管理', icon: NAV_ICONS.manage, page: 'tasks.html' },
+];
+
+const PARENT_MORE_ITEMS = [
+  { id: 'reminders', label: '小爱提醒', icon: NAV_ICONS.reminders, page: 'reminders.html' },
   { id: 'stats', label: '错题统计', icon: NAV_ICONS.stats, page: 'wrong-questions.html' },
   { id: 'questions', label: '题库管理', icon: NAV_ICONS.daily, page: 'question-manage.html' },
 ];
@@ -102,20 +112,27 @@ function renderNav(options = {}) {
   const mountEl = document.querySelector(container);
   if (!mountEl) return null;
 
-  // 根据角色选择导航项
   const navItems = user.role === 'parent' ? PARENT_NAV_ITEMS : CHILD_NAV_ITEMS;
+  const moreItems = user.role === 'parent' ? PARENT_MORE_ITEMS : CHILD_MORE_ITEMS;
   const currentPage = _getCurrentPage();
+  const moreActive = moreItems.some((item) => item.page === currentPage);
 
-  // 生成导航项 HTML
   const navItemsHtml = navItems.map((item) => {
     const isActive = currentPage === item.page ? ' active' : '';
     return `
-      <a href="${item.page}" class="nav-item${isActive}" data-nav="${item.id}">
-        <span class="nav-icon">${item.icon}</span>
+      <a href="${item.page}" class="nav-item${isActive}" data-nav="${item.id}"${isActive ? ' aria-current="page"' : ''}>
+        <span class="nav-icon" aria-hidden="true">${item.icon}</span>
         <span>${item.label}</span>
       </a>
     `;
   }).join('');
+
+  const moreItemsHtml = moreItems.map((item) => `
+    <a href="${item.page}" class="nav-more-link${currentPage === item.page ? ' active' : ''}"${currentPage === item.page ? ' aria-current="page"' : ''}>
+      <span class="nav-more-icon" aria-hidden="true">${item.icon}</span>
+      <span>${item.label}</span>
+    </a>
+  `).join('');
 
   // 用户名显示
   const displayName = _esc(user.nickname || user.username || '用户');
@@ -141,19 +158,29 @@ function renderNav(options = {}) {
       <span>🦊</span>
       <span>米奇学习大闯关</span>
     </div>
-    <nav class="navbar-nav">
+    <nav class="navbar-nav" aria-label="主导航">
       ${navItemsHtml}
+      <button type="button" class="nav-item nav-more${moreActive ? ' active' : ''}" id="navMore"
+        aria-label="更多导航" aria-expanded="false" aria-controls="navMorePanel"${moreActive ? ' aria-current="page"' : ''}>
+        <span class="nav-icon" aria-hidden="true">${NAV_ICONS.more}</span>
+        <span>更多</span>
+      </button>
+    </nav>
+    <div class="nav-more-backdrop" id="navMoreBackdrop" hidden></div>
+    <nav class="nav-more-panel" id="navMorePanel" aria-label="更多导航" hidden>
+      <div class="nav-more-heading">更多功能</div>
+      ${moreItemsHtml}
     </nav>
     <div class="navbar-right">
       <span class="navbar-username">${displayName}</span>
       ${pointsHtml}
       ${modeSwitchHtml}
       ${user.role === 'parent' ? `
-      <button class="navbar-notif" id="navNotif" title="通知">
+      <button class="navbar-notif" id="navNotif" title="通知" aria-label="通知" aria-expanded="false" aria-controls="notifPanel">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
         <span class="navbar-notif-badge" id="navNotifBadge" style="display:none;">0</span>
       </button>` : ''}
-      <button class="navbar-logout" id="navLogout" title="退出登录">
+      <button class="navbar-logout" id="navLogout" title="退出登录" aria-label="退出登录">
         ${NAV_ICONS.logout}
       </button>
     </div>
@@ -161,6 +188,43 @@ function renderNav(options = {}) {
 
   mountEl.innerHTML = navHtml;
   mountEl.classList.add('navbar');
+
+  const moreBtn = mountEl.querySelector('#navMore');
+  const morePanel = mountEl.querySelector('#navMorePanel');
+  const moreBackdrop = mountEl.querySelector('#navMoreBackdrop');
+  let moreOpen = false;
+
+  function setMoreOpen(open, restoreFocus = false) {
+    moreOpen = open;
+    morePanel.hidden = !open;
+    moreBackdrop.hidden = !open;
+    moreBtn.setAttribute('aria-expanded', String(open));
+    if (open) {
+      requestAnimationFrame(() => morePanel.querySelector('a')?.focus());
+    } else if (restoreFocus) {
+      moreBtn.focus();
+    }
+  }
+
+  moreBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    setMoreOpen(!moreOpen);
+  });
+  moreBackdrop.addEventListener('click', () => setMoreOpen(false, true));
+  morePanel.addEventListener('click', (event) => {
+    if (event.target.closest('a')) setMoreOpen(false);
+  });
+  document.addEventListener('click', (event) => {
+    if (moreOpen && !event.target.closest('#navMorePanel') && !event.target.closest('#navMore')) {
+      setMoreOpen(false);
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && moreOpen) {
+      event.preventDefault();
+      setMoreOpen(false, true);
+    }
+  });
 
   // 儿童：渲染后拉取最新积分（兑换/审核后积分会变，右上角实时同步）
   if (user.role === 'child' && window.api) {
@@ -284,9 +348,11 @@ function renderNav(options = {}) {
     if (notifOpen) {
       panel.style.display = 'none';
       notifOpen = false;
+      notifBtn.setAttribute('aria-expanded', 'false');
     } else {
       panel.style.display = 'block';
       notifOpen = true;
+      notifBtn.setAttribute('aria-expanded', 'true');
       loadNotifList();
     }
   }
@@ -304,6 +370,7 @@ function renderNav(options = {}) {
         const panel = document.getElementById('notifPanel');
         if (panel) panel.style.display = 'none';
         notifOpen = false;
+        notifBtn.setAttribute('aria-expanded', 'false');
       }
     });
   }

@@ -111,6 +111,10 @@ Page({
           ...t,
           doneCount: t.today_count || 0,
           pendingN: t.pending_count || 0,
+          pendingRecords: (t.pending_records || []).map((r) => ({
+            id: r.id,
+            timeText: fmt.dateTime(r.created_at),
+          })),
           limit: t.daily_limit || 1,
           allDone: (t.today_count || 0) >= (t.daily_limit || 1),
           full: (t.today_count || 0) + (t.pending_count || 0) >= (t.daily_limit || 1),
@@ -137,6 +141,30 @@ Page({
     }
   },
 
+  async cancelSubmission(e) {
+    const { kind, id } = e.currentTarget.dataset;
+    const recordId = Number(id);
+    if (!(await ui.confirm(kind === 'task'
+      ? '确定撤销这次任务提交吗？撤销后可以重新提交。'
+      : '确定撤销这次习惯打卡吗？撤销后可以重新打卡。', '撤销待审核记录'))) return;
+
+    ui.loading('撤销中...');
+    try {
+      await api.post(`/reviews/${kind}/${recordId}/cancel`, {});
+      ui.hideLoading();
+      ui.toast('已撤销，可以重新提交');
+      if (kind === 'task') this.loadTasks();
+      else this.loadHabits();
+    } catch (err) {
+      ui.hideLoading();
+      ui.errMsg(err);
+      if (err.status === 409) {
+        if (kind === 'task') this.loadTasks();
+        else this.loadHabits();
+      }
+    }
+  },
+
   // ============ 儿童端：习惯 ============
 
   async loadHabits() {
@@ -144,6 +172,11 @@ Page({
       const res = await api.get('/habits');
       const habits = (res.habits || []).map((h) => ({
         ...h,
+        pendingN: h.pending_count || 0,
+        pendingRecords: (h.pending_records || []).map((r) => ({
+          id: r.id,
+          timeText: fmt.dateTime(r.created_at),
+        })),
         limit: h.daily_limit || 1,
         full: (h.today_count || 0) + (h.pending_count || 0) >= (h.daily_limit || 1),
         catIcon: { study: '📚', life: '🏠', sport: '⚽' }[h.category] || '⭐',
@@ -160,15 +193,7 @@ Page({
       ui.loading('打卡中...');
       const res = await api.post(`/habits/${id}/checkin`, {});
       ui.hideLoading();
-      if (res.new_badges && res.new_badges.length) {
-        wx.showModal({
-          title: '🏅 解锁新徽章！',
-          content: res.new_badges.map((b) => `${b.icon} ${b.name}`).join('、') + `（+${res.points_earned} 分）`,
-          showCancel: false,
-        });
-      } else {
-        ui.ok('打卡成功！🔥' + (res.streak || 0));
-      }
+      ui.toast(res.message || '打卡成功，等待家长审核');
       this.loadHabits();
     } catch (err) {
       ui.hideLoading();
@@ -230,8 +255,8 @@ Page({
         dateText: r.completed_date || r.checkin_date || '',
         timeText: fmt.dateTime(r.created_at),
         // 审核人：已通过的记录显示是哪位家长审的（老数据无记录时用「历史记录」兜底）
-        reviewerText: r.reviewer_name || (r.status !== 'pending' ? '历史记录' : ''),
-        reviewedText: r.reviewed_at ? fmt.dateTime(r.reviewed_at) : '',
+        reviewerText: r.status === 'cancelled' ? '儿童撤销' : (r.reviewer_name || (r.status !== 'pending' ? '历史记录' : '')),
+        reviewedText: r.reviewed_at ? fmt.dateTime(r.reviewed_at) : (r.status === 'cancelled' ? fmt.dateTime(r.updated_at || r.created_at) : ''),
         checked: false,
       }));
       this.setData({ reviews, reviewTotal: res.total || 0, checkedCount: 0, allChecked: false });

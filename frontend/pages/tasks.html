@@ -7,15 +7,21 @@
   <!-- 基础样式系统 -->
   <link rel="stylesheet" href="../css/base.css">
   <!-- 组件样式系统 -->
-  <link rel="stylesheet" href="../css/components.css">
+  <link rel="stylesheet" href="../css/components.css?v=20261205">
   <!-- 页面专属样式 -->
-  <link rel="stylesheet" href="../css/tasks.css?v=20260818">
+  <link rel="stylesheet" href="../css/tasks.css?v=20261129g">
     <!-- PWA: 添加到主屏幕后全屏打开 -->
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#ffffff">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+  <!-- 主题：按角色切换（儿童端闯关风 / 家长端扁平风），须在页面专属样式之后 -->
+  <link rel="stylesheet" href="../css/theme-quest.css?v=20261205">
+  <link rel="stylesheet" href="../css/theme-flat.css?v=20261205">
+  <!-- 主题脚本：同步执行，先于渲染注入 html class，避免主题闪烁 -->
+  <script src="../js/utils/theme.js"></script>
 </head>
 <body>
   <!-- 顶部导航栏 -->
@@ -24,50 +30,52 @@
   <!-- 主内容区 -->
   <main class="container tasks-main">
     <!-- 页面标题区 -->
-    <header class="tasks-header">
-      <h1 class="tasks-title">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#5DC7F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 11l3 3L22 4"/>
-          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
-        </svg>
-        任务清单
-      </h1>
-      <p class="tasks-subtitle">完成每日任务，赚取积分奖励！</p>
+    <header class="ui-page-header tasks-header">
+      <div>
+        <h1 class="ui-page-title tasks-title">
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 11l3 3L22 4"/>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+          </svg>
+          任务清单
+        </h1>
+        <p class="ui-page-subtitle">先完成今天的任务，提交后等待家长审核。</p>
+      </div>
+      <div class="tasks-parent-actions hidden" id="parentActions">
+        <button class="btn-primary" id="addTaskBtn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          新增任务
+        </button>
+      </div>
     </header>
 
     <!-- 今日进度概览 -->
-    <div class="tasks-overview card" id="tasksOverview">
+    <section class="tasks-overview card" id="tasksOverview" aria-label="今日任务概览">
       <div class="overview-item">
         <div class="overview-num" id="overviewTotal">0</div>
         <div class="overview-label">今日任务</div>
       </div>
-      <div class="overview-divider"></div>
+      <div class="overview-item">
+        <div class="overview-num overview-pending" id="overviewPending">0</div>
+        <div class="overview-label">待审核</div>
+      </div>
       <div class="overview-item">
         <div class="overview-num overview-done" id="overviewDone">0</div>
         <div class="overview-label">已完成</div>
       </div>
-      <div class="overview-divider"></div>
       <div class="overview-item">
         <div class="overview-num overview-points" id="overviewPoints">0</div>
-        <div class="overview-label">可获积分</div>
+        <div class="overview-label">待获积分</div>
       </div>
-    </div>
+    </section>
 
     <!-- Tab 切换：今日任务 / 全部任务 -->
-    <div class="tab-list tasks-tabs">
-      <div class="tab active" id="tabToday" data-tab="today">今日任务</div>
-      <div class="tab" id="tabAll" data-tab="all">全部任务</div>
-    </div>
-
-    <!-- 家长操作区（仅家长可见） -->
-    <div class="tasks-parent-actions hidden" id="parentActions">
-      <button class="btn-primary" id="addTaskBtn">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="12" y1="5" x2="12" y2="19"/>
-          <line x1="5" y1="12" x2="19" y2="12"/>
-        </svg>
-        新增任务
-      </button>
+    <div class="tab-list tasks-tabs" role="tablist" aria-label="任务范围">
+      <button type="button" class="tab active" id="tabToday" data-tab="today" role="tab" aria-selected="true">今日任务</button>
+      <button type="button" class="tab" id="tabAll" data-tab="all" role="tab" aria-selected="false">全部任务</button>
     </div>
 
     <!-- 日历（仅家长"全部任务"tab显示，点击日期安排任务） -->
@@ -92,9 +100,13 @@
     </div>
 
     <!-- 任务列表容器 -->
-    <div class="tasks-list" id="tasksList">
-      <!-- 任务卡片由 JS 渲染 -->
-    </div>
+    <section class="ui-section tasks-section" aria-labelledby="tasksListTitle">
+      <h2 class="ui-section-title" id="tasksListTitle">今天的任务</h2>
+      <p class="tasks-list-hint" id="tasksListHint">点“完成任务”提交，按住左侧手柄可拖动排序。</p>
+      <div class="tasks-list" id="tasksList">
+        <!-- 任务卡片由 JS 渲染 -->
+      </div>
+    </section>
   </main>
 
   <!-- 工具脚本 -->
@@ -105,8 +117,9 @@
   <!-- 组件脚本 -->
   <script src="../js/components/nav.js"></script>
   <script src="../js/components/pet-sprite.js"></script>
+  <script src="../js/components/sortable-list.js?v=20261129"></script>
   <!-- 页面逻辑 -->
-  <script src="../js/pages/tasks.js?v=20260818"></script>
+  <script src="../js/pages/tasks.js?v=20261129g"></script>
   <script>
     // PWA Service Worker（HTTPS 下生效；HTTP 访问自动跳过，不影响使用）
     if ('serviceWorker' in navigator && location.protocol === 'https:') {

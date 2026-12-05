@@ -10,14 +10,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const SOURCE_ICON = {
-    task: ['📋', '#E8F4FD'],
-    habit: ['🏃', '#E8F8E8'],
-    badge: ['🏅', '#FFF3CD'],
-    reward: ['🎁', '#FDECEA'],
-    daily: ['✏️', '#E8F4FD'],
-    food: ['🍎', '#FFF8E1'],
-    shop: ['🛍️', '#EDE7F6'],
-    other: ['⭐', '#F0F0F0'],
+    task: '📋', habit: '🏃', badge: '🏅', reward: '🎁', daily: '✏️', food: '🍎', shop: '🛍️', revert: '↩️', other: '⭐',
   };
 
   function fmtTime(t) {
@@ -35,16 +28,13 @@
       el.total.textContent = data.total_points ?? 0;
       render(entries);
     } catch (e) {
-      el.list.innerHTML = `<p style="text-align:center;color:#c62828;padding:30px;">${esc(e.message || '加载失败')}</p>`;
+      ui.showError(el.list, e.message || '积分记录加载失败', () => loadLedger(childId));
     }
   }
 
   function render(entries) {
     if (entries.length === 0) {
-      el.list.innerHTML = `<div style="text-align:center;color:#999;padding:50px 0;">
-        <div style="font-size:42px;margin-bottom:10px;">📊</div>
-        还没有积分记录，完成学习任务就有积分啦
-      </div>`;
+      ui.showEmpty(el.list, state.isParent ? '这个孩子还没有积分记录' : '还没有积分记录，完成学习任务就有积分啦');
       return;
     }
 
@@ -67,13 +57,14 @@
       // 当天收支汇总
       let plus = 0, minus = 0;
       g.items.forEach((e) => { if (e.change_amount >= 0) plus += e.change_amount; else minus += Math.abs(e.change_amount); });
-      const sumHtml = `<span class="plus">+${plus}</span> <span style="color:#999;">/</span> <span class="minus">-${minus}</span>`;
+      const sumHtml = `<span class="plus">+${plus}</span><span aria-hidden="true">/</span><span class="minus">-${minus}</span>`;
       const itemsHtml = g.items.map((e) => {
-        const [icon, bg] = SOURCE_ICON[e.source_type] || SOURCE_ICON.other;
+        const icon = SOURCE_ICON[e.source_type] || SOURCE_ICON.other;
+        const sourceClass = /^[a-z_]+$/.test(e.source_type || '') ? e.source_type : 'other';
         const plusFlag = e.change_amount >= 0;
         return `
           <div class="ledger-item">
-            <div class="ledger-icon" style="background:${bg};">${icon}</div>
+            <div class="ledger-icon source-${sourceClass}" aria-hidden="true">${icon}</div>
             <div class="ledger-desc">
               <div class="t">${fmt(e.description || (plusFlag ? '获得积分' : '消耗积分'))}</div>
               <div class="tm">${fmtTime(e.created_at)} · 余额 ${e.balance_after}</div>
@@ -82,33 +73,35 @@
           </div>
         `;
       }).join('');
+      const collapsed = gi !== 0;
+      const panelId = `ledger-${g.key}`;
       return `
-        <div class="ledger-group${gi === 0 ? '' : ' collapsed'}" data-date="${g.key}">
-          <div class="ledger-date">
-            <span class="date-arrow">▼</span>
+        <div class="ledger-group${collapsed ? ' collapsed' : ''}" data-date="${g.key}">
+          <button class="ledger-date" type="button" aria-expanded="${String(!collapsed)}" aria-controls="${panelId}">
+            <span class="date-arrow" aria-hidden="true">▼</span>
             <span class="date-text">${g.key}</span>
             <span class="date-sum">${sumHtml}</span>
-          </div>
-          <div class="ledger-items">${itemsHtml}</div>
-        </div>
-      `;
+          </button>
+          <div class="ledger-items" id="${panelId}">${itemsHtml}</div>
+        </div>`;
     }).join('');
-
-    // 点击日期头展开/折叠
-    el.list.querySelectorAll('.ledger-date').forEach((h) => {
-      h.addEventListener('click', () => {
-        const group = h.closest('.ledger-group');
-        if (group) group.classList.toggle('collapsed');
-      });
-    });
   }
+
+  el.list.addEventListener('click', (e) => {
+    const header = e.target.closest('.ledger-date');
+    if (!header) return;
+    const group = header.closest('.ledger-group');
+    if (!group) return;
+    const collapsed = group.classList.toggle('collapsed');
+    header.setAttribute('aria-expanded', String(!collapsed));
+  });
 
   async function loadChildren() {
     try {
       const res = await api.get('/auth/children');
       state.children = Array.isArray(res) ? res : (res?.children || res?.data || []);
       if (state.children.length > 1) {
-        el.childSelect.style.display = 'block';
+        el.childSelect.hidden = false;
         el.childSelect.innerHTML = state.children.map((c) => `<option value="${c.id}">${esc(c.nickname || c.username)}</option>`).join('');
         el.childSelect.addEventListener('change', () => loadLedger(parseInt(el.childSelect.value, 10)));
         loadLedger(state.children[0].id);

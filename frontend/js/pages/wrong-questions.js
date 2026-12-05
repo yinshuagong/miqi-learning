@@ -56,7 +56,7 @@
 
     // 家长才显示新增按钮
     if (auth.isParent()) {
-      $('#btnAdd').style.display = '';
+      $('#btnAdd').hidden = false;
     }
 
     bindEvents();
@@ -69,17 +69,25 @@
     $('#subjectChips').addEventListener('click', (e) => {
       const btn = e.target.closest('.chip');
       if (!btn) return;
-      $('#subjectChips').querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
+      $('#subjectChips').querySelectorAll('.chip').forEach((c) => {
+        c.classList.remove('active');
+        c.setAttribute('aria-pressed', 'false');
+      });
       btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
       filters.subject_id = btn.dataset.subject;
       applyFilters();
     });
 
     // 状态筛选
-    document.querySelectorAll('.filter-group:nth-of-type(2) .chip').forEach((chip) => {
+    document.querySelectorAll('#statusChips .chip').forEach((chip) => {
       chip.addEventListener('click', () => {
-        document.querySelectorAll('.filter-group:nth-of-type(2) .chip').forEach((c) => c.classList.remove('active'));
+        document.querySelectorAll('#statusChips .chip').forEach((c) => {
+          c.classList.remove('active');
+          c.setAttribute('aria-pressed', 'false');
+        });
         chip.classList.add('active');
+        chip.setAttribute('aria-pressed', 'true');
         const status = chip.dataset.status;
         if (status === 'mastered') {
           filters.is_mastered = 'true';
@@ -87,6 +95,10 @@
           filters.is_mastered = 'false';
         } else {
           filters.is_mastered = '';
+        }
+        if (status === 'due') {
+          filters.due_only = true;
+          $('#dueOnlyCheck').checked = true;
         }
         applyFilters();
       });
@@ -122,6 +134,8 @@
       const res = await api.get('/wrong-questions', params);
       // 兼容返回结构 {list} 或 {data} 或数组
       wrongQuestions = Array.isArray(res) ? res : (res.wrong_questions || res.list || res.data || res.items || []);
+      const isDue = (q) => !q.is_mastered && (q.is_due || ((q.next_review_date || q.next_review) && new Date(q.next_review_date || q.next_review) <= new Date()));
+      wrongQuestions = [...wrongQuestions].sort((a, b) => Number(!!isDue(b)) - Number(!!isDue(a)));
 
       renderList();
       updateDueBadge();
@@ -142,7 +156,19 @@
   // ---------- 渲染列表 ----------
   function renderList() {
     if (!wrongQuestions.length) {
-      showEmpty(listEl, '还没有错题，继续保持哦～');
+      const filtered = filters.subject_id || filters.is_mastered || filters.due_only || filters.child_id;
+      showEmpty(listEl, filtered ? '没有符合条件的错题，试试其他筛选。' : '还没有错题记录，继续保持哦。',
+        filtered ? '查看全部错题' : auth.isParent() ? '新增错题' : '去每日一练',
+        filtered ? () => {
+          filters = { subject_id: '', is_mastered: '', due_only: false, child_id: '' };
+          document.querySelectorAll('#subjectChips .chip, #statusChips .chip').forEach((c) => {
+            const active = !c.dataset.subject && !c.dataset.status;
+            c.classList.toggle('active', active);
+            c.setAttribute('aria-pressed', String(active));
+          });
+          $('#dueOnlyCheck').checked = false;
+          loadList();
+        } : auth.isParent() ? showAddModal : () => { window.location.href = 'daily-practice.html'; });
       return;
     }
 
@@ -203,7 +229,7 @@
     if (!actions) actions = '<span class="text-light text-sm">已掌握，无需操作</span>';
 
     return `
-      <div class="wq-card" data-id="${item.id}">
+      <article class="wq-card ${isDue && !isMastered ? 'is-due' : ''} ${isMastered ? 'is-mastered' : ''}" data-id="${item.id}">
         <div class="wq-card-header">
           <div class="wq-card-tags">
             <span class="tag-subject ${subject}">${escapeHtml(subjectName)}</span>
@@ -229,7 +255,7 @@
           </div>
           <div class="wq-actions">${actions}</div>
         </div>
-      </div>
+      </article>
     `;
   }
 
@@ -242,12 +268,8 @@
       return next && new Date(next) <= new Date();
     }).length;
 
-    if (dueCount > 0) {
-      dueBadge.style.display = '';
+      dueBadge.hidden = dueCount <= 0;
       dueCountEl.textContent = dueCount;
-    } else {
-      dueBadge.style.display = 'none';
-    }
   }
 
   // ---------- 重新作答弹窗 ----------

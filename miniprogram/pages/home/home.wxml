@@ -4,7 +4,7 @@
     <!-- 用户卡片 -->
     <view class="card user-card">
       <view class="row">
-        <view class="avatar" style="background:{{user.avatar_color || '#5DC7F5'}}">{{avatarChar}}</view>
+        <view class="avatar" style="background:{{user.avatar_color || '#1677B8'}}">{{avatarChar}}</view>
         <view class="grow" style="margin-left:20rpx">
           <view class="bold" style="font-size:32rpx">{{user.nickname}}</view>
           <view class="muted small" style="margin-top:4rpx" wx:if="{{user.grade_level}}">{{user.grade_level}} 年级</view>
@@ -41,7 +41,7 @@
     <!-- 快捷入口 -->
     <view class="card">
       <view class="grid8">
-        <view class="grid8-item" wx:for="{{grid}}" wx:key="text" bindtap="onGridTap" data-url="{{item.url}}" data-seg="{{item.seg || ''}}">
+        <view class="grid8-item" wx:for="{{grid}}" wx:key="text" hover-class="tap-active" aria-role="button" bindtap="onGridTap" data-url="{{item.url}}" data-seg="{{item.seg || ''}}">
           <text class="grid8-icon">{{item.icon}}</text>
           <text class="grid8-text">{{item.text}}</text>
         </view>
@@ -50,7 +50,7 @@
 
     <!-- 今日任务速览 -->
     <view class="card" wx:if="{{tasks.length}}">
-      <view class="card-title" bindtap="onGridTap" data-url="tab:/pages/checkin/checkin" data-seg="tasks">今日任务 <text class="muted small">全部 ›</text></view>
+      <view class="card-title card-action" hover-class="tap-active" aria-role="button" bindtap="onGridTap" data-url="tab:/pages/checkin/checkin" data-seg="tasks">今日任务 <text class="muted small">全部 ›</text></view>
       <view class="item" wx:for="{{tasks}}" wx:key="id">
         <view class="item-icon">{{item.category === 'exercise' ? '🏃' : item.category === 'reading' ? '📖' : '📝'}}</view>
         <view class="item-main">
@@ -65,7 +65,7 @@
 
     <!-- 消息通知 -->
     <view class="card" wx:if="{{notifications.length}}">
-      <view class="card-title">消息通知 <text class="muted small" bindtap="onReadAll">全部已读</text></view>
+      <view class="card-title">消息通知 <text class="text-action" hover-class="tap-active" aria-role="button" bindtap="onReadAll">全部已读</text></view>
       <view class="notif" wx:for="{{notifications}}" wx:key="id">
         <view class="notif-dot {{item.is_read ? 'read' : ''}}"></view>
         <view class="grow">
@@ -94,7 +94,7 @@
 
     <block wx:if="{{children.length}}">
       <!-- 待审核提醒 -->
-      <view class="card row-between" bindtap="goReview" wx:if="{{pendingReviews > 0}}">
+      <view class="card row-between" hover-class="tap-active" aria-role="button" bindtap="goReview" wx:if="{{pendingReviews > 0}}">
         <view class="row" style="gap:16rpx">
           <text style="font-size:44rpx">🔔</text>
           <view>
@@ -157,7 +157,7 @@
 
       <!-- 消息通知 -->
       <view class="card" wx:if="{{notifications.length}}">
-        <view class="card-title">消息通知 <text class="muted small" bindtap="onReadAll">全部已读</text></view>
+        <view class="card-title">消息通知 <text class="text-action" hover-class="tap-active" aria-role="button" bindtap="onReadAll">全部已读</text></view>
         <view class="notif" wx:for="{{notifications}}" wx:key="id">
           <view class="notif-dot {{item.is_read ? 'read' : ''}}"></view>
           <view class="grow">

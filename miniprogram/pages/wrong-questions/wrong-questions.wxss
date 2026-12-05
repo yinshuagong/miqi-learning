@@ -1,13 +1,16 @@
 .wq-item {
   padding: 20rpx 0;
-  border-bottom: 1rpx solid #f0f2f5;
+  border-bottom: 1rpx solid #D9E2E8;
 }
 .wq-item:last-child { border-bottom: none; }
+.wq-item > .row { min-height: 88rpx; }
 .wq-detail {
   margin-top: 16rpx;
-  padding: 20rpx;
-  background: #f7f9fb;
-  border-radius: 14rpx;
+  padding: 24rpx;
+  background: #F5F8FA;
+  border: 1rpx solid #D9E2E8;
+  border-radius: 20rpx;
+  box-shadow: 0 4rpx 16rpx rgba(37, 71, 89, 0.06);
 }
 .wq-answer {
   font-size: 27rpx;
@@ -23,16 +26,18 @@
   display: flex;
   align-items: center;
   gap: 16rpx;
-  background: #fff;
-  border: 3rpx solid transparent;
+  min-height: 88rpx;
+  background: #FFFFFF;
+  border: 3rpx solid #D9E2E8;
   border-radius: 16rpx;
   padding: 20rpx 24rpx;
   font-size: 28rpx;
+  -webkit-tap-highlight-color: transparent;
 }
 .opt-sel {
-  background: #e8f5fe;
-  border-color: #4aa8e8;
-  color: #2c8fd0;
+  background: #E8F4FD;
+  border-color: #1677B8;
+  color: #1677B8;
   font-weight: 600;
 }
 .opt-label {
@@ -48,7 +53,7 @@
   flex-shrink: 0;
 }
 .opt-sel .opt-label {
-  background: #4aa8e8;
+  background: #1677B8;
   color: #fff;
 }
 .tf-row {
@@ -58,43 +63,30 @@
 }
 .tf-btn {
   flex: 1;
-  text-align: center;
-  padding: 26rpx 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 88rpx;
+  padding: 20rpx 0;
   border-radius: 18rpx;
-  background: #fff;
-  border: 3rpx solid transparent;
+  background: #FFFFFF;
+  border: 3rpx solid #D9E2E8;
   font-size: 30rpx;
   font-weight: 600;
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
 }
 .tf-sel {
-  background: #e8f5fe;
-  border-color: #4aa8e8;
-  color: #2c8fd0;
+  background: #E8F4FD;
+  border-color: #1677B8;
+  color: #1677B8;
 }
 .feedback {
   border-radius: 14rpx;
   padding: 20rpx;
   font-size: 27rpx;
 }
-.fb-ok { background: #e6f9f0; color: #1e9e73; }
-.fb-no { background: #fff2ec; color: #e06a3c; }
+.fb-ok { background: #E8F8EE; color: #23845A; }
+.fb-no { background: #FFEBEC; color: #C93636; }
 .fb-answer { margin-top: 6rpx; font-weight: 700; font-size: 29rpx; }
 .fb-exp { margin-top: 8rpx; font-size: 24rpx; opacity: 0.9; }
-
-.mask {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.45);
-  z-index: 1000;
-  display: flex;
-  align-items: flex-end;
-}
-.sheet {
-  background: #fff;
-  border-radius: 32rpx 32rpx 0 0;
-  width: 100%;
-  padding: 32rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
-  box-sizing: border-box;
-  max-height: 85vh;
-  overflow-y: auto;
-}

@@ -1,12 +1,31 @@
 // 审核控制器
 // 家长审核孩子提交的任务完成 / 习惯打卡记录
-// 审核通过 → 发放积分 + status=approved；拒绝 → status=rejected；撤销 → 扣回积分 + 回到待审核
+// 审核通过 → 发放积分 + status=approved；拒绝 → status=rejected；儿童撤销待审核 → status=cancelled
+// 家长撤销审核 → 扣回积分 + 回到待审核
 
 import { pool } from '../config/database.js';
 import { awardPoints } from '../services/pointService.js';
 import { logAudit } from '../services/auditService.js';
-import { notifyChild } from '../services/notificationService.js';
-import { NotFoundError, ForbiddenError, ValidationError } from '../middleware/errorHandler.js';
+import { notifyChild, runNotificationHook } from '../services/notificationService.js';
+import {
+  cancelSourceReminders,
+  createReviewReminder,
+  createReviewResultReminder,
+  restoreSourceReminders,
+  runReminderHook,
+} from '../services/reminderService.js';
+import { unlockHabitBadges } from './habitController.js';
+import { AppError, NotFoundError, ForbiddenError, ValidationError } from '../middleware/errorHandler.js';
+
+const assertReviewAccess = async (client, parentId, childId) => {
+  const binding = await client.query(
+    'SELECT id FROM parent_children WHERE parent_id = $1 AND child_id = $2',
+    [parentId, childId]
+  );
+  if (binding.rows.length === 0) {
+    throw new ForbiddenError('该儿童不在您的绑定列表中', 'CHILD_NOT_BOUND');
+  }
+};
 
 /**
  * GET /api/reviews — 家长查看待审核记录
@@ -31,7 +50,7 @@ export const listReviews = async (req, res, next) => {
     if (type === 'all' || type === 'task') {
       const t = await pool.query(
         `SELECT tc.id, tc.child_id, tc.completed_date, tc.points_earned, tc.status,
-                tc.created_at, tc.reviewed_at,
+                tc.created_at, tc.updated_at, tc.reviewed_at,
                 t.title AS name, t.points, u.nickname AS child_name,
                 COALESCE(rv.nickname, rv.username) AS reviewer_name
          FROM task_completions tc
@@ -49,8 +68,8 @@ export const listReviews = async (req, res, next) => {
     // 习惯打卡记录
     if (type === 'all' || type === 'habit') {
       const h = await pool.query(
-        `SELECT hc.id, hc.child_id, hc.checkin_date, hc.status,
-                hc.created_at, hc.reviewed_at,
+        `SELECT hc.id, hc.child_id, hc.checkin_date, hc.status, hc.points_earned,
+                hc.created_at, hc.updated_at, hc.reviewed_at,
                 h.name, h.points, u.nickname AS child_name,
                 COALESCE(rv.nickname, rv.username) AS reviewer_name
          FROM habit_checkins hc
@@ -79,13 +98,16 @@ export const listReviews = async (req, res, next) => {
  */
 const approveTask = async (client, recordId, reviewerId) => {
   const rec = await client.query(
-    `SELECT tc.id, tc.task_id, tc.child_id, tc.status, t.parent_id, t.points, t.title
+    `SELECT tc.id, tc.task_id, tc.child_id, tc.status, t.parent_id, t.points, t.title,
+            u.nickname AS child_name
      FROM task_completions tc JOIN tasks t ON t.id = tc.task_id
+     JOIN users u ON u.id = tc.child_id
      WHERE tc.id = $1 FOR UPDATE`,
     [recordId]
   );
   if (rec.rows.length === 0) throw new NotFoundError('完成记录不存在');
   const r = rec.rows[0];
+  await assertReviewAccess(client, reviewerId, r.child_id);
   if (r.status !== 'pending') throw new ValidationError('该记录已审核过');
   await client.query(
     `UPDATE task_completions
@@ -93,43 +115,193 @@ const approveTask = async (client, recordId, reviewerId) => {
      WHERE id = $1`,
     [recordId, reviewerId]
   );
+  await runReminderHook(client, () => cancelSourceReminders(client, {
+    childId: r.child_id,
+    kind: 'review',
+    sourceId: recordId,
+  }));
   const total = await awardPoints(r.child_id, r.points, `任务完成审核通过: ${r.title}`, client, 'task');
+  await runReminderHook(client, () => createReviewResultReminder(client, {
+    childId: r.child_id,
+    kind: 'task',
+    sourceId: recordId,
+    childName: r.child_name || '孩子',
+    sourceName: r.title,
+    reviewStatus: 'approved',
+    pointsEarned: r.points,
+    pointsBalance: total,
+  }));
   return { points: r.points, total };
 };
 
 const approveHabit = async (client, recordId, reviewerId) => {
   const rec = await client.query(
-    `SELECT hc.id, hc.habit_id, hc.child_id, hc.status, h.parent_id, h.points, h.name
+    `SELECT hc.id, hc.habit_id, hc.child_id, hc.status, h.parent_id, h.points, h.name,
+            u.nickname AS child_name
      FROM habit_checkins hc JOIN habits h ON h.id = hc.habit_id
+     JOIN users u ON u.id = hc.child_id
      WHERE hc.id = $1 FOR UPDATE`,
     [recordId]
   );
   if (rec.rows.length === 0) throw new NotFoundError('打卡记录不存在');
   const r = rec.rows[0];
+  await assertReviewAccess(client, reviewerId, r.child_id);
   if (r.status !== 'pending') throw new ValidationError('该记录已审核过');
   await client.query(
     `UPDATE habit_checkins
-     SET status = 'approved', reviewer_id = $2, reviewed_at = NOW(), updated_at = NOW()
+     SET status = 'approved', points_earned = $2, reviewer_id = $3, reviewed_at = NOW(), updated_at = NOW()
      WHERE id = $1`,
-    [recordId, reviewerId]
+    [recordId, r.points, reviewerId]
   );
-  const total = await awardPoints(r.child_id, r.points, `习惯打卡审核通过: ${r.name}`, client, 'habit');
-  return { points: r.points, total };
+  await runReminderHook(client, () => cancelSourceReminders(client, {
+    childId: r.child_id,
+    kind: 'review',
+    sourceId: recordId,
+  }));
+  let total = await awardPoints(r.child_id, r.points, `习惯打卡审核通过: ${r.name}`, client, 'habit');
+  const badges = await unlockHabitBadges(client, r.child_id, r.habit_id);
+  total = badges.total ?? total;
+  const pointsEarned = r.points + badges.points_earned;
+  await runReminderHook(client, () => createReviewResultReminder(client, {
+    childId: r.child_id,
+    kind: 'habit',
+    sourceId: recordId,
+    childName: r.child_name || '孩子',
+    sourceName: r.name,
+    reviewStatus: 'approved',
+    pointsEarned,
+    pointsBalance: total,
+  }));
+  return { points: r.points, total, ...badges };
 };
 
-const rejectRecord = async (client, table, recordId, reviewerId) => {
+const rejectRecord = async (client, table, kind, recordId, reviewerId) => {
+  const sourceColumn = kind === 'task' ? 'task_id' : 'habit_id';
+  const dateColumn = kind === 'task' ? 'completed_date' : 'checkin_date';
+  const sourceTable = kind === 'task' ? 'tasks' : 'habits';
+  const sourceNameColumn = kind === 'task' ? 'title' : 'name';
   const rec = await client.query(
-    `SELECT id, status FROM ${table} WHERE id = $1 FOR UPDATE`,
+    `SELECT r.id, r.child_id, r.status, r.${sourceColumn} AS source_id,
+            r.${dateColumn}::text AS business_date, s.${sourceNameColumn} AS source_name,
+            u.nickname AS child_name
+     FROM ${table} r
+     JOIN ${sourceTable} s ON s.id = r.${sourceColumn}
+     JOIN users u ON u.id = r.child_id
+     WHERE r.id = $1 FOR UPDATE OF r`,
     [recordId]
   );
   if (rec.rows.length === 0) throw new NotFoundError('记录不存在');
-  if (rec.rows[0].status !== 'pending') throw new ValidationError('该记录已审核过');
+  const record = rec.rows[0];
+  await assertReviewAccess(client, reviewerId, record.child_id);
+  if (record.status !== 'pending') throw new ValidationError('该记录已审核过');
   await client.query(
     `UPDATE ${table}
      SET status = 'rejected', reviewer_id = $2, reviewed_at = NOW(), updated_at = NOW()
      WHERE id = $1`,
     [recordId, reviewerId]
   );
+  await runReminderHook(client, async () => {
+    await cancelSourceReminders(client, {
+      childId: record.child_id,
+      kind: 'review',
+      sourceId: recordId,
+    });
+    if (kind === 'task') {
+      await restoreSourceReminders(client, {
+        childId: record.child_id,
+        sourceId: record.source_id,
+        businessDate: record.business_date,
+      });
+    }
+  });
+  await runReminderHook(client, () => createReviewResultReminder(client, {
+    childId: record.child_id,
+    kind,
+    sourceId: recordId,
+    childName: record.child_name || '孩子',
+    sourceName: record.source_name,
+    reviewStatus: 'rejected',
+  }));
+};
+
+/**
+ * POST /api/reviews/:kind/:id/cancel — 儿童撤销自己的待审核记录
+ */
+export const cancelSubmission = async (req, res, next) => {
+  const client = await pool.connect();
+  let alreadyCancelled = false;
+
+  try {
+    const { kind } = req.params;
+    const recordId = parseInt(req.params.id, 10);
+    if (kind !== 'task' && kind !== 'habit') throw new ValidationError('kind 必须是 task 或 habit');
+    if (Number.isNaN(recordId)) throw new ValidationError('记录 ID 必须为数字');
+
+    const table = kind === 'task' ? 'task_completions' : 'habit_checkins';
+    const sourceColumn = kind === 'task' ? 'task_id' : 'habit_id';
+    const dateColumn = kind === 'task' ? 'completed_date' : 'checkin_date';
+    const childId = req.user.id;
+
+    await client.query('BEGIN');
+    const rec = await client.query(
+      `SELECT r.id, r.child_id, r.status,
+              r.${sourceColumn} AS source_id, r.${dateColumn}::text AS business_date,
+              u.nickname
+       FROM ${table} r
+       JOIN users u ON u.id = r.child_id
+       WHERE r.id = $1 AND r.child_id = $2
+       FOR UPDATE OF r`,
+      [recordId, childId]
+    );
+    if (rec.rows.length === 0) throw new NotFoundError('记录不存在');
+
+    const record = rec.rows[0];
+    if (record.status === 'cancelled') {
+      alreadyCancelled = true;
+    } else {
+      if (record.status !== 'pending') {
+        throw new AppError('该记录已处理，请刷新后查看', 409, 'SUBMISSION_ALREADY_PROCESSED');
+      }
+      await client.query(
+        `UPDATE ${table}
+         SET status = 'cancelled', reviewer_id = NULL, reviewed_at = NULL, updated_at = NOW()
+         WHERE id = $1`,
+        [recordId]
+      );
+      await runReminderHook(client, async () => {
+        await cancelSourceReminders(client, {
+          childId,
+          kind: 'review',
+          sourceId: recordId,
+        });
+        if (kind === 'task') {
+          await restoreSourceReminders(client, {
+            childId,
+            sourceId: record.source_id,
+            businessDate: record.business_date,
+          });
+        }
+      });
+      await runNotificationHook(client, async () => {
+        const kindName = kind === 'task' ? '任务' : '习惯';
+        await notifyChild(childId, 'review',
+          `${record.nickname || '孩子'} 已撤销待审核的${kindName}记录`, recordId, client);
+      });
+    }
+
+    await client.query('COMMIT');
+    if (!alreadyCancelled) {
+      const actor = req.user;
+      await logAudit(actor.id, actor.nickname || actor.username, 'cancel', `review_${kind}`, recordId,
+        `儿童撤销待审核 ${kind === 'task' ? '任务' : '习惯'}记录 #${recordId}`);
+    }
+    res.json({ success: true, data: { id: recordId, status: 'cancelled', already_cancelled: alreadyCancelled } });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
 };
 
 /**
@@ -158,7 +330,18 @@ export const approveReview = async (req, res, next) => {
     const actor = req.user;
     await logAudit(actor.id, actor.nickname || actor.username, 'approve', `review_${kind}`, recordId,
       `审核通过 ${kind === 'task' ? '任务' : '习惯'}记录 #${recordId}，+${result.points}积分`);
-    res.json({ success: true, data: { id: recordId, status: 'approved', points_earned: result.points, total_points: result.total } });
+    res.json({
+      success: true,
+      data: {
+        id: recordId,
+        status: 'approved',
+        points_earned: result.points,
+        total_points: result.total,
+        new_badges: result.new_badges || [],
+        badge_points_earned: result.points_earned || 0,
+        streak: result.streak,
+      },
+    });
   } catch (err) {
     await client.query('ROLLBACK');
     next(err);
@@ -179,7 +362,7 @@ export const rejectReview = async (req, res, next) => {
     if (kind !== 'task' && kind !== 'habit') throw new ValidationError('kind 必须是 task 或 habit');
 
     await client.query('BEGIN');
-    await rejectRecord(client, kind === 'task' ? 'task_completions' : 'habit_checkins', recordId, req.user.id);
+    await rejectRecord(client, kind === 'task' ? 'task_completions' : 'habit_checkins', kind, recordId, req.user.id);
     await client.query('COMMIT');
     // 操作日志
     const actor = req.user;
@@ -227,6 +410,7 @@ export const revertReview = async (req, res, next) => {
     }
     if (rec.rows.length === 0) throw new NotFoundError('记录不存在');
     const r = rec.rows[0];
+    await assertReviewAccess(client, req.user.id, r.child_id);
     if (r.status !== 'approved') throw new ValidationError('只有已通过的记录可以撤销');
 
     // 状态回到待审核，同时清空审核人记录（撤销后由下一位审核的家长重新记录）
@@ -237,6 +421,19 @@ export const revertReview = async (req, res, next) => {
        WHERE id = $1`,
       [recordId]
     );
+    const child = await client.query('SELECT nickname FROM users WHERE id = $1', [r.child_id]);
+    await runReminderHook(client, () => cancelSourceReminders(client, {
+      childId: r.child_id,
+      kind: 'review_result',
+      sourceId: recordId,
+    }));
+    await runReminderHook(client, () => createReviewReminder(client, {
+      childId: r.child_id,
+      kind,
+      sourceId: recordId,
+      childName: child.rows[0]?.nickname || '孩子',
+      sourceName: kind === 'task' ? r.title : r.name,
+    }));
 
     // 扣回当时发放的积分（负值流水，直接更新用户积分 + 写流水）
     const points = r.points_earned || 0;
@@ -262,13 +459,11 @@ export const revertReview = async (req, res, next) => {
     }
 
     // 通知孩子（撤销后儿童端收到通知）
-    try {
+    await runNotificationHook(client, async () => {
       const kindName = kind === 'task' ? '任务' : '习惯';
       const name = kind === 'task' ? r.title : r.name;
       await notifyChild(r.child_id, 'review', `家长撤销了「${name}」${kindName}的审核，积分已扣回`, recordId, client);
-    } catch (notifErr) {
-      console.error('[notify] 撤销通知失败:', notifErr.message);
-    }
+    });
 
     await client.query('COMMIT');
 
@@ -286,6 +481,6 @@ export const revertReview = async (req, res, next) => {
   }
 };
 
-export default { listReviews, approveReview, rejectReview, revertReview };
+export default { listReviews, cancelSubmission, approveReview, rejectReview, revertReview };
 
 

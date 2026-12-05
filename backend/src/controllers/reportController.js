@@ -104,7 +104,8 @@ const aggregateDailyData = async (childId, date) => {
        COALESCE(SUM(points_earned), 0)::int AS task_points
      FROM task_completions
      WHERE child_id = $1
-       AND completed_date = $2`,
+       AND completed_date = $2
+       AND status IN ('pending', 'approved')`,
     [childId, date]
   );
 
@@ -113,7 +114,8 @@ const aggregateDailyData = async (childId, date) => {
     `SELECT COUNT(*)::int AS habits_checked
      FROM habit_checkins
      WHERE child_id = $1
-       AND checkin_date = $2`,
+       AND checkin_date = $2
+       AND status IN ('pending', 'approved')`,
     [childId, date]
   );
 
@@ -287,6 +289,7 @@ const getHabitStreaks = async (childId) => {
      FROM habit_checkins hc
      JOIN habits h ON h.id = hc.habit_id
      WHERE hc.child_id = $1
+       AND hc.status = 'approved'
      ORDER BY h.id`,
     [childId]
   );
@@ -295,9 +298,9 @@ const getHabitStreaks = async (childId) => {
   for (const habit of habitsResult.rows) {
     // 获取该习惯的所有打卡日期，降序排列
     const checkinsResult = await pool.query(
-      `SELECT checkin_date::text
+      `SELECT DISTINCT checkin_date::text
        FROM habit_checkins
-       WHERE child_id = $1 AND habit_id = $2
+       WHERE child_id = $1 AND habit_id = $2 AND status = 'approved'
        ORDER BY checkin_date DESC`,
       [childId, habit.habit_id]
     );

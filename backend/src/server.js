@@ -3,6 +3,7 @@
 
 import app from './app.js';
 import { testConnection, pool } from './config/database.js';
+import { startReminderWorker, stopReminderWorker } from './services/reminderService.js';
 
 // 从环境变量读取端口，默认 3000
 const PORT = parseInt(process.env.PORT || '3000', 10);
@@ -26,6 +27,7 @@ const startServer = async () => {
       console.log(`[server] 监听端口: ${PORT}`);
       console.log(`[server] 运行环境: ${process.env.NODE_ENV || 'development'}`);
       console.log(`[server] 健康检查: http://localhost:${PORT}/api/health`);
+      startReminderWorker();
     });
   } catch (err) {
     console.error('[server] 服务启动失败:', err.message);
@@ -46,6 +48,12 @@ const gracefulShutdown = async (signal) => {
   if (server) {
     server.close(async () => {
       console.log('[server] HTTP 服务器已关闭');
+
+      try {
+        await stopReminderWorker();
+      } catch (err) {
+        console.error('[server] 停止提醒调度时出错:', err.message);
+      }
 
       // 关闭数据库连接池
       try {

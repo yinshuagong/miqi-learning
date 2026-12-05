@@ -23,6 +23,8 @@
   let shopItems = [];
   /** 已拥有的装扮（用于装扮栏） */
   let ownedItems = [];
+  let deductChildren = [];
+  let deductRecords = [];
 
   /** 商品类型对应的图标（按 pet_items.id 映射，后端无 icon 字段） */
   const ITEM_ICONS = {
@@ -51,12 +53,16 @@
     bindEvents();
     if (auth.isParent()) {
       // 家长模式：宠物喂养/商城为儿童功能，隐藏左侧操作区并直接进入"积分兑换"管理
+      const container = document.querySelector('.pet-container');
+      container.classList.add('parent-mode');
+      document.getElementById('petParentHeader').hidden = false;
       const stage = document.querySelector('.pet-stage');
-      if (stage) stage.style.display = 'none';
+      if (stage) stage.hidden = true;
       // 家长 tab 顺序：积分兑换、积分扣除、商城、装扮栏（兑换优先，管理常用项在前）
       const tabsWrap = document.querySelector('.pet-tabs');
       if (tabsWrap) {
-        const order = ['rewards', 'deduct', 'shop', 'wardrobe'];
+        tabsWrap.querySelectorAll('[data-tab="shop"], [data-tab="wardrobe"]').forEach((tab) => { tab.hidden = true; });
+        const order = ['rewards', 'deduct'];
         order.forEach((name) => {
           const t = tabsWrap.querySelector(`.tab[data-tab="${name}"]`);
           if (t) tabsWrap.appendChild(t);
@@ -81,6 +87,15 @@
     // 标签切换
     document.querySelectorAll('.pet-tabs .tab').forEach((tab) => {
       tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+      tab.addEventListener('keydown', (e) => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+        e.preventDefault();
+        const tabs = [...document.querySelectorAll('.pet-tabs .tab')];
+        const index = tabs.indexOf(tab);
+        const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (index + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        switchTab(tabs[next].dataset.tab);
+        tabs[next].focus();
+      });
     });
   }
 
@@ -118,7 +133,12 @@
   }
 
   function switchTab(name) {
-    document.querySelectorAll('.pet-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+    document.querySelectorAll('.pet-tabs .tab').forEach((t) => {
+      const selected = t.dataset.tab === name;
+      t.classList.toggle('active', selected);
+      t.setAttribute('aria-selected', String(selected));
+      t.tabIndex = selected ? 0 : -1;
+    });
     $('#panelShop').classList.toggle('hidden', name !== 'shop');
     $('#panelWardrobe').classList.toggle('hidden', name !== 'wardrobe');
     $('#panelRewards').classList.toggle('hidden', name !== 'rewards');
@@ -138,38 +158,39 @@
       if (isParent) {
         // 家长：显示静态表单并填充孩子下拉
         try { await renderDeductForm(); } catch (e) { console.warn('表单渲染失败', e); }
-        panelEl.insertAdjacentHTML('beforeend', '<div style="font-weight:700;font-size:14px;margin:10px 0 6px;">📋 扣除记录</div>');
+        panelEl.insertAdjacentHTML('beforeend', '<h3 class="deduct-list-title">📋 扣除记录</h3>');
       } else {
-        panelEl.innerHTML = '<p style="color:#999;font-size:12px;margin:0 0 10px;">这里显示家长扣除你积分的记录</p>';
+        panelEl.innerHTML = '<p class="field-hint">这里显示家长扣除你积分的记录</p>';
       }
       const listWrap = document.createElement('div');
       listWrap.id = 'deductList';
       panelEl.appendChild(listWrap);
       const res = await api.get('/points/deduct-records');
       const records = res?.records || res?.data?.records || [];
+      deductRecords = records;
       if (!records.length) {
-        listWrap.innerHTML = '<div style="text-align:center;color:#999;padding:20px 0;">暂无扣除记录</div>';
+        listWrap.innerHTML = '<div class="empty-tip">暂无扣除记录</div>';
         return;
       }
       listWrap.innerHTML = records.map((r) => {
         const reverted = r.status === 'reverted';
         return `
-          <div style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #F5F5F5;">
-            <span style="font-size:18px;flex-shrink:0;">${reverted ? '↩️' : '➖'}</span>
-            <div style="flex:1;min-width:0;">
-              <div style="font-size:13px;color:#333;word-break:break-all;">${reverted ? '已撤销：' : ''}${escapeHtml(r.reason || '积分扣除')}${isParent ? ` · ${escapeHtml(r.child_nickname || '')}` : ''}</div>
-              <div style="font-size:11px;color:#999;margin-top:2px;">${new Date(r.created_at).toLocaleString('zh-CN')}</div>
+          <div class="deduct-record">
+            <span class="deduct-icon" aria-hidden="true">${reverted ? '↩️' : '➖'}</span>
+            <div class="deduct-desc">
+              <div class="deduct-reason">${reverted ? '已撤销：' : ''}${escapeHtml(r.reason || '积分扣除')}${isParent ? ` · ${escapeHtml(r.child_nickname || '')}` : ''}</div>
+              <div class="deduct-time">${new Date(r.created_at).toLocaleString('zh-CN')}</div>
             </div>
-            <div style="text-align:right;flex-shrink:0;">
-              <div style="font-weight:800;color:${reverted ? '#2E7D32' : '#E53935'};font-size:15px;white-space:nowrap;">${reverted ? '+' : '-'}${r.points}分</div>
-              <span style="display:inline-block;margin-top:2px;padding:1px 8px;border-radius:10px;font-size:11px;background:${reverted ? '#E8F7EE' : '#FDECEA'};color:${reverted ? '#1e7e34' : '#c62828'};">${reverted ? '已撤销' : '已扣除'}</span>
+            <div class="deduct-amount ${reverted ? 'plus' : 'minus'}">
+              <div>${reverted ? '+' : '-'}${r.points}分</div>
+              <span class="deduct-status${reverted ? ' reverted' : ''}">${reverted ? '已撤销' : '已扣除'}</span>
             </div>
-            ${!reverted && isParent ? `<button class="btn-mini-danger" data-revert="${r.id}" style="background:#fff;border:1.5px solid #FF9800;color:#E65100;white-space:nowrap;">↩ 撤销</button>` : ''}
+            ${!reverted && isParent ? `<button class="btn-mini-danger" type="button" data-revert="${r.id}">↩ 撤销</button>` : ''}
           </div>`;
       }).join('');
       listWrap.querySelectorAll('[data-revert]').forEach((b) => b.addEventListener('click', () => revertDeduction(parseInt(b.dataset.revert, 10))));
     } catch (e) {
-      panelEl.innerHTML = `<div style="text-align:center;color:#c62828;padding:30px 0;">${escapeHtml(e.message || '加载失败')}</div>`;
+      ui.showError(panelEl, e.message || '加载失败', loadDeductRecords);
     }
   }
 
@@ -179,12 +200,14 @@
     if (!user || user.role !== 'parent') return;
     const wrap = document.getElementById('ddFormWrap');
     if (!wrap) return;
-    wrap.style.display = 'block';
+    wrap.hidden = false;
     const res = await api.get('/auth/children');
     const children = Array.isArray(res) ? res : (res.list || res.data || res.children || []);
-    const sel = document.getElementById('ddChildSel');
+    const selectedId = sel?.value;
+    deductChildren = children;
     if (sel) {
-      sel.innerHTML = children.map((c) => `<option value="${c.id}">${escapeHtml(c.nickname || c.username || '孩子')}（${c.points ?? '?'}分）</option>`).join('');
+      sel.innerHTML = children.map((c) => `<option value="${c.id}" data-balance="${Number(c.points ?? 0)}">${escapeHtml(c.nickname || c.username || '孩子')}（${c.points ?? 0}分）</option>`).join('');
+      if (children.some((c) => String(c.id) === selectedId)) sel.value = selectedId;
     }
     const btn = document.getElementById('ddDeductBtn');
     if (btn && !btn.dataset.bound) {
@@ -195,42 +218,59 @@
 
   /** 家长：执行扣除 */
   async function doDeduct() {
-    try {
-      const childId = parseInt(document.getElementById('ddChildSel').value, 10);
-      const points = parseInt(document.getElementById('ddPointsInput').value, 10);
-      const reason = document.getElementById('ddReasonInput').value.trim();
-      if (!childId) return showToast('请选择孩子', 'error');
-      if (!points || points <= 0) return showToast('请输入正确的扣除积分', 'error');
-      const confirmed = await new Promise((resolve) => {
-        showModal({
-          title: '确认扣除',
-          content: `<p style="text-align:center;font-size:16px;">确定扣除 <strong style="color:#E53935;">${points} 积分</strong> 吗？</p><p style="text-align:center;color:#888;margin-top:8px;">${escapeHtml(reason || '扣除立即生效，孩子将收到通知')}</p>`,
-          confirmText: '确认扣除',
-          onConfirm: () => resolve(true),
-          onCancel: () => resolve(false),
-        });
-      });
-      if (!confirmed) return;
-      showLoading('扣除中...');
-      await api.post('/points/deduct', { child_id: childId, points, reason: reason || '家长扣除积分' });
-      hideLoading();
-      showToast('已扣除，孩子已收到通知', 'success');
-      loadDeductRecords();
-    } catch (e) {
-      hideLoading();
-      showToast(e.message || '扣除失败', 'error');
-    }
+    const childId = parseInt(document.getElementById('ddChildSel').value, 10);
+    const points = Number(document.getElementById('ddPointsInput').value);
+    const reason = document.getElementById('ddReasonInput').value.trim();
+    const child = deductChildren.find((c) => Number(c.id) === childId);
+    const currentBalance = Number(child?.points ?? NaN);
+    if (!childId) return showToast('请选择孩子', 'error');
+    if (!Number.isInteger(points) || points <= 0 || points > 10000) return showToast('请输入 1–10000 的整数积分', 'error');
+    if (!Number.isFinite(currentBalance)) return showToast('孩子余额加载中，请稍后重试', 'error');
+    if (points > currentBalance) return showToast(`余额不足：当前 ${currentBalance} 分，无法扣除 ${points} 分`, 'error');
+    showModal({
+      title: '确认扣除积分',
+      content: `<p>孩子：<strong>${escapeHtml(child.nickname || child.username || '孩子')}</strong></p>
+        <p>扣除 <strong>${points} 分</strong></p>
+        <p>当前余额：${currentBalance} 分<br>扣后余额：${currentBalance - points} 分</p>
+        <p>${escapeHtml(reason || '家长扣除积分')}。扣除立即生效，孩子将收到通知。</p>`,
+      confirmText: '确认扣除',
+      danger: true,
+      onConfirm: async () => {
+        try {
+          showLoading('扣除中...');
+          const res = await api.post('/points/deduct', { child_id: childId, points, reason: reason || '家长扣除积分' });
+          const data = res?.data || res;
+          hideLoading();
+          showToast(`已扣除，当前余额 ${data.current ?? currentBalance - points}`, 'success');
+          document.getElementById('ddPointsInput').value = '';
+          document.getElementById('ddReasonInput').value = '';
+          await loadDeductRecords();
+        } catch (e) {
+          hideLoading();
+          showToast(e.message || '扣除失败', 'error');
+        }
+      },
+    });
   }
 
   /** 家长：撤销扣除 */
   async function revertDeduction(id) {
-    try {
-      await api.post(`/points/deduct/${id}/revert`);
-      showToast('已撤销扣除，积分已退回', 'success');
-      loadDeductRecords();
-    } catch (e) {
-      showToast(e.message || '撤销失败', 'error');
-    }
+    const record = deductRecords.find((r) => Number(r.id) === Number(id));
+    showModal({
+      title: '撤销积分扣除',
+      content: `<p>确认撤销对「${escapeHtml(record?.child_nickname || '孩子')}」扣除的 <strong>${record?.points ?? ''} 分</strong> 吗？积分将立即退回。</p>`,
+      confirmText: '确认撤销',
+      danger: true,
+      onConfirm: async () => {
+        try {
+          await api.post(`/points/deduct/${id}/revert`);
+          showToast('已撤销扣除，积分已退回', 'success');
+          await loadDeductRecords();
+        } catch (e) {
+          showToast(e.message || '撤销失败', 'error');
+        }
+      },
+    });
   }
 
   // ---------- 加载宠物状态 ----------
@@ -621,7 +661,7 @@
       renderRewards();
       // 家长显示管理工具栏
       const isParent = auth.isParent();
-      $('#rewardsToolbar').style.display = isParent ? 'flex' : 'none';
+      $('#rewardsToolbar').hidden = !isParent;
       $('#redemptionList').classList.add('hidden');
       if (isParent) {
         $('#btnAddReward').onclick = showAddRewardModal;
@@ -831,26 +871,28 @@
     }
     try {
       const res = await api.get('/rewards/redemptions');
-      redemptions = Array.isArray(res) ? res : (res.list || []);
+      redemptions = Array.isArray(res) ? res : (res.list || res.records || res.redemptions || res.data?.redemptions || res.data || []);
       if (!redemptions.length) {
         listEl.innerHTML = '<div class="empty-tip">还没有孩子兑换记录</div>';
       } else {
         listEl.innerHTML = `
-          <h4 style="margin:8px 0 10px;font-size:15px;">📋 兑换记录</h4>
+          <h2 class="ui-section-title">兑换记录</h2>
           ${redemptions.map((rd) => `
-            <div class="redemption-item" data-id="${rd.id}" style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f0f0f0;">
-              <span style="font-size:20px;">${rd.reward_icon || '🎁'}</span>
-              <div style="flex:1;">
-                <div style="font-size:14px;">${escapeHtml(rd.child_nickname || '')} 兑换了「${escapeHtml(rd.reward_title || '')}」</div>
-                <div style="font-size:12px;color:#999;">${rd.points_spent} 积分 · ${new Date(rd.redeemed_at).toLocaleString('zh-CN')}</div>
-                ${rd.reviewer_name ? `<div style="font-size:12px;color:#999;margin-top:1px;">${rd.status === 'approved' || rd.status === 'rejected' ? '审核人' : '操作人'}：${escapeHtml(rd.reviewer_name)}${rd.reviewed_at ? ' · ' + new Date(rd.reviewed_at).toLocaleString('zh-CN') : ''}</div>` : ''}
+            <div class="redemption-item" data-id="${rd.id}">
+              <span aria-hidden="true">${rd.reward_icon || '🎁'}</span>
+              <div class="redemption-main">
+                <div class="redemption-title">${escapeHtml(rd.child_nickname || '')} 兑换了「${escapeHtml(rd.reward_title || '')}」</div>
+                <div class="redemption-meta">${rd.points_spent} 积分 · ${new Date(rd.redeemed_at).toLocaleString('zh-CN')}</div>
+                ${rd.reviewer_name ? `<div class="redemption-meta">${rd.status === 'approved' || rd.status === 'rejected' ? '审核人' : '操作人'}：${escapeHtml(rd.reviewer_name)}${rd.reviewed_at ? ' · ' + new Date(rd.reviewed_at).toLocaleString('zh-CN') : ''}</div>` : ''}
               </div>
-              <span class="status-badge status-${rd.status}">${rd.status === 'done' ? '✅ 已兑现' : rd.status === 'cancelled' ? '❌ 已取消' : rd.status === 'approved' ? '✅ 已通过(待兑现)' : rd.status === 'rejected' ? '❌ 已拒绝' : '⏳ 待审核'}</span>
+              <span class="status-badge status-${rd.status}">${rd.status === 'done' ? '已兑现' : rd.status === 'cancelled' ? '已取消' : rd.status === 'approved' ? '已通过（待兑现）' : rd.status === 'rejected' ? '已拒绝' : '待审核'}</span>
               ${rd.status === 'pending' ? `
-                <button class="btn-mini-success" data-redemption-action="approve" data-id="${rd.id}" style="background:#fff;border:2px solid #4CAF50;color:#2E7D32;">通过</button>
-                <button class="btn-mini-danger" data-redemption-action="reject" data-id="${rd.id}" style="background:#fff;border:2px solid #E53935;color:#C62828;">拒绝</button>`
+                <div class="redemption-actions">
+                  <button class="btn-primary" type="button" data-redemption-action="approve" data-id="${rd.id}">通过</button>
+                  <button class="btn-danger" type="button" data-redemption-action="reject" data-id="${rd.id}">拒绝</button>
+                </div>`
               : rd.status === 'approved' ? `
-                <button class="btn-mini-success" data-redemption-action="done" data-id="${rd.id}">兑现</button>` : ''}
+                <div class="redemption-actions"><button class="btn-primary" type="button" data-redemption-action="done" data-id="${rd.id}">兑现</button></div>` : ''}
             </div>
           `).join('')}
         `;
@@ -868,19 +910,31 @@
    * 家长：审核兑换（通过扣积分/拒绝）/ 标记兑现
    */
   async function updateRedemption(redemptionId, action) {
-    try {
-      if (action === 'approve' || action === 'reject') {
-        // 审核兑换申请
-        await api.post(`/rewards/redemptions/${redemptionId}/${action}`);
-        showToast(action === 'approve' ? '已通过，积分已扣除，孩子将收到通知' : '已拒绝，孩子将收到通知', 'success');
-      } else {
-        // 标记兑现
-        await api.put(`/rewards/redemptions/${redemptionId}`, { status: 'done' });
-        showToast('已标记兑现', 'success');
+    const record = redemptions.find((r) => Number(r.id) === Number(redemptionId));
+    const run = async () => {
+      try {
+        if (action === 'approve' || action === 'reject') {
+          await api.post(`/rewards/redemptions/${redemptionId}/${action}`);
+          showToast(action === 'approve' ? '已通过，积分已扣除，孩子将收到通知' : '已拒绝，孩子将收到通知', 'success');
+        } else {
+          await api.put(`/rewards/redemptions/${redemptionId}`, { status: 'done' });
+          showToast('已标记兑现', 'success');
+        }
+        await toggleRedemptions();
+      } catch (error) {
+        showToast(error.message || '操作失败', 'error');
       }
-      toggleRedemptions();
-    } catch (error) {
-      showToast(error.message || '操作失败', 'error');
+    };
+    if (action === 'reject') {
+      showModal({
+        title: '拒绝兑换申请',
+        content: `<p>确认拒绝「${escapeHtml(record?.reward_title || '该奖励')}」的兑换申请吗？</p>`,
+        confirmText: '确认拒绝',
+        danger: true,
+        onConfirm: run,
+      });
+    } else {
+      await run();
     }
   }
 })();

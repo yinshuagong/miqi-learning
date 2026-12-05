@@ -124,13 +124,14 @@
    */
   function renderSubjects() {
     const html = SUBJECTS.map((subject) => `
-      <div class="subject-card" data-color="${subject.color}" data-subject-id="${subject.id}">
-        <div class="subject-icon-wrap">
+      <button type="button" class="subject-card" data-color="${subject.color}" data-subject-id="${subject.id}">
+        <span class="subject-icon-wrap">
           ${subject.icon}
-        </div>
-        <div class="subject-name">${esc(subject.name)}</div>
-        <div class="subject-desc">${esc(subject.desc)}</div>
-      </div>
+        </span>
+        <span class="subject-name">${esc(subject.name)}</span>
+        <span class="subject-desc">${esc(subject.desc)}</span>
+        <span class="sr-only">，开始练习</span>
+      </button>
     `).join('');
 
     el.subjectGrid.innerHTML = html;
@@ -167,7 +168,7 @@
   async function loadUnits() {
     const grid = document.getElementById('unitGrid');
     if (!grid) return;
-    grid.innerHTML = '<div style="text-align:center;color:#999;padding:30px 0;">加载单元中...</div>';
+    grid.innerHTML = '<p class="dp-empty" role="status">正在加载学习单元…</p>';
     try {
       const gradeLevel = (window.auth && auth.getUser && auth.getUser()) ? auth.getUser().grade_level : null;
       const params = { subject_id: state.selectedSubject.id };
@@ -187,21 +188,21 @@
         return true;
       });
       if (!topics.length) {
-        grid.innerHTML = '<div style="text-align:center;color:#999;padding:30px 0;">暂无可练习的单元</div>';
+        grid.innerHTML = '<div class="dp-empty"><p>这个科目还没有可练习的单元。</p><button type="button" class="btn-secondary ui-empty-action" id="chooseOtherSubject">换个科目</button></div>';
+        document.getElementById('chooseOtherSubject')?.addEventListener('click', () => showStage('subject'));
         return;
       }
       const upper = topics.filter((t) => t.semester === 1);
       const lower = topics.filter((t) => t.semester === 2);
       const renderGroup = (title, list) => {
         if (!list.length) return '';
-        const palette = ['#EAF6FE', '#E8F7EE', '#FFF4E5', '#F3EAFE'];
         return `
-          <div style="font-size:13px;color:#666;font-weight:700;margin:12px 4px 8px;">${title}</div>
+          <h3 class="unit-group-title">${title}</h3>
           <div class="difficulty-grid">
-            ${list.map((t, i) => `
-              <button class="difficulty-card" data-topic-id="${t.id}" style="cursor:pointer;text-align:left;background:${palette[i % palette.length]};border:1.5px solid #E0E0E0;border-radius:12px;padding:12px;">
-                <div style="font-size:15px;font-weight:700;color:#2D3A4B;">第${t.unit_no}单元</div>
-                <div style="font-size:13px;color:#555;margin-top:4px;line-height:1.4;">${esc(t.name)}</div>
+            ${list.map((t) => `
+              <button type="button" class="unit-card" data-topic-id="${t.id}">
+                <span class="unit-card-title">第${t.unit_no}单元</span>
+                <span class="unit-card-name">${esc(t.name)}</span>
               </button>
             `).join('')}
           </div>`;
@@ -211,7 +212,8 @@
         btn.addEventListener('click', () => selectUnit(parseInt(btn.dataset.topicId, 10)));
       });
     } catch (e) {
-      grid.innerHTML = '<div style="text-align:center;color:#E53935;padding:30px 0;">加载单元失败，请重试</div>';
+      grid.innerHTML = '<div class="dp-empty"><p>学习单元加载失败，请再试一次。</p><button type="button" class="btn-secondary ui-empty-action" id="retryUnits">重新加载</button></div>';
+      document.getElementById('retryUnits')?.addEventListener('click', loadUnits);
     }
   }
 
@@ -289,8 +291,13 @@
     const progress = helpers.percentage(state.answeredCount, total);
 
     el.quizProgressText.textContent = `第 ${current} / ${total} 题`;
-    el.quizScoreText.textContent = `答对 ${state.correctCount} 题`;
+    el.quizScoreText.textContent = `答对 ${state.correctCount} 题 · 已答 ${state.answeredCount} 题`;
     el.quizProgressBar.style.width = `${progress}%`;
+    const progressEl = document.getElementById('quizProgress');
+    if (progressEl) {
+      progressEl.setAttribute('aria-valuenow', String(progress));
+      progressEl.setAttribute('aria-valuetext', `已完成 ${state.answeredCount} 题，共 ${total} 题`);
+    }
   }
 
   /**
@@ -327,7 +334,7 @@
    */
   function showQuizEmpty() {
     if (window.ui && ui.showEmpty) {
-      ui.showEmpty(el.quizCard, '该科目暂时没有题目，换个科目试试吧！');
+      ui.showEmpty(el.quizCard, '这个单元暂时没有题目，换个科目试试吧！', '换个科目', () => showStage('subject'));
     } else {
       el.quizCard.innerHTML = `<p class="text-light" style="text-align:center;">该科目暂时没有题目，换个科目试试吧！</p>`;
     }
@@ -399,7 +406,7 @@
                placeholder="${blankCount > 1 ? `第${i + 1}个空` : '请输入你的答案...'}" autocomplete="off">
       `).join('');
       optionsHtml = `
-        <div class="quiz-fill-wrap" style="display:flex;flex-wrap:wrap;gap:10px;">
+        <div class="quiz-fill-wrap">
           ${inputsHtml}
         </div>
       `;
@@ -424,7 +431,7 @@
       <div class="quiz-actions">
         <button class="btn-primary" id="submitBtn" disabled>提交答案</button>
       </div>
-      <div id="resultArea"></div>
+      <div id="resultArea" aria-live="polite"></div>
     `;
 
     // 绑定选项交互
@@ -444,8 +451,12 @@
       document.querySelectorAll('.quiz-tf-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           if (state.isAnswered) return;
-          document.querySelectorAll('.quiz-tf-btn').forEach((b) => b.classList.remove('selected'));
+          document.querySelectorAll('.quiz-tf-btn').forEach((b) => {
+            b.classList.remove('selected');
+            b.setAttribute('aria-pressed', 'false');
+          });
           btn.classList.add('selected');
+          btn.setAttribute('aria-pressed', 'true');
           state.selectedAnswer = btn.dataset.answer === 'true';
           submitBtn.disabled = false;
         });
@@ -491,8 +502,12 @@
       document.querySelectorAll('.quiz-option').forEach((opt) => {
         opt.addEventListener('click', () => {
           if (state.isAnswered) return;
-          document.querySelectorAll('.quiz-option').forEach((o) => o.classList.remove('selected'));
+          document.querySelectorAll('.quiz-option').forEach((o) => {
+            o.classList.remove('selected');
+            o.setAttribute('aria-pressed', 'false');
+          });
           opt.classList.add('selected');
+          opt.setAttribute('aria-pressed', 'true');
           state.selectedAnswer = opt.dataset.answer;
           submitBtn.disabled = false;
         });
@@ -588,8 +603,7 @@
       b.classList.add('disabled');
       b.style.pointerEvents = 'none';
     });
-    const input = document.getElementById('fillInput');
-    if (input) input.disabled = true;
+    document.querySelectorAll('.quiz-fill-input').forEach((input) => { input.disabled = true; });
   }
 
   /**
@@ -632,14 +646,14 @@
         if (ans === correctLabel) {
           opt.classList.add('correct');
           opt.querySelector('.quiz-option-label').insertAdjacentHTML('afterend',
-            '<svg class="quiz-option-icon" viewBox="0 0 24 24" fill="#7DDBA8"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>'
+            '<svg class="quiz-option-icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg><span class="quiz-option-result-label">正确答案</span>'
           );
         }
         // 用户答错的选项标红
         if (!isCorrect && ans === userAnswer) {
           opt.classList.add('wrong');
           opt.querySelector('.quiz-option-label').insertAdjacentHTML('afterend',
-            '<svg class="quiz-option-icon" viewBox="0 0 24 24" fill="#FF6B6B"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>'
+            '<svg class="quiz-option-icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg><span class="quiz-option-result-label">你的答案</span>'
           );
         }
       });
@@ -651,8 +665,8 @@
    */
   function renderResult(isCorrect, correctAnswer, explanation, pointsEarned) {
     const resultArea = document.getElementById('resultArea');
-    const correctIcon = '<svg class="result-icon" viewBox="0 0 24 24" fill="#7DDBA8"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>';
-    const wrongIcon = '<svg class="result-icon" viewBox="0 0 24 24" fill="#FF6B6B"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>';
+    const correctIcon = '<svg class="result-icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>';
+    const wrongIcon = '<svg class="result-icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>';
 
     // 填空题需要显示正确答案
     const type = state.questions[state.currentIndex].type || 'single_choice';
@@ -662,19 +676,19 @@
     }
 
     resultArea.innerHTML = `
-      <div class="quiz-result ${isCorrect ? 'result-correct' : 'result-wrong'}">
+      <div class="quiz-result ${isCorrect ? 'result-correct' : 'result-wrong'}" role="status">
         <div class="result-header">
           ${isCorrect ? correctIcon : wrongIcon}
-          <span class="result-title">${isCorrect ? '回答正确！' : '回答错误'}</span>
+          <span class="result-title">${isCorrect ? '回答正确！' : '回答错误，看看正确答案'}</span>
         </div>
         ${answerHtml}
         <div class="result-explanation">
-          <span class="result-explanation-label">💡 解析</span>
+          <span class="result-explanation-label">解析</span>
           ${esc(explanation)}
         </div>
-        <div class="result-points zero">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-          ${isCorrect ? '答对了，继续加油！' : '看看解析，下次做对' }
+        <div class="result-points ${pointsEarned > 0 ? '' : 'zero'}">
+          <span aria-hidden="true">★</span>
+          ${pointsEarned > 0 ? `本题获得 ${pointsEarned} 积分` : '本题未获得积分，继续加油'}
         </div>
       </div>
     `;
@@ -718,8 +732,8 @@
           </div>
         </div>
         <div class="quiz-summary-actions">
-          <button class="btn-secondary" id="retryBtn">再来一组</button>
-          <button class="btn-primary" id="changeSubjectBtn">换个科目</button>
+          <button type="button" class="btn-secondary" id="changeSubjectBtn">换个科目</button>
+          <button type="button" class="btn-primary" id="retryBtn">再练一组</button>
         </div>
       </div>
     `;

@@ -7,15 +7,21 @@
   <!-- 基础样式系统 -->
   <link rel="stylesheet" href="../css/base.css">
   <!-- 组件样式系统 -->
-  <link rel="stylesheet" href="../css/components.css">
+  <link rel="stylesheet" href="../css/components.css?v=20261205">
   <!-- 页面专属样式 -->
-  <link rel="stylesheet" href="../css/habits.css">
+  <link rel="stylesheet" href="../css/habits.css?v=20261129g">
     <!-- PWA: 添加到主屏幕后全屏打开 -->
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#ffffff">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+  <!-- 主题：按角色切换（儿童端闯关风 / 家长端扁平风），须在页面专属样式之后 -->
+  <link rel="stylesheet" href="../css/theme-quest.css?v=20261205">
+  <link rel="stylesheet" href="../css/theme-flat.css?v=20261205">
+  <!-- 主题脚本：同步执行，先于渲染注入 html class，避免主题闪烁 -->
+  <script src="../js/utils/theme.js"></script>
 </head>
 <body>
   <!-- 顶部导航栏 -->
@@ -24,38 +30,46 @@
   <!-- 主内容区 -->
   <main class="container habits-main">
     <!-- 页面标题区 -->
-    <header class="habits-header">
-      <h1 class="habits-title">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#FF8A65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
-        </svg>
-        好习惯养成
-      </h1>
-      <p class="habits-subtitle">坚持打卡，养成好习惯，赢取徽章！</p>
-      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;" id="habitManageBar">
-        <button class="btn-primary btn-sm" id="btnAddHabit">➕ 添加习惯</button>
-        <button class="btn-secondary btn-sm" id="btnManageBadges">🏅 徽章管理</button>
+    <header class="ui-page-header habits-header">
+      <div>
+        <h1 class="ui-page-title habits-title">
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+          </svg>
+          好习惯养成
+        </h1>
+        <p class="ui-page-subtitle">今天也向前一步，完成打卡后等待家长审核。</p>
+      </div>
+      <div class="ui-actions habit-manage-actions" id="habitManageBar">
+        <button type="button" class="btn-secondary" id="btnAddHabit">添加习惯</button>
+        <button type="button" class="btn-secondary" id="btnManageBadges">徽章管理</button>
       </div>
     </header>
 
+    <section class="habit-today-overview card" id="habitOverview" aria-label="今日打卡概览" aria-live="polite">
+      <div><strong id="habitPending">0</strong><span>待审核</span></div>
+      <div><strong id="habitDone">0</strong><span>今日完成</span></div>
+      <p id="habitNextHint">先完成一个习惯吧</p>
+    </section>
+
     <!-- 分类Tab切换：学习/生活/运动 -->
-    <div class="habits-category-tabs" id="categoryTabs">
-      <button class="category-tab cat-study-tab active" data-category="study">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <div class="habits-category-tabs" id="categoryTabs" role="tablist" aria-label="习惯分类">
+      <button type="button" class="category-tab cat-study-tab active" data-category="study" role="tab" aria-selected="true">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
           <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
         </svg>
         <span>学习</span>
       </button>
-      <button class="category-tab cat-life-tab" data-category="life">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <button type="button" class="category-tab cat-life-tab" data-category="life" role="tab" aria-selected="false">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
           <polyline points="9 22 9 12 15 12 15 22"/>
         </svg>
         <span>生活</span>
       </button>
-      <button class="category-tab cat-exercise-tab" data-category="sport">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <button type="button" class="category-tab cat-exercise-tab" data-category="sport" role="tab" aria-selected="false">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="5" r="2"/>
           <path d="M12 7v5l-3 8M12 12l3 8M8 10l4-3 4 3"/>
         </svg>
@@ -63,30 +77,31 @@
       </button>
     </div>
 
-    <!-- 周打卡柱状图统计区 -->
-    <div class="habits-stats-card card" id="statsCard">
+    <!-- 今日习惯优先展示 -->
+    <section class="ui-section" aria-labelledby="habitsListTitle">
+      <h2 class="ui-section-title" id="habitsListTitle">今天要打卡</h2>
+      <div class="habits-list" id="habitsList">
+        <!-- 习惯卡片由 JS 渲染 -->
+      </div>
+    </section>
+
+    <!-- 周打卡统计与徽章为次要信息 -->
+    <section class="ui-section habits-stats-card card" id="statsCard">
       <div class="stats-header">
-        <h3 class="stats-title">本周打卡统计</h3>
+        <h3 class="stats-title">本周打卡</h3>
         <span class="stats-period" id="statsPeriod"></span>
       </div>
-      <!-- 柱状图容器（纯CSS绘制） -->
-      <div class="stats-chart" id="statsChart">
+      <div class="stats-chart" id="statsChart" role="img" aria-label="最近七天打卡次数">
         <!-- 由 JS 渲染7天柱状图 -->
       </div>
-    </div>
+    </section>
 
-    <!-- 习惯卡片列表 -->
-    <div class="habits-list" id="habitsList">
-      <!-- 习惯卡片由 JS 渲染 -->
-    </div>
-
-    <!-- 徽章展示区 -->
-    <div class="habits-badges-section" id="badgesSection">
-      <h3 class="badges-section-title">🏅 我的徽章</h3>
+    <section class="ui-section habits-badges-section" id="badgesSection">
+      <h3 class="ui-section-title">我的徽章</h3>
       <div class="badges-grid" id="badgesGrid">
         <!-- 徽章由 JS 渲染 -->
       </div>
-    </div>
+    </section>
   </main>
 
   <!-- 工具脚本 -->
@@ -97,8 +112,9 @@
   <!-- 组件脚本 -->
   <script src="../js/components/nav.js"></script>
   <script src="../js/components/pet-sprite.js"></script>
+  <script src="../js/components/sortable-list.js?v=20261129"></script>
   <!-- 页面逻辑 -->
-  <script src="../js/pages/habits.js"></script>
+  <script src="../js/pages/habits.js?v=20261129g"></script>
   <script>
     // PWA Service Worker（HTTPS 下生效；HTTP 访问自动跳过，不影响使用）
     if ('serviceWorker' in navigator && location.protocol === 'https:') {

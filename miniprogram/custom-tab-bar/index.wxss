@@ -1,36 +1,39 @@
 .tab-bar {
+  --tab-primary: #1677B8;
+  --tab-primary-soft: #E8F4FD;
+  --tab-text: #5E6E78;
+  --tab-surface: #FFFFFF;
+  --tab-border: #D9E2E8;
+  --tab-touch-min: 88rpx;
+  --tab-safe-bottom: env(safe-area-inset-bottom, 0rpx);
+
   position: fixed;
+  right: 0;
   bottom: 0;
   left: 0;
-  right: 0;
-  display: flex;
-  background: #fff;
-  border-top: 1rpx solid #eee;
-  padding-bottom: env(safe-area-inset-bottom);
   z-index: 999;
+  display: flex;
+  padding-bottom: var(--tab-safe-bottom);
+  background: var(--tab-surface);
+  border-top: 1rpx solid var(--tab-border);
+  box-shadow: 0 -4rpx 20rpx rgba(37, 71, 89, 0.06);
 }
-.tab-bar-hidden {
-  display: none;
-}
+.tab-bar-hidden { display: none; }
 .tab-item {
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 12rpx 0 8rpx;
-  color: #999;
+  justify-content: center;
+  min-width: 0;
+  min-height: 112rpx;
+  padding: 8rpx 4rpx;
+  color: var(--tab-text);
+  border-radius: 16rpx;
+  -webkit-tap-highlight-color: transparent;
 }
-.tab-item.active {
-  color: #2c8fd0;
-}
-.tab-icon {
-  font-size: 40rpx;
-  line-height: 1.2;
-}
-.tab-text {
-  font-size: 22rpx;
-  margin-top: 2rpx;
-}
-.tab-item.active .tab-text {
-  font-weight: 600;
-}
+.tab-item.active { color: var(--tab-primary); background: var(--tab-primary-soft); font-weight: 600; }
+.tab-item.tab-active { opacity: 0.78; }
+.tab-icon { font-size: 40rpx; line-height: 1.2; }
+.tab-text { margin-top: 2rpx; font-size: 24rpx; line-height: 1.4; }
+.tab-item.active .tab-text { font-weight: 600; }

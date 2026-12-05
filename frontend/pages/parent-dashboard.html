@@ -4,126 +4,128 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>家长总览 - 米奇学习大闯关</title>
-
-  <!-- 基础样式系统 -->
+  <meta name="description" content="家长查看待审核事项、孩子今日学习、近七日习惯趋势与积分明细。">
+  <link rel="icon" href="/icons/icon-192.png">
   <link rel="stylesheet" href="../css/base.css">
-  <!-- 组件样式系统 -->
   <link rel="stylesheet" href="../css/components.css">
-  <!-- 页面专属样式 -->
-  <link rel="stylesheet" href="../css/parent-dashboard.css">
-    <!-- PWA: 添加到主屏幕后全屏打开 -->
-    <link rel="manifest" href="/manifest.webmanifest">
-    <meta name="theme-color" content="#ffffff">
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="../css/parent-dashboard.css?v=20261129a">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+  <!-- 主题：按角色切换（儿童端闯关风 / 家长端扁平风），须在页面专属样式之后 -->
+  <link rel="stylesheet" href="../css/theme-quest.css?v=20261205">
+  <link rel="stylesheet" href="../css/theme-flat.css?v=20261205">
+  <!-- 主题脚本：同步执行，先于渲染注入 html class，避免主题闪烁 -->
+  <script src="../js/utils/theme.js"></script>
 </head>
-<body>
-  <!-- 顶部导航栏 -->
+<body class="parent-dashboard-page">
   <div id="navbar"></div>
 
   <main class="page-main">
-    <div class="container">
-      <!-- 儿童切换选择器 -->
-      <div class="child-switcher card" style="display:flex;flex-direction:column;gap:8px;">
-        <!-- 第一排：选择孩子 + 绑定孩子 -->
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <span class="switcher-label" style="font-size:12px;color:#666;">当前查看：</span>
-          <button class="btn-secondary btn-sm" id="currentChildBtn" title="切换孩子" style="min-height:0;padding:4px 10px;white-space:nowrap;font-size:12px;">
-            <!-- 当前孩子由 JS 渲染 -->
-          </button>
-          <button class="btn-secondary btn-sm" id="btnBindChild" title="绑定已有的孩子账号" style="min-height:0;padding:4px 10px;white-space:nowrap;font-size:12px;">
-            ＋ 绑定孩子
-          </button>
+    <div class="container parent-dashboard">
+      <header class="ui-page-header">
+        <div>
+          <h1 class="ui-page-title">家长总览</h1>
+          <p class="ui-page-subtitle">先处理待审核事项，再查看孩子的学习与习惯表现。</p>
         </div>
-        <!-- 第二排：儿童模式 + 积分明细 + 操作记录 -->
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <button class="btn-secondary btn-sm" id="btnSwitchMode" title="切换到儿童模式" style="min-height:0;padding:4px 10px;white-space:nowrap;font-size:12px;">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-            儿童模式
-          </button>
-          <a class="btn-secondary btn-sm" href="points.html" style="text-decoration:none;min-height:0;padding:4px 10px;white-space:nowrap;font-size:12px;">⭐ 积分明细</a>
-          <button class="btn-secondary btn-sm" id="btnAuditLogs" title="查看操作记录" style="min-height:0;padding:4px 10px;white-space:nowrap;font-size:12px;">📋 操作记录</button>
-        </div>
-      </div>
+      </header>
 
-      <!-- 学习总览数据卡片 -->
-      <h2 class="section-title">📊 今日学习总览</h2>
-      <div class="stats-grid" id="statsGrid">
-        <!-- 4 个数据卡片由 JS 渲染 -->
-      </div>
-
-      <!-- 每周数据 + 错题统计 -->
-      <div class="charts-row">
-        <!-- 每周数据柱状图 -->
-        <div class="card chart-card">
-          <h3 class="card-title">📈 本周学习数据</h3>
-          <div class="bar-chart" id="weeklyChart">
-            <!-- 柱状图由 JS 渲染 -->
-          </div>
-          <div class="points-breakdown" id="pointsBreakdown">
-            <!-- 本周积分来源由 JS 渲染 -->
-          </div>
+      <section class="child-switcher card" aria-label="孩子与账号操作">
+        <div class="switcher-left">
+          <span class="switcher-label">当前查看</span>
+          <button class="btn-secondary" id="currentChildBtn" type="button" title="切换孩子" aria-haspopup="dialog"></button>
+          <button class="btn-secondary" id="btnBindChild" type="button">＋ 绑定孩子</button>
         </div>
-        <!-- 错题统计 -->
-        <div class="card chart-card">
-          <h3 class="card-title">📝 错题统计（按科目）</h3>
-          <div class="subject-chart" id="subjectChart">
-            <!-- 科目小柱状图由 JS 渲染 -->
-          </div>
+        <div class="ui-actions switcher-actions">
+          <button class="btn-secondary" id="btnSwitchMode" type="button">切换儿童模式</button>
+          <a class="btn-secondary" href="points.html">积分明细</a>
+          <button class="btn-secondary" id="btnAuditLogs" type="button">操作记录</button>
         </div>
-      </div>
+      </section>
 
-      <!-- 薄弱知识点 + 习惯打卡 + 宠物成长 -->
-      <div class="info-row">
-        <!-- 薄弱知识点排行 -->
+      <section class="ui-section priority-section" aria-labelledby="pendingSectionTitle">
+        <div class="ui-section-heading">
+          <div>
+            <h2 class="ui-section-title" id="pendingSectionTitle">待审核</h2>
+            <p class="section-description">任务完成和习惯打卡通过后才会发放积分。</p>
+          </div>
+          <a class="btn-primary" href="review.html">前往审核中心</a>
+        </div>
+      </section>
+
+      <section class="ui-section" aria-labelledby="dailySectionTitle">
+        <div class="ui-section-heading">
+          <div>
+            <h2 class="ui-section-title" id="dailySectionTitle">今日学习</h2>
+            <p class="section-description" id="dailyReportDate"></p>
+          </div>
+          <span class="ui-status ui-status-info" id="dailyReportStatus" role="status" aria-live="polite">加载中</span>
+        </div>
+        <div class="stats-grid" id="statsGrid" aria-live="polite" aria-busy="true"></div>
+      </section>
+
+      <section class="ui-section habit-section" aria-labelledby="habitSectionTitle">
+        <div class="ui-section-heading">
+          <div>
+            <h2 class="ui-section-title" id="habitSectionTitle">近7日习惯</h2>
+            <p class="section-description">依据每周报告展示，不包含今日习惯字段。</p>
+          </div>
+          <span class="ui-status" id="habitStatus" role="status" aria-live="polite">加载中</span>
+        </div>
         <div class="card info-card">
-          <h3 class="card-title">⚠️ 薄弱知识点排行</h3>
-          <div class="weak-list" id="weakList">
-            <!-- 由 JS 渲染 -->
-          </div>
+          <div class="habit-info" id="habitInfo"></div>
         </div>
-        <!-- 习惯打卡 -->
-        <div class="card info-card">
-          <h3 class="card-title">🔥 习惯打卡</h3>
-          <div class="habit-info" id="habitInfo">
-            <!-- 由 JS 渲染 -->
-          </div>
-        </div>
-        <!-- 宠物成长 -->
-        <div class="card info-card">
-          <h3 class="card-title">🦊 宠物成长</h3>
-          <div class="pet-growth" id="petGrowth">
-            <!-- 由 JS 渲染 -->
-          </div>
-        </div>
-      </div>
+      </section>
 
-      <!-- 系统设置区 -->
-      <div class="card settings-card">
-        <h3 class="card-title">⚙️ 系统设置</h3>
-        <div class="settings-grid">
+      <section class="ui-section details-section" aria-labelledby="detailsSectionTitle">
+        <h2 class="ui-section-title" id="detailsSectionTitle">趋势与成长详情</h2>
+        <div class="charts-row">
+          <div class="card chart-card">
+            <h3 class="card-title">本周学习趋势</h3>
+            <div class="bar-chart" id="weeklyChart" aria-label="本周每日学习时长柱状图"></div>
+            <div class="points-breakdown" id="pointsBreakdown"></div>
+          </div>
+          <div class="card chart-card">
+            <h3 class="card-title">错题统计（按科目）</h3>
+            <div class="subject-chart" id="subjectChart"></div>
+          </div>
+        </div>
+        <div class="info-row">
+          <div class="card info-card">
+            <h3 class="card-title">薄弱知识点排行</h3>
+            <div class="weak-list" id="weakList"></div>
+          </div>
+          <div class="card info-card pet-growth-card">
+            <h3 class="card-title">宠物成长</h3>
+            <div class="pet-growth" id="petGrowth"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card settings-card ui-section" aria-labelledby="settingsSectionTitle">
+        <h2 class="ui-section-title" id="settingsSectionTitle">系统设置</h2>
+        <div class="settings-grid ui-form-grid">
           <div class="input-group">
-            <label class="input-label">每日学习时长上限（分钟）</label>
+            <label class="input-label" for="setStudyLimit">每日学习时长上限（分钟）</label>
             <input type="number" class="input-field" id="setStudyLimit" min="0" max="480" placeholder="如 120">
           </div>
           <div class="input-group">
-            <label class="input-label">每日答题目标（题）</label>
+            <label class="input-label" for="setDailyGoal">每日答题目标（题）</label>
             <input type="number" class="input-field" id="setDailyGoal" min="0" max="200" placeholder="如 30">
           </div>
-          <div class="settings-actions">
-            <button class="btn-primary btn-sm" id="btnSaveSettings">保存设置</button>
-            <button class="btn-secondary btn-sm" id="btnExportReport">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              导出学习报告
-            </button>
+          <div class="settings-actions ui-actions">
+            <button class="btn-primary" id="btnSaveSettings" type="button">保存设置</button>
+            <button class="btn-secondary" id="btnExportReport" type="button">导出学习报告</button>
           </div>
         </div>
-      </div>
+        <p class="settings-status" id="settingsStatus" role="status" aria-live="polite"></p>
+      </section>
     </div>
   </main>
 
-  <!-- 脚本依赖 -->
   <script src="../js/utils/helpers.js"></script>
   <script src="../js/utils/api.js"></script>
   <script src="../js/utils/auth.js"></script>
@@ -132,7 +134,6 @@
   <script src="../js/components/pet-sprite.js"></script>
   <script src="../js/pages/parent-dashboard.js"></script>
   <script>
-    // PWA Service Worker（HTTPS 下生效；HTTP 访问自动跳过，不影响使用）
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js').catch(() => {});

@@ -1,0 +1,125 @@
+<view class="page-body">
+  <view class="card">
+    <view class="row-between reminder-head">
+      <view class="bold reminder-title">小爱音箱提醒</view>
+      <button class="mini-btn primary" hover-class="tap-active" bindtap="openCreate">新建</button>
+    </view>
+    <view class="muted small reminder-intro">任务、习惯、审核和自定义文字提醒通过 Home Assistant 推送。</view>
+    <view class="tag {{statusClass}} reminder-status">{{statusText}}</view>
+  </view>
+
+  <view class="card">
+    <view class="row-between">
+      <view class="bold">提醒规则</view>
+      <picker mode="selector" range="{{childNames}}" value="{{childIndex}}" bindchange="onChildChange">
+        <view class="mini-btn">{{selectedChildName || '选择孩子'}}</view>
+      </picker>
+    </view>
+    <view wx:if="{{rules.length}}" class="reminder-rule-list">
+      <view class="card reminder-rule" wx:for="{{rules}}" wx:key="id">
+        <view class="row-between">
+          <view class="bold grow">{{item.title}}</view>
+          <view class="tag {{item.enabled ? 'tag-approved' : 'tag-done'}}">{{item.enabled ? '已启用' : '已停用'}}</view>
+        </view>
+        <view class="reminder-meta">{{item.kindName}} · {{item.scheduleText}} · {{item.speakerText}}</view>
+        <view wx:if="{{item.sourceName}}" class="reminder-meta">来源：{{item.sourceName}}</view>
+        <view wx:if="{{item.message_template}}" class="reminder-message">{{item.message_template}}</view>
+        <view class="ops-grid">
+          <button class="mini-btn" hover-class="tap-active" bindtap="openEdit" data-id="{{item.id}}">编辑</button>
+          <button class="mini-btn" hover-class="tap-active" bindtap="toggleRule" data-id="{{item.id}}">{{item.enabled ? '停用' : '启用'}}</button>
+          <button class="mini-btn danger" hover-class="tap-active" bindtap="deleteRule" data-id="{{item.id}}">删除</button>
+        </view>
+      </view>
+    </view>
+    <view wx:else class="empty">
+      <view>{{loading ? '正在加载...' : '还没有提醒规则'}}</view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="row-between">
+      <view class="bold">最近投递记录</view>
+      <button class="mini-btn" hover-class="tap-active" bindtap="loadRecords">刷新</button>
+    </view>
+    <view class="reminder-note muted small">“已受理”不代表音箱已经实际出声。</view>
+    <view wx:if="{{instances.length}}" class="delivery-list">
+      <view wx:for="{{instances}}" wx:key="id" class="item delivery-item">
+        <view class="grow">
+          <view>{{item.message}}</view>
+          <view class="reminder-meta">{{item.kindName}} · {{item.timeText}} · {{item.attempts}} 次尝试</view>
+          <view wx:if="{{item.last_error}}" class="error-text reminder-error">{{item.last_error}}</view>
+        </view>
+        <view class="tag {{item.statusClass}} delivery-status">{{item.statusName}}</view>
+      </view>
+    </view>
+    <view wx:else class="empty"><view>暂无投递记录</view></view>
+  </view>
+
+  <view class="mask" wx:if="{{showForm}}" bindtap="closeForm">
+    <view class="sheet" catchtap="">
+      <view class="card-title">{{form.id ? '编辑提醒' : '新建提醒'}}</view>
+      <view class="form-label">孩子</view>
+      <picker mode="selector" range="{{childNames}}" value="{{childIndex}}" bindchange="onFormChildChange">
+        <view class="input">{{selectedChildName}}</view>
+      </picker>
+
+      <view class="form-label">提醒类型</view>
+      <picker mode="selector" range="{{kindLabels}}" value="{{kindIndex}}" bindchange="onKindChange">
+        <view class="input">{{kindLabels[kindIndex]}}</view>
+      </picker>
+      <view wx:if="{{form.kind === 'review'}}" class="muted small form-help">同一孩子仅启用一条审核提醒。孩子提交后提醒家长，家长通过或拒绝后提醒孩子；两类提醒分别等待 2 分钟合并，共用音箱和静默设置。</view>
+
+      <block wx:if="{{form.kind === 'task' || form.kind === 'habit'}}">
+        <view class="form-label">关联{{form.kind === 'task' ? '任务' : '习惯'}}</view>
+        <picker mode="selector" range="{{sourceNames}}" value="{{sourceIndex}}" bindchange="onSourceChange">
+          <view class="input">{{sourceNames[sourceIndex] || '暂无可用来源'}}</view>
+        </picker>
+      </block>
+
+      <view class="form-label">规则名称</view>
+      <input class="input" value="{{form.title}}" data-field="title" bindinput="onFormInput" maxlength="200" placeholder="例如：晚饭后练口算" />
+
+      <view class="form-label">提醒内容</view>
+      <input class="input" value="{{form.message_template}}" data-field="message_template" bindinput="onFormInput" maxlength="500" placeholder="留空自动生成，可用 {child} {source} {title}" />
+
+      <block wx:if="{{form.kind !== 'review'}}">
+        <view class="form-label">提醒时间</view>
+        <picker mode="time" value="{{form.time_of_day}}" bindchange="onTimeChange">
+          <view class="input">{{form.time_of_day}}</view>
+        </picker>
+        <view class="form-label">重复日期</view>
+        <checkbox-group bindchange="onDaysChange" class="day-options">
+          <label wx:for="{{dayOptions}}" wx:key="value" class="day-option">
+            <checkbox value="{{item.value}}" checked="{{item.checked}}" color="#1677B8" />{{item.label}}
+          </label>
+        </checkbox-group>
+      </block>
+
+      <view class="form-label">{{form.kind === 'review' ? '提交后延迟（分钟）' : '延迟分钟数（通常填 0）'}}</view>
+      <input class="input" type="number" value="{{form.delay_minutes}}" data-field="delay_minutes" bindinput="onFormInput" />
+
+      <view class="form-label">播报设备</view>
+      <picker mode="selector" range="{{speakerLabels}}" value="{{speakerIndex}}" bindchange="onSpeakerChange">
+        <view class="input">{{speakerLabels[speakerIndex]}}</view>
+      </picker>
+      <block wx:if="{{form.speaker_target === 'media_player.custom'}}">
+        <view class="form-label">Home Assistant 实体 ID</view>
+        <input class="input" value="{{form.entity}}" data-field="entity" bindinput="onFormInput" placeholder="media_player.xiaoai" />
+      </block>
+
+      <view class="form-label">静默开始</view>
+      <picker mode="time" value="{{form.quiet_start}}" bindchange="onQuietStart">
+        <view class="input">{{form.quiet_start}}</view>
+      </picker>
+      <view class="form-label">静默结束</view>
+      <picker mode="time" value="{{form.quiet_end}}" bindchange="onQuietEnd">
+        <view class="input">{{form.quiet_end}}</view>
+      </picker>
+
+      <view class="row sheet-actions">
+        <button class="btn btn-ghost grow" bindtap="closeForm">取消</button>
+        <button class="btn grow" bindtap="saveRule">保存</button>
+      </view>
+    </view>
+  </view>
+</view>

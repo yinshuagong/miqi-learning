@@ -24,10 +24,12 @@
     filterDate: null,        // 筛选日期（全部任务tab用）
     isParent: false,         // 是否家长角色
     completingIds: new Set(), // 正在提交完成的任务ID（防重复）
+    cancellingIds: new Set(), // 正在撤销的待审核记录（防重复）
     selectedDate: null,      // 日历选中日期（YYYY-MM-DD）
     calendarMonth: null,     // 日历当前显示月份（YYYY-MM）
     scheduledTasks: [],      // 全部任务（家长：日历角标聚合用）
   };
+  let sortableList = null;
 
   /* ============================================================
      DOM 元素引用
@@ -47,7 +49,9 @@
     addTaskBtn: document.getElementById('addTaskBtn'),
     overviewTotal: document.getElementById('overviewTotal'),
     overviewDone: document.getElementById('overviewDone'),
+    overviewPending: document.getElementById('overviewPending'),
     overviewPoints: document.getElementById('overviewPoints'),
+    tasksListHint: document.getElementById('tasksListHint'),
   };
 
   /* ============================================================
@@ -113,6 +117,12 @@
     return Number.isNaN(d.getTime()) ? null : fmtDateStr(d);
   }
 
+  function fmtRecordTime(value) {
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return '';
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
   /** 加载家长全部任务（日历角标聚合） */
   async function loadScheduledTasks() {
     if (!state.isParent) return;
@@ -153,7 +163,7 @@
       if (dateStr === todayStr) cls.push('today');
       if (dateStr === selectedStr) cls.push('selected');
       const badge = badgeMap[dateStr] || 0;
-      html += `<div class="${cls.join(' ')}" data-date="${dateStr}">${day}${badge ? `<span class="cal-badge">${badge}</span>` : ''}</div>`;
+      html += `<button type="button" class="${cls.join(' ')}" data-date="${dateStr}" aria-label="${dateStr}${badge ? `，${badge} 个任务` : ''}" aria-pressed="${dateStr === selectedStr}">${day}${badge ? `<span class="cal-badge">${badge}</span>` : ''}</button>`;
     }
     el.calDays.innerHTML = html;
   }
@@ -223,11 +233,12 @@
     for (let i = 0; i < 4; i++) {
       html += `
         <div class="task-card">
-          <div class="skeleton skeleton-circle" style="width:28px;height:28px;border-radius:50%;"></div>
+          <div class="skeleton skeleton-circle" style="width:44px;height:44px;border-radius:12px;"></div>
           <div class="task-content" style="flex:1;">
             <div class="skeleton skeleton-line" style="width:60%;"></div>
             <div class="skeleton skeleton-line" style="width:90%;height:12px;"></div>
           </div>
+          <div class="skeleton" style="width:88px;height:44px;border-radius:10px;"></div>
         </div>
       `;
     }
@@ -253,10 +264,12 @@
   function renderTasks() {
     if (state.tasks.length === 0) {
       const msg = state.currentTab === 'today'
-        ? '今日还没有任务，休息一下吧！'
-        : '暂无任务记录';
+        ? '今天还没有安排任务，先休息一下吧。'
+        : '这个日期没有任务记录。';
       if (window.ui && ui.showEmpty) {
-        ui.showEmpty(el.tasksList, msg);
+        ui.showEmpty(el.tasksList, msg,
+          state.isParent ? '新增今天的任务' : '去每日一练',
+          state.isParent ? openAddTaskModal : () => { window.location.href = 'daily-practice.html'; });
       } else {
         el.tasksList.innerHTML = `<p class="text-light" style="text-align:center;padding:40px;">${msg}</p>`;
       }
@@ -268,6 +281,27 @@
 
     // 绑定事件
     bindTaskEvents();
+    if (!state.isParent && window.SortableList) {
+      if (!sortableList) {
+        sortableList = SortableList.init({
+          container: el.tasksList,
+          itemSelector: '.task-card',
+          handleSelector: '.sort-handle',
+          onReorder: async (ids) => {
+            try {
+              await api.put('/tasks/reorder', { ids: ids.map(Number) });
+              const byId = new Map(state.tasks.map((task) => [String(task.id), task]));
+              state.tasks = ids.map((id) => byId.get(String(id))).filter(Boolean);
+            } catch (error) {
+              showToast(error.message || '保存顺序失败', 'error');
+              throw error;
+            }
+          },
+        });
+      } else {
+        sortableList.refresh();
+      }
+    }
   }
 
   /**
@@ -276,72 +310,88 @@
   function renderTaskCard(task) {
     const todayCount = task.today_count || 0;
     const pendingCount = task.pending_count || 0;
+    const usedCount = todayCount + pendingCount;
     const dailyLimit = task.daily_limit || 3;
-    // 完成判定：达到今日上限才算完成（划线）；部分完成显示进行中样式
-    const isCompleted = todayCount > 0 && todayCount >= dailyLimit;
-    const isPartial = todayCount > 0 && todayCount < dailyLimit;
+    const isCompleted = todayCount >= dailyLimit;
+    const isPartial = usedCount > 0 && usedCount < dailyLimit;
     const isPending = pendingCount > 0;
     const taskId = task.id;
     const title = task.title || task.name || '未命名任务';
     const desc = task.description || task.desc || '';
     const points = task.points || 0;
-    const category = task.category || 'other';
     const repeatType = task.repeat_type || task.repeatType || 'none';
+    const pendingRecords = state.isParent || !Array.isArray(task.pending_records) ? [] : task.pending_records;
+    const pendingHtml = pendingRecords.length > 0 ? `
+      <div class="pending-records">
+        ${pendingRecords.map((record) => `
+          <div class="pending-record">
+            <span>${esc(fmtRecordTime(record.created_at))} · 待审核</span>
+            <button type="button" class="pending-cancel-btn" data-record-id="${Number(record.id)}" aria-label="撤销 ${esc(fmtRecordTime(record.created_at))} 的提交">撤销</button>
+          </div>`).join('')}
+      </div>` : '';
 
-    // 安排徽章：指定日期任务 / 每日任务
     const schedDate = toDateStr(task.scheduled_date);
     let scheduleBadge = '';
     if (schedDate) {
       const [sY, sM, sD] = schedDate.split('-').map(Number);
-      scheduleBadge = `<span style="display:inline-block;margin-top:3px;padding:1px 8px;border-radius:8px;font-size:11px;background:#F3E5F5;color:#7B1FA2;">📅 ${sM}月${sD}日</span>`;
+      scheduleBadge = `<span class="task-schedule-badge">${sM}月${sD}日 · ${getRepeatName(repeatType)}</span>`;
     } else {
-      scheduleBadge = `<span style="display:inline-block;margin-top:3px;padding:1px 8px;border-radius:8px;font-size:11px;background:#E8F5E9;color:#2E7D32;">🔁 每日</span>`;
+      scheduleBadge = `<span class="task-schedule-badge daily">每天</span>`;
     }
 
-    // 勾选框：家长不可操作；儿童待审核或达上限时禁用
-    const checkboxDisabled = state.isParent || isPending || todayCount >= dailyLimit;
-    const checkboxClass = `task-checkbox ${isCompleted ? 'checked' : ''} ${isPartial ? 'partial' : ''} ${checkboxDisabled ? 'disabled' : ''}`;
-
-    // 家长操作按钮
+    const checkboxDisabled = state.isParent || usedCount >= dailyLimit;
+    const checkboxClass = `task-checkbox task-complete-btn ${isCompleted ? 'checked' : isPartial ? 'partial' : ''} ${checkboxDisabled ? 'disabled' : ''}`;
+    const actionLabel = isCompleted ? `已完成 ${todayCount}/${dailyLimit}`
+      : usedCount >= dailyLimit ? `待审核 ${pendingCount}次`
+        : usedCount > 0 ? '再完成一次' : '完成任务';
+    const actionIcon = isCompleted ? '✓' : usedCount >= dailyLimit ? '⏳' : '+';
     const actionsHtml = state.isParent ? `
       <div class="task-actions">
-        <button class="task-action-btn edit-btn" data-task-id="${taskId}" title="编辑">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button type="button" class="task-action-btn edit-btn" data-task-id="${taskId}" title="编辑" aria-label="编辑${esc(title)}">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
           </svg>
         </button>
-        <button class="task-action-btn delete-btn" data-task-id="${taskId}" title="删除">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button type="button" class="task-action-btn delete-btn" data-task-id="${taskId}" title="删除" aria-label="删除${esc(title)}">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="3 6 5 6 21 6"/>
             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
           </svg>
         </button>
       </div>
-    ` : '';
+    ` : `
+      <button type="button" class="${checkboxClass}" data-task-id="${taskId}" aria-label="${esc(title)}：${esc(actionLabel)}" ${checkboxDisabled ? 'disabled' : ''}>
+        <span class="task-check-mark" aria-hidden="true">${actionIcon}</span>
+        <span class="task-complete-label">${actionLabel}</span>
+      </button>`;
 
-    // 状态徽章：待审核 > 今日进度（含部分完成）> 无
     let statusBadge = '';
-    if (isPending) {
-      statusBadge = '<span class="task-status-badge" style="background:#FFF3CD;color:#8a6d3b;font-size:11px;padding:2px 8px;border-radius:8px;margin-left:8px;flex-shrink:0;">⏳ 待审核</span>';
-    } else if (todayCount > 0) {
-      statusBadge = `<span class="task-status-badge" style="background:#E8F7EE;color:#2E7D32;font-size:11px;padding:2px 8px;border-radius:8px;margin-left:8px;flex-shrink:0;">✓ 今日 ${todayCount}/${dailyLimit} 次</span>`;
-    }
+    if (isCompleted) statusBadge = `<span class="task-status-badge done">已完成 ${todayCount}/${dailyLimit}</span>`;
+    else if (isPending) statusBadge = `<span class="task-status-badge pending">${usedCount}/${dailyLimit} · 待审核${pendingCount}次</span>`;
+    else if (isPartial) statusBadge = `<span class="task-status-badge" aria-label="进行中 ${usedCount}/${dailyLimit}">${usedCount}/${dailyLimit}</span>`;
+    else statusBadge = `<span class="task-status-badge">待完成 0/${dailyLimit}</span>`;
 
     return `
-      <div class="task-card ${isCompleted ? 'completed' : ''}" data-task-id="${taskId}">
-        <div class="${checkboxClass}" data-task-id="${taskId}"></div>
+      <article class="task-card ${isCompleted ? 'completed' : ''} ${isPending ? 'is-pending' : ''} ${state.isParent ? '' : 'is-sortable'}" data-task-id="${taskId}">
+        ${state.isParent ? '' : `<button type="button" class="sort-handle" aria-label="拖动调整${esc(title)}的顺序" title="按住拖动排序">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="8" cy="5" r="1.6"/><circle cx="16" cy="5" r="1.6"/><circle cx="8" cy="12" r="1.6"/><circle cx="16" cy="12" r="1.6"/><circle cx="8" cy="19" r="1.6"/><circle cx="16" cy="19" r="1.6"/></svg>
+        </button>`}
+        <div class="task-icon" aria-hidden="true">📋</div>
         <div class="task-content">
-          <div style="display:flex;align-items:center;">
-            <div class="task-title">${esc(title)}</div>
+          <div class="task-heading">
+            <h3 class="task-title">${esc(title)}</h3>
             ${statusBadge}
           </div>
-          <div class="task-points-info" style="font-size:13px;color:#FF8A65;margin-top:3px;font-weight:600;">⭐ 每次 +${points} 积分 · 每日上限 ${dailyLimit} 次</div>
-          ${scheduleBadge}
-          ${desc ? `<div class="task-desc" style="font-size:12px;color:#999;margin-top:2px;">${esc(desc)}</div>` : ''}
+          <div class="task-meta">
+            <p class="task-points-info">+${points}分·每日${dailyLimit}次</p>
+            ${scheduleBadge}
+          </div>
+          ${desc ? `<p class="task-desc">${esc(desc)}</p>` : ''}
+          ${pendingHtml}
         </div>
         ${actionsHtml}
-      </div>
+      </article>
     `;
   }
 
@@ -355,6 +405,11 @@
         cb.addEventListener('click', () => {
           const taskId = parseInt(cb.dataset.taskId, 10);
           completeTask(taskId, cb);
+        });
+      });
+      el.tasksList.querySelectorAll('.pending-cancel-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          confirmCancelSubmission('task', parseInt(btn.dataset.recordId, 10));
         });
       });
     }
@@ -411,6 +466,12 @@
         task.status = 'completed';
         task.is_completed = true;
         task.pending_count = (task.pending_count || 0) + 1;
+        if (res.record_id) {
+          task.pending_records = [
+            { id: res.record_id, created_at: new Date().toISOString() },
+            ...(task.pending_records || []),
+          ];
+        }
       }
 
       // 重新渲染
@@ -423,7 +484,7 @@
       }
 
       // 提示成功
-      showToast(pointsEarned > 0 ? `完成！获得 ${pointsEarned} 积分` : '任务已完成！', 'success');
+      showToast('任务已提交，等待家长审核', 'success');
 
       // 更新导航栏积分
       if (totalPoints != null && window.auth) {
@@ -436,6 +497,33 @@
       showToast(error.message || '完成任务失败', 'error');
     } finally {
       state.completingIds.delete(taskId);
+    }
+  }
+
+  function confirmCancelSubmission(kind, recordId) {
+    const key = `${kind}:${recordId}`;
+    if (state.cancellingIds.has(key)) return;
+    state.cancellingIds.add(key);
+    showModal({
+      title: '撤销待审核记录',
+      content: '<p style="text-align:center;">确定撤销这次提交吗？撤销后可以重新提交。</p>',
+      confirmText: '撤销',
+      danger: true,
+      onConfirm: () => cancelSubmission(kind, recordId, key),
+      onCancel: () => state.cancellingIds.delete(key),
+    });
+  }
+
+  async function cancelSubmission(kind, recordId, key) {
+    try {
+      await api.post(`/reviews/${kind}/${recordId}/cancel`, {});
+      showToast('已撤销，可以重新提交', 'success');
+      await loadTasks();
+    } catch (error) {
+      showToast(error.message || '撤销失败', 'error');
+      if (error.status === 409) await loadTasks();
+    } finally {
+      state.cancellingIds.delete(key);
     }
   }
 
@@ -458,13 +546,16 @@
      ============================================================ */
   function updateOverview() {
     const total = state.tasks.length;
-    const done = state.tasks.filter((t) => t.completed || t.status === 'completed' || t.is_completed).length;
-    const pendingPoints = state.tasks
-      .filter((t) => !(t.completed || t.status === 'completed' || t.is_completed))
-      .reduce((sum, t) => sum + (t.points || 0), 0);
+    const done = state.tasks.filter((t) => (t.today_count || 0) >= (t.daily_limit || 3)).length;
+    const pending = state.tasks.filter((t) => (t.pending_count || 0) > 0 && (t.today_count || 0) < (t.daily_limit || 3)).length;
+    const pendingPoints = state.tasks.reduce((sum, t) => {
+      const remaining = Math.max(0, (t.daily_limit || 3) - (t.today_count || 0) - (t.pending_count || 0));
+      return sum + remaining * (t.points || 0);
+    }, 0);
 
     el.overviewTotal.textContent = total;
     el.overviewDone.textContent = done;
+    el.overviewPending.textContent = pending;
     el.overviewPoints.textContent = pendingPoints;
   }
 
@@ -668,6 +759,7 @@
       title: '删除任务',
       content: '<p style="text-align:center;">确定要删除这个任务吗？此操作不可撤销。</p>',
       confirmText: '删除',
+      danger: true,
       onConfirm: () => deleteTask(taskId),
     });
   }
@@ -696,6 +788,13 @@
     state.currentTab = tab;
     el.tabToday.classList.toggle('active', tab === 'today');
     el.tabAll.classList.toggle('active', tab === 'all');
+    el.tabToday.setAttribute('aria-selected', String(tab === 'today'));
+    el.tabAll.setAttribute('aria-selected', String(tab === 'all'));
+    const listTitle = document.getElementById('tasksListTitle');
+    if (listTitle) listTitle.textContent = tab === 'today' ? '今天的任务' : '所选日期的任务';
+    if (el.tasksListHint) el.tasksListHint.textContent = state.isParent
+      ? (tab === 'today' ? '管理今天的任务，可新增、编辑或删除。' : '选择日期查看和管理任务。')
+      : (tab === 'today' ? '点“完成任务”提交，按住左侧手柄可拖动排序。' : '选择日期查看任务，按住左侧手柄可拖动排序。');
 
     // 日期筛选仅"全部"tab显示；日历仅家长"全部"tab显示
     el.dateFilter.classList.toggle('hidden', tab !== 'all');
@@ -722,6 +821,7 @@
     // 家长显示操作区
     if (state.isParent) {
       el.parentActions.classList.remove('hidden');
+      if (el.tasksListHint) el.tasksListHint.textContent = '管理今天的任务，可新增、编辑或删除。';
     }
 
     // 初始化日期筛选为今天

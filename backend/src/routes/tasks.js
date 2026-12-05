@@ -50,6 +50,10 @@ const createTaskValidation = [
     .optional()
     .isString()
     .withMessage('任务分类必须是字符串'),
+  body('daily_limit')
+    .optional()
+    .isInt({ min: 1, max: 20 })
+    .withMessage('每日完成次数必须在 1-20 之间'),
 ];
 
 /**
@@ -83,6 +87,10 @@ const updateTaskValidation = [
     .optional()
     .isBoolean()
     .withMessage('is_active 必须是布尔值'),
+  body('daily_limit')
+    .optional()
+    .isInt({ min: 1, max: 20 })
+    .withMessage('每日完成次数必须在 1-20 之间'),
 ];
 
 /**
@@ -90,6 +98,15 @@ const updateTaskValidation = [
  */
 const completeTaskValidation = [
   param('id').isInt({ min: 1 }).withMessage('任务 ID 必须为正整数'),
+];
+
+const reorderTasksValidation = [
+  body('ids')
+    .isArray({ min: 1, max: 500 })
+    .withMessage('任务顺序必须包含 1-500 个任务'),
+  body('ids.*')
+    .isInt({ min: 1 })
+    .withMessage('任务 ID 必须为正整数'),
 ];
 
 // ============ 路由定义 ============
@@ -105,6 +122,16 @@ router.post(
   createTaskValidation,
   validateRequest,
   taskController.createTask
+);
+
+// 儿童保存个人任务顺序（必须位于 /:id 之前）
+router.put(
+  '/reorder',
+  authenticate,
+  requireChild(),
+  reorderTasksValidation,
+  validateRequest,
+  taskController.reorderTasks
 );
 
 // 修改任务（仅家长）

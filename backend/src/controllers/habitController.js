@@ -5,7 +5,9 @@
 import { pool } from '../config/database.js';
 import { awardPoints } from '../services/pointService.js';
 import { logAudit } from '../services/auditService.js';
-import { notifyParents } from '../services/notificationService.js';
+import { notifyParents, runNotificationHook } from '../services/notificationService.js';
+import { cancelSourceReminders, createReviewReminder, runReminderHook } from '../services/reminderService.js';
+import { formatBusinessDate } from '../utils/businessDate.js';
 import {
   NotFoundError,
   ForbiddenError,
@@ -19,8 +21,7 @@ import {
  */
 const formatDateStr = (date) => {
   if (typeof date === 'string') return date.slice(0, 10);
-  const d = new Date(date);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return formatBusinessDate(date);
 };
 
 /**
@@ -39,8 +40,8 @@ const formatDateStr = (date) => {
 const calculateStreak = async (conn, childId, habitId) => {
   // 查询所有打卡日期，按日期降序
   const result = await conn.query(
-    `SELECT checkin_date FROM habit_checkins
-     WHERE habit_id = $1 AND child_id = $2
+    `SELECT DISTINCT checkin_date FROM habit_checkins
+     WHERE habit_id = $1 AND child_id = $2 AND status = 'approved'
      ORDER BY checkin_date DESC`,
     [habitId, childId]
   );
@@ -84,6 +85,43 @@ const calculateStreak = async (conn, childId, habitId) => {
   return streak;
 };
 
+export const unlockHabitBadges = async (conn, childId, habitId, currentStreak = null) => {
+  const streak = currentStreak ?? await calculateStreak(conn, childId, habitId);
+  const badgeResult = await conn.query(
+    `SELECT * FROM badges
+     WHERE requirement_type = 'habit_streak' AND requirement_value <= $1
+       AND (parent_id IS NULL
+            OR parent_id IN (SELECT parent_id FROM parent_children WHERE child_id = $2))
+     ORDER BY requirement_value, id`,
+    [streak, childId]
+  );
+
+  const newBadges = [];
+  let pointsEarned = 0;
+  let total = null;
+  for (const badge of badgeResult.rows) {
+    const inserted = await conn.query(
+      `INSERT INTO user_badges (child_id, badge_id)
+       VALUES ($1, $2)
+       ON CONFLICT (child_id, badge_id) DO NOTHING
+       RETURNING id`,
+      [childId, badge.id]
+    );
+    if (inserted.rows.length === 0) continue;
+
+    total = await awardPoints(childId, badge.points_reward, `解锁徽章: ${badge.name}`, conn, 'badge');
+    pointsEarned += badge.points_reward;
+    newBadges.push({
+      id: badge.id,
+      name: badge.name,
+      description: badge.description,
+      icon: badge.icon,
+      points_reward: badge.points_reward,
+    });
+  }
+  return { new_badges: newBadges, points_earned: pointsEarned, streak, total };
+};
+
 /**
  * GET /api/habits — 获取习惯列表
  *
@@ -107,9 +145,11 @@ export const getHabits = async (req, res, next) => {
       if (category) params.push(category);
       const habitsResult = await pool.query(
         `SELECT h.* FROM habits h
+         LEFT JOIN checkin_item_orders o
+           ON o.child_id = $1 AND o.item_type = 'habit' AND o.item_id = h.id
          INNER JOIN parent_children pc ON pc.parent_id = h.parent_id
          WHERE pc.child_id = $1 AND h.is_active = true${categoryFilter}
-         ORDER BY h.sort_order ASC, h.id ASC`,
+         ORDER BY COALESCE(o.sort_order, h.sort_order, 0) ASC, h.id ASC`,
         params
       );
       habits = habitsResult.rows;
@@ -144,13 +184,21 @@ export const getHabits = async (req, res, next) => {
         const checkinResult = await pool.query(
           `SELECT
              COALESCE(SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END), 0)::int AS approved_cnt,
-             COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0)::int AS pending_cnt
+             COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0)::int AS pending_cnt,
+             COALESCE(
+               JSON_AGG(
+                 JSON_BUILD_OBJECT('id', id, 'created_at', created_at)
+                 ORDER BY created_at DESC, id DESC
+               ) FILTER (WHERE status = 'pending'),
+               '[]'::json
+             ) AS pending_records
            FROM habit_checkins
            WHERE habit_id = $1 AND child_id = $2 AND checkin_date = $3`,
           [habit.id, childId, formatDateStr(new Date())]
         );
         const todayCount = parseInt(checkinResult.rows[0].approved_cnt, 10);
         const pendingCount = parseInt(checkinResult.rows[0].pending_cnt, 10);
+        const pendingRecords = checkinResult.rows[0].pending_records || [];
         const checkedToday = todayCount > 0;
 
         // 计算连续打卡天数
@@ -161,6 +209,7 @@ export const getHabits = async (req, res, next) => {
           checked_today: checkedToday,
           today_count: todayCount,
           pending_count: pendingCount,
+          pending_records: pendingRecords,
           daily_limit: habit.daily_limit ?? 3,
           points: habit.points ?? 10,
           streak,
@@ -194,7 +243,8 @@ export const getHabits = async (req, res, next) => {
         // 查询该儿童今日是否已打卡此习惯
         const checkinResult = await pool.query(
           `SELECT id FROM habit_checkins
-           WHERE habit_id = $1 AND child_id = $2 AND checkin_date = $3`,
+           WHERE habit_id = $1 AND child_id = $2 AND checkin_date = $3
+             AND status IN ('pending', 'approved')`,
           [habit.id, child.id, formatDateStr(new Date())]
         );
         const checkedToday = checkinResult.rows.length > 0;
@@ -232,11 +282,9 @@ export const getHabits = async (req, res, next) => {
  *   1. 查习惯是否存在
  *   2. 防重复：查今日是否已打卡
  *   3. 如已存在返回 400 "今日已打卡"
- *   4. 插入 habit_checkins 记录
- *   5. 计算该习惯的连续打卡天数
- *   6. 检查是否解锁新徽章（requirement_type='habit_streak'，比对 requirement_value）
- *   7. 如解锁，插入 user_badges（防重复），调用 pointService.awardPoints 发放徽章积分
- *   8. 全部在事务中执行，出错回滚
+ *   4. 插入 habit_checkins 记录并创建审核提醒
+ *   5. 审核通过后发放打卡积分并解锁连续打卡徽章
+ *   6. 全部在事务中执行，出错回滚
  */
 export const checkinHabit = async (req, res, next) => {
   const client = await pool.connect();
@@ -248,13 +296,18 @@ export const checkinHabit = async (req, res, next) => {
     }
 
     const childId = req.user.id;
+    const today = formatDateStr(new Date());
 
     await client.query('BEGIN');
 
     // 1. 查习惯是否存在（行锁防止并发修改）
     const habitResult = await client.query(
-      'SELECT id, name, points, daily_limit FROM habits WHERE id = $1 FOR UPDATE',
-      [habitId]
+      `SELECT h.id, h.name, h.points, h.daily_limit, h.is_active
+       FROM habits h
+       WHERE h.id = $1
+         AND h.parent_id IN (SELECT parent_id FROM parent_children WHERE child_id = $2)
+       FOR UPDATE OF h`,
+      [habitId, childId]
     );
 
     if (habitResult.rows.length === 0) {
@@ -262,12 +315,15 @@ export const checkinHabit = async (req, res, next) => {
     }
 
     const habit = habitResult.rows[0];
+    if (!habit.is_active) {
+      throw new ValidationError('该习惯已停用，无法打卡', 'HABIT_INACTIVE');
+    }
 
-    // 2. 查今日打卡次数（pending 也占额度，防止无限刷；rejected 不占可重打）
+    // 2. 查今日打卡次数（pending/approved 占额度；rejected/cancelled 不占，可重新打卡）
     const countResult = await client.query(
       `SELECT COUNT(*) AS cnt FROM habit_checkins
        WHERE habit_id = $1 AND child_id = $2 AND checkin_date = $3 AND status IN ('pending', 'approved')`,
-      [habitId, childId, formatDateStr(new Date())]
+      [habitId, childId, today]
     );
 
     const dailyLimit = habit.daily_limit ?? 3;
@@ -277,16 +333,25 @@ export const checkinHabit = async (req, res, next) => {
     }
 
     // 4. 插入打卡记录（pending，待家长审核；打卡积分在审核通过后发放）
-    await client.query(
+    const checkin = await client.query(
       `INSERT INTO habit_checkins (habit_id, child_id, checkin_date, status)
-       VALUES ($1, $2, $3, 'pending')`,
-      [habitId, childId, formatDateStr(new Date())]
+       VALUES ($1, $2, $3, 'pending')
+       RETURNING id`,
+      [habitId, childId, today]
     );
 
+    const child = await client.query('SELECT nickname FROM users WHERE id = $1', [childId]);
+    const childName = child.rows[0]?.nickname || '孩子';
+    await runReminderHook(client, () => createReviewReminder(client, {
+      childId,
+      kind: 'habit',
+      sourceId: checkin.rows[0].id,
+      childName,
+      sourceName: habit.name,
+    }));
+
     // 通知绑定家长：有习惯打卡待审核
-    try {
-      const child = await client.query('SELECT nickname FROM users WHERE id = $1', [childId]);
-      const childName = child.rows[0]?.nickname || '孩子';
+    await runNotificationHook(client, async () => {
       const habitPoints = habit.points ?? 10;
       await notifyParents(
         childId,
@@ -295,85 +360,21 @@ export const checkinHabit = async (req, res, next) => {
         null,
         client
       );
-    } catch (notifErr) {
-      // 通知失败不影响主流程
-      console.error('[notify] 习惯通知失败:', notifErr.message);
-    }
+    });
 
     const habitPoints = habit.points ?? 10;
 
-    // 5. 计算该习惯的连续打卡天数（此时今日记录已插入，streak 包含今天）
-    const streak = await calculateStreak(client, childId, habitId);
-
-    // 6. 检查是否解锁新徽章
-    // 查找所有 requirement_type='habit_streak' 且 requirement_value <= 当前连续天数的徽章
-    const badgeResult = await client.query(
-      `SELECT * FROM badges
-       WHERE requirement_type = 'habit_streak' AND requirement_value <= $1
-         AND (parent_id IS NULL
-              OR parent_id IN (SELECT parent_id FROM parent_children WHERE child_id = $2))`,
-      [streak, childId]
-    );
-
-    const newBadges = [];
-    let pointsEarned = 0;
-
-    for (const badge of badgeResult.rows) {
-      // 7. 防重复：先查是否已拥有该徽章
-      const ownedResult = await client.query(
-        `SELECT id FROM user_badges WHERE child_id = $1 AND badge_id = $2`,
-        [childId, badge.id]
-      );
-
-      if (ownedResult.rows.length > 0) {
-        // 已拥有，跳过
-        continue;
-      }
-
-      // 插入 user_badges 记录
-      await client.query(
-        `INSERT INTO user_badges (child_id, badge_id) VALUES ($1, $2)`,
-        [childId, badge.id]
-      );
-
-      // 发放徽章奖励积分（复用当前事务）
-      await awardPoints(
-        childId,
-        badge.points_reward,
-        `解锁徽章: ${badge.name}`,
-        client
-      );
-
-      pointsEarned += badge.points_reward;
-      newBadges.push({
-        id: badge.id,
-        name: badge.name,
-        description: badge.description,
-        icon: badge.icon,
-        points_reward: badge.points_reward,
-      });
-    }
-
-    // 查询当前总积分
-    const pointsResult = await client.query(
-      'SELECT points FROM users WHERE id = $1',
-      [childId]
-    );
-    const totalPoints = pointsResult.rows[0].points;
-
-    // 8. 提交事务
+    // 提交时只创建待审核记录；积分和徽章在家长审核通过后发放
     await client.query('COMMIT');
 
     return res.json({
       success: true,
       data: {
-        message:
-          newBadges.length > 0 ? '打卡成功，解锁了新徽章！' : `打卡成功，家长审核通过后 +${habitPoints} 积分`,
-        streak,
-        new_badges: newBadges,
-        points_earned: pointsEarned,
+        message: '打卡成功，等待家长审核',
+        record_id: checkin.rows[0].id,
+        new_badges: [],
+        points_earned: 0,
         habit_points: habitPoints,
-        total_points: totalPoints,
       },
     });
   } catch (err) {
@@ -453,6 +454,7 @@ export const getStatistics = async (req, res, next) => {
          ) AS d
          LEFT JOIN habit_checkins hc
            ON hc.checkin_date = d::date AND hc.child_id = $1
+             AND hc.status IN ('pending', 'approved')
          GROUP BY d
          ORDER BY d ASC`,
         [childId, formatDateStr(new Date())]
@@ -471,6 +473,7 @@ export const getStatistics = async (req, res, next) => {
          ) AS d
          LEFT JOIN habit_checkins hc
            ON hc.checkin_date = d::date AND hc.child_id = $1
+             AND hc.status IN ('pending', 'approved')
          GROUP BY week_start, week_end
          ORDER BY week_start ASC`,
         [childId, formatDateStr(new Date())]
@@ -494,7 +497,8 @@ export const getStatistics = async (req, res, next) => {
       // 总打卡天数
       const totalResult = await pool.query(
         `SELECT COUNT(*) AS total FROM habit_checkins
-         WHERE habit_id = $1 AND child_id = $2`,
+         WHERE habit_id = $1 AND child_id = $2
+           AND status IN ('pending', 'approved')`,
         [habit.id, childId]
       );
 
@@ -624,6 +628,47 @@ export const deleteHabit = async (req, res, next) => {
   }
 };
 
+export const reorderHabits = async (req, res, next) => {
+  const client = await pool.connect();
+
+  try {
+    const childId = req.user.id;
+    const ids = Array.isArray(req.body.ids) ? req.body.ids.map((id) => Number(id)) : [];
+    if (ids.length === 0 || ids.length > 500 || ids.some((id) => !Number.isInteger(id) || id <= 0) || new Set(ids).size !== ids.length) {
+      throw new ValidationError('习惯顺序格式无效', 'INVALID_HABIT_ORDER');
+    }
+
+    await client.query('BEGIN');
+    const visible = await client.query(
+      `SELECT h.id FROM habits h
+       WHERE h.id = ANY($1::int[])
+         AND h.is_active = true
+         AND h.parent_id IN (SELECT parent_id FROM parent_children WHERE child_id = $2)`,
+      [ids, childId]
+    );
+    if (visible.rowCount !== ids.length) {
+      throw new ValidationError('习惯列表已变化，请刷新后重试', 'HABIT_ORDER_STALE');
+    }
+
+    await client.query(
+      `INSERT INTO checkin_item_orders (child_id, item_type, item_id, sort_order, updated_at)
+       SELECT $1, 'habit', item_id, position - 1, NOW()
+       FROM unnest($2::int[]) WITH ORDINALITY AS ordered(item_id, position)
+       ON CONFLICT (child_id, item_type, item_id)
+       DO UPDATE SET sort_order = EXCLUDED.sort_order, updated_at = NOW()`,
+      [childId, ids]
+    );
+
+    await client.query('COMMIT');
+    return res.json({ success: true, data: { updated: ids.length } });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+};
+
 export default {
   getHabits,
   checkinHabit,
@@ -631,4 +676,5 @@ export default {
   createHabit,
   updateHabit,
   deleteHabit,
+  reorderHabits,
 };

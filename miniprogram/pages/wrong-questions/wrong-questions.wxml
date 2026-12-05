@@ -17,7 +17,7 @@
       <view class="chip {{subjectId === 0 ? 'active' : ''}}" bindtap="pickSubject" data-id="0">全部</view>
       <view class="chip {{subjectId === item.id ? 'active' : ''}}" wx:for="{{subjects}}" wx:key="id" bindtap="pickSubject" data-id="{{item.id}}">{{item.name}}</view>
     </view>
-    <view wx:if="{{isChild}}" class="muted small" bindtap="toggleMastered">
+    <view wx:if="{{isChild}}" class="filter-toggle" hover-class="tap-active" aria-role="button" bindtap="toggleMastered">
       {{showMastered ? '▼ 当前：已掌握的题（点此只看未掌握）' : '▼ 当前：未掌握的题（点此看已掌握）'}}
     </view>
   </view>
@@ -30,7 +30,7 @@
   <!-- 错题列表 -->
   <view class="card" wx:if="{{items.length}}">
     <view class="wq-item" wx:for="{{items}}" wx:key="id">
-      <view class="row" bindtap="toggleItem" data-id="{{item.id}}">
+      <view class="row" hover-class="tap-active" aria-role="button" bindtap="toggleItem" data-id="{{item.id}}">
         <view class="item-icon">{{item.subjectIcon}}</view>
         <view class="item-main">
           <view class="item-title">{{item.questionText}}</view>
@@ -44,7 +44,7 @@
       </view>
 
       <!-- 展开详情 -->
-      <view wx:if="{{expandedId === item.id}}" class="wq-detail">
+      <view wx:if="{{expandedId === item.id}}" class="wq-detail" aria-role="region" aria-label="{{isChild ? '错题订正' : '错题答案'}}">
         <!-- 家长视角：直接看答案 -->
         <block wx:if="{{!isChild}}">
           <view class="wq-answer">答案：<text class="green bold">{{item.question_answer}}</text></view>
@@ -72,6 +72,8 @@
                 wx:for-item="opt"
                 wx:key="label"
                 class="option {{reviewState[item.id].selected === opt.label ? 'opt-sel' : ''}}"
+                hover-class="tap-active"
+                aria-role="button"
                 bindtap="pickOption"
                 data-id="{{item.id}}"
                 data-label="{{opt.label}}"
@@ -81,8 +83,8 @@
               </view>
             </view>
             <view wx:if="{{item.question_type === 'true_false'}}" class="tf-row">
-              <view class="tf-btn {{reviewState[item.id].tfAnswer === 'true' ? 'tf-sel' : ''}}" bindtap="pickTf" data-id="{{item.id}}" data-v="true">对 ✓</view>
-              <view class="tf-btn {{reviewState[item.id].tfAnswer === 'false' ? 'tf-sel' : ''}}" bindtap="pickTf" data-id="{{item.id}}" data-v="false">错 ✗</view>
+              <view class="tf-btn {{reviewState[item.id].tfAnswer === 'true' ? 'tf-sel' : ''}}" hover-class="tap-active" aria-role="button" bindtap="pickTf" data-id="{{item.id}}" data-v="true">对 ✓</view>
+              <view class="tf-btn {{reviewState[item.id].tfAnswer === 'false' ? 'tf-sel' : ''}}" hover-class="tap-active" aria-role="button" bindtap="pickTf" data-id="{{item.id}}" data-v="false">错 ✗</view>
             </view>
             <input
               wx:if="{{item.question_type === 'fill_blank'}}"

@@ -31,7 +31,7 @@
       window.location.href = 'daily-practice.html';
       return;
     }
-    renderNav();
+    renderNav({ container: '#nav-container' });
     bindEvents();
     loadTopics();
     loadQuestions();
@@ -72,7 +72,8 @@
 
   async function loadQuestions() {
     const grid = $('#questionGrid');
-    grid.innerHTML = '<div class="qm-empty">加载中...</div>';
+    grid.setAttribute('aria-busy', 'true');
+    ui.showEmpty(grid, '正在加载题目…');
     try {
       const params = {};
       const subject = $('#filterSubject').value;
@@ -88,9 +89,11 @@
       const res = await api.get('/questions', params);
       const data = res.data || res;
       questions = data.questions || (Array.isArray(data) ? data : []);
+      grid.setAttribute('aria-busy', 'false');
       renderQuestions();
     } catch (error) {
-      grid.innerHTML = `<div class="qm-empty">${escapeHtml(error.message || '加载失败')}</div>`;
+      grid.setAttribute('aria-busy', 'false');
+      ui.showError(grid, error.message || '题目加载失败', loadQuestions);
     }
   }
 
@@ -100,7 +103,7 @@
   function renderQuestions() {
     const grid = $('#questionGrid');
     if (!questions.length) {
-      grid.innerHTML = '<div class="qm-empty">没有符合条件的题目，点右上角「➕ 添加题目」开始创建</div>';
+      ui.showEmpty(grid, '没有符合条件的题目，可添加一道新题目。', '添加题目', showAddModal);
       return;
     }
     grid.innerHTML = questions.map((q) => {
@@ -129,14 +132,14 @@
             <span class="qm-diff diff-${q.difficulty}">${diffText}</span>
             <span class="qm-subject">${escapeHtml(subjectName)}</span>
             <span class="qm-grade">${q.grade_level} 年级</span>
-            <span style="margin-left:auto;color:#FF9800;font-weight:700;">⭐ ${q.points}</span>
+            <span class="qm-points">${q.points} 分</span>
           </div>
           <div class="qm-question">${escapeHtml(questionText)}</div>
           ${optionsHtml}
           <div class="qm-answer">答案：${escapeHtml(answerText)}</div>
           ${q.explanation ? `<div class="qm-explanation">解析：${escapeHtml(q.explanation)}</div>` : ''}
           <div class="qm-actions">
-            <button class="btn-mini-danger" data-action="del" data-id="${q.id}">删除</button>
+            <button class="btn-danger" type="button" data-action="del" data-id="${q.id}">删除</button>
           </div>
         </div>
       `;
@@ -151,23 +154,21 @@
    * 家长删除题目
    */
   async function deleteQuestion(questionId) {
-    const confirmed = await new Promise((resolve) => {
-      showModal({
-        title: '删除题目',
-        content: '<p style="text-align:center;">确定删除这道题吗？删除后孩子练题不会再抽到。</p>',
-        confirmText: '删除',
-        onConfirm: () => resolve(true),
-        onCancel: () => resolve(false),
-      });
+    ui.showModal({
+      title: '删除题目',
+      content: '<p>确定删除这道题吗？删除后孩子练题不会再抽到。</p>',
+      confirmText: '确认删除',
+      danger: true,
+      onConfirm: async () => {
+        try {
+          await api.del(`/questions/${questionId}`);
+          ui.showToast('题目已删除', 'success');
+          await loadQuestions();
+        } catch (error) {
+          ui.showToast(error.message || '删除失败', 'error');
+        }
+      },
     });
-    if (!confirmed) return;
-    try {
-      await api.del(`/questions/${questionId}`);
-      showToast('题目已删除', 'success');
-      loadQuestions();
-    } catch (error) {
-      showToast(error.message || '删除失败', 'error');
-    }
   }
 
   // 暴露渲染函数供弹窗类型切换使用
@@ -178,88 +179,37 @@
    */
   function showAddModal() {
     const formHtml = `
-      <div style="display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow-y:auto;padding-right:4px;">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <div>
-            <label style="font-size:13px;color:#666;">科目 <span style="color:#E53935;">*</span></label>
-            <select class="input-field" id="qSubject">
-              <option value="1">数学</option>
-              <option value="2">语文</option>
-              <option value="3">英语</option>
-              <option value="4">科学</option>
-              <option value="5">常识</option>
-            </select>
-          </div>
-          <div>
-            <label style="font-size:13px;color:#666;">年级 <span style="color:#E53935;">*</span></label>
-            <select class="input-field" id="qGrade">
-              <option value="1">一年级</option>
-              <option value="2" selected>二年级</option>
-              <option value="3">三年级</option>
-              <option value="4">四年级</option>
-              <option value="5">五年级</option>
-              <option value="6">六年级</option>
-            </select>
-          </div>
+      <div class="qm-modal-scroll">
+        <div class="qm-modal-grid">
+          <div class="qm-modal-field"><label for="qSubject">科目</label><select class="input-field" id="qSubject">
+            <option value="1">数学</option><option value="2">语文</option><option value="3">英语</option><option value="4">科学</option><option value="5">常识</option>
+          </select></div>
+          <div class="qm-modal-field"><label for="qGrade">年级</label><select class="input-field" id="qGrade">
+            <option value="1">一年级</option><option value="2" selected>二年级</option><option value="3">三年级</option><option value="4">四年级</option><option value="5">五年级</option><option value="6">六年级</option>
+          </select></div>
+          <div class="qm-modal-field"><label for="qDifficulty">难度</label><select class="input-field" id="qDifficulty"><option value="basic">基础（10分）</option><option value="challenge">挑战（20分）</option></select></div>
+          <div class="qm-modal-field"><label for="qType">题型</label><select class="input-field" id="qType"><option value="single_choice">单选题</option><option value="true_false">判断题</option><option value="fill_blank">填空题</option></select></div>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <div>
-            <label style="font-size:13px;color:#666;">难度 <span style="color:#E53935;">*</span></label>
-            <select class="input-field" id="qDifficulty">
-              <option value="basic">基础（10分）</option>
-              <option value="challenge">挑战（20分）</option>
-            </select>
-          </div>
-          <div>
-            <label style="font-size:13px;color:#666;">题型 <span style="color:#E53935;">*</span></label>
-            <select class="input-field" id="qType" onchange="window.QM.onTypeChange()">
-              <option value="single_choice">单选题</option>
-              <option value="true_false">判断题</option>
-              <option value="fill_blank">填空题</option>
-            </select>
-          </div>
-        </div>
-        <div>
-          <label style="font-size:13px;color:#666;">题干 <span style="color:#E53935;">*</span></label>
-          <textarea class="input-field" id="qQuestion" rows="2" maxlength="500" placeholder="输入题目内容，如：2 + 3 = ?"></textarea>
-        </div>
+        <div class="qm-modal-field"><label for="qQuestion">题干</label><textarea class="input-field" id="qQuestion" rows="2" maxlength="500" placeholder="输入题目内容，如：2 + 3 = ?" required></textarea></div>
         <div id="qOptionsWrap">
-          <label style="font-size:13px;color:#666;">选项 <span style="color:#E53935;">*</span></label>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
-            <input type="text" class="input-field q-option" placeholder="选项 A">
-            <input type="text" class="input-field q-option" placeholder="选项 B">
-            <input type="text" class="input-field q-option" placeholder="选项 C">
-            <input type="text" class="input-field q-option" placeholder="选项 D">
+          <span class="qm-option-label">选项</span>
+          <div class="qm-options-inputs">
+            <label class="qm-modal-field"><span class="field-help">选项 A</span><input type="text" class="input-field q-option" id="qOptionA" placeholder="选项 A"></label>
+            <label class="qm-modal-field"><span class="field-help">选项 B</span><input type="text" class="input-field q-option" id="qOptionB" placeholder="选项 B"></label>
+            <label class="qm-modal-field"><span class="field-help">选项 C</span><input type="text" class="input-field q-option" id="qOptionC" placeholder="选项 C"></label>
+            <label class="qm-modal-field"><span class="field-help">选项 D</span><input type="text" class="input-field q-option" id="qOptionD" placeholder="选项 D"></label>
           </div>
         </div>
-        <div id="qAnswerWrap">
-          <label style="font-size:13px;color:#666;">正确答案 <span style="color:#E53935;">*</span></label>
-          <select class="input-field" id="qAnswerSingle" style="margin-top:4px;display:block;">
-            <option value="">请选择</option>
-            <option value="A">A</option>
-            <option value="B">B</option>
-            <option value="C">C</option>
-            <option value="D">D</option>
-          </select>
-          <select class="input-field" id="qAnswerTf" style="margin-top:4px;display:none;">
-            <option value="true">正确</option>
-            <option value="false">错误</option>
-          </select>
-          <input type="text" class="input-field" id="qAnswerFill" style="margin-top:4px;display:none;" placeholder="输入正确答案，如：7">
+        <div id="qAnswerWrap" class="qm-modal-field">
+          <label for="qAnswerSingle">正确答案</label>
+          <select class="input-field qm-answer-field" id="qAnswerSingle"><option value="">请选择</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option></select>
+          <select class="input-field qm-answer-field" id="qAnswerTf" aria-label="正确答案" hidden><option value="true">正确</option><option value="false">错误</option></select>
+          <input type="text" class="input-field qm-answer-field" id="qAnswerFill" aria-label="正确答案" placeholder="输入正确答案，如：7" hidden>
         </div>
-        <div>
-          <label style="font-size:13px;color:#666;">解析（选填）</label>
-          <textarea class="input-field" id="qExplanation" rows="2" maxlength="1000" placeholder="为什么是这个答案？"></textarea>
-        </div>
-      </div>
-    `;
-    showModal({
-      title: '添加题目',
-      content: formHtml,
-      confirmText: '保存题目',
-      onConfirm: submitQuestion,
-    });
-    window.QM.onTypeChange = onTypeChange;
+        <div class="qm-modal-field"><label for="qExplanation">解析（选填）</label><textarea class="input-field" id="qExplanation" rows="2" maxlength="1000" placeholder="为什么是这个答案？"></textarea></div>
+      </div>`;
+    ui.showModal({ title: '添加题目', content: formHtml, confirmText: '保存题目', onConfirm: submitQuestion });
+    $('#qType').addEventListener('change', onTypeChange);
     onTypeChange();
   }
 
@@ -268,10 +218,10 @@
    */
   function onTypeChange() {
     const type = $('#qType').value;
-    $('#qOptionsWrap').style.display = type === 'single_choice' ? 'block' : 'none';
-    $('#qAnswerSingle').style.display = type === 'single_choice' ? 'block' : 'none';
-    $('#qAnswerTf').style.display = type === 'true_false' ? 'block' : 'none';
-    $('#qAnswerFill').style.display = type === 'fill_blank' ? 'block' : 'none';
+    $('#qOptionsWrap').hidden = type !== 'single_choice';
+    $('#qAnswerSingle').hidden = type !== 'single_choice';
+    $('#qAnswerTf').hidden = type !== 'true_false';
+    $('#qAnswerFill').hidden = type !== 'fill_blank';
   }
 
   /**
@@ -279,26 +229,18 @@
    */
   function showImportModal() {
     const formHtml = `
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <div style="font-size:13px;color:#666;line-height:1.6;background:#F5F5F5;padding:10px;border-radius:8px;">
+      <div class="qm-modal-scroll">
+        <div class="qm-csv-help">
           <strong>CSV 格式</strong>（每行一题，表头可省略）：
-          <code style="display:block;margin-top:6px;font-size:12px;color:#333;">
-科目,年级,难度,题型,题干,选项A,选项B,选项C,选项D,答案,解析<br>
-数学,2,basic,single_choice,"3+5=?",7,8,9,10,B,"凑十法"<br>
-语文,1,basic,true_false,"春天会下雪",错误,"常识题"<br>
-数学,2,challenge,fill_blank,"12-7=___",,,,,"5","退位减法"
-          </code>
-          <div style="margin-top:6px;font-size:12px;color:#888;">
-            科目：数学/语文/英语/科学/常识 · 年级：1-6 · 难度：basic/挑战<br>
-            题型：single_choice(单选)/true_false(判断)/fill_blank(填空)<br>
-            单选答案填 A/B/C/D；判断填 正确/错误；填空填 答案文本<br>
-            不填的选项列留空；逗号请用英文逗号
-          </div>
+          <code>科目,年级,难度,题型,题干,选项A,选项B,选项C,选项D,答案,解析
+数学,2,basic,single_choice,"3+5=?",7,8,9,10,B,"凑十法"
+语文,1,basic,true_false,"春天会下雪",错误,"常识题"
+数学,2,challenge,fill_blank,"12-7=___",,,,,"5","退位减法"</code>
+          <p>科目：数学/语文/英语/科学/常识 · 年级：1-6 · 难度：basic/挑战<br>题型：single_choice（单选）/true_false（判断）/fill_blank（填空）<br>单选答案填 A/B/C/D；判断填正确/错误；填空填答案文本。不填的选项列留空。</p>
         </div>
-        <textarea class="input-field" id="csvText" rows="10" style="font-size:12px;font-family:monospace;" placeholder="粘贴 CSV 内容..."></textarea>
-        <div id="csvPreview" style="font-size:12px;color:#666;"></div>
-      </div>
-    `;
+        <label class="qm-modal-field" for="csvText">CSV 内容<textarea class="input-field qm-csv-text" id="csvText" rows="10" placeholder="粘贴 CSV 内容..."></textarea></label>
+        <div id="csvPreview" class="qm-csv-preview" role="status" aria-live="polite"></div>
+      </div>`;
     showModal({
       title: '📥 导入题目 (CSV)',
       content: formHtml,

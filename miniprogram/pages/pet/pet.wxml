@@ -164,15 +164,15 @@
         <button class="btn" style="width:100%" bindtap="newReward">＋ 新增奖励</button>
       </view>
       <view class="card" wx:if="{{rewards.length}}">
-        <view class="item" wx:for="{{rewards}}" wx:key="id">
+        <view class="item item-manage" wx:for="{{rewards}}" wx:key="id">
           <view class="item-icon">{{item.icon}}</view>
           <view class="item-main">
             <view class="item-title">{{item.title}} <text class="muted small" wx:if="{{!item.is_active}}">（已停用）</text></view>
             <view class="item-sub">{{item.points}} 分 <text wx:if="{{item.description}}">· {{item.description}}</text></view>
           </view>
-          <view class="row" style="gap:10rpx">
-            <view class="mini-btn" bindtap="editReward" data-id="{{item.id}}">编辑</view>
-            <view class="mini-btn danger" bindtap="deleteReward" data-id="{{item.id}}">删</view>
+          <view class="ops-grid manage-ops">
+            <button class="mini-btn" hover-class="tap-active" bindtap="editReward" data-id="{{item.id}}">编辑</button>
+            <button class="mini-btn danger" hover-class="tap-active" bindtap="deleteReward" data-id="{{item.id}}">删除</button>
           </view>
         </view>
       </view>

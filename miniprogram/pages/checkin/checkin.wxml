@@ -1,4 +1,4 @@
-<view class="page-body" wx:if="{{ready}}">
+<view class="page-body checkin-page" wx:if="{{ready}}">
   <!-- ==================== 儿童端 ==================== -->
   <block wx:if="{{isChild}}">
     <view class="segment">
@@ -14,6 +14,12 @@
           <view class="item-main">
             <view class="item-title">{{item.title}}</view>
             <view class="item-sub">{{item.schedText}} · 今日 {{item.doneCount}}/{{item.limit}} <text wx:if="{{item.pendingN}}">· {{item.pendingN}} 条待审核</text></view>
+            <view class="pending-records" wx:if="{{item.pendingRecords.length}}">
+              <view class="pending-record" wx:for="{{item.pendingRecords}}" wx:key="id">
+                <text>提交于 {{item.timeText}}</text>
+                <button class="mini-btn danger" bindtap="cancelSubmission" data-kind="task" data-id="{{item.id}}">撤销</button>
+              </view>
+            </view>
           </view>
           <view class="col-right">
             <view class="points-badge">+{{item.points}}</view>
@@ -37,18 +43,24 @@
       <view class="card" wx:if="{{habits.length}}">
         <view class="row-between" style="margin-bottom:8rpx">
           <view class="card-title" style="margin:0">我的习惯</view>
-          <view class="muted small" bindtap="toggleStats">{{showStats ? '收起统计 ▴' : '本周统计 ▾'}}</view>
+          <view class="text-action" hover-class="tap-active" aria-role="button" bindtap="toggleStats">{{showStats ? '收起统计 ▴' : '本周统计 ▾'}}</view>
         </view>
         <view class="item" wx:for="{{habits}}" wx:key="id">
           <view class="item-icon">{{item.icon || item.catIcon}}</view>
           <view class="item-main">
             <view class="item-title">{{item.name}} <text class="streak" wx:if="{{item.streak}}">🔥{{item.streak}}</text></view>
             <view class="item-sub">今日 {{item.today_count || 0}}/{{item.limit}} <text wx:if="{{item.pendingN}}">· {{item.pendingN}} 条待审核</text></view>
+            <view class="pending-records" wx:if="{{item.pendingRecords.length}}">
+              <view class="pending-record" wx:for="{{item.pendingRecords}}" wx:key="id">
+                <text>提交于 {{item.timeText}}</text>
+                <button class="mini-btn danger" bindtap="cancelSubmission" data-kind="habit" data-id="{{item.id}}">撤销</button>
+              </view>
+            </view>
           </view>
           <view class="col-right">
             <view class="points-badge">+{{item.points}}</view>
             <button
-              wx:if="{{!item.checked_today && !item.full}}"
+              wx:if="{{!item.full}}"
               class="btn btn-sm btn-green"
               bindtap="checkinHabit"
               data-id="{{item.id}}"
@@ -93,22 +105,25 @@
       <view class="card" wx:if="{{reviews.length}}">
         <!-- 批量操作栏（仅待审核模式） -->
         <view class="batch-bar" wx:if="{{reviewStatus === 'pending'}}">
-          <view class="check-circle {{allChecked ? 'checked' : ''}}" bindtap="onCheckAll">✓</view>
+          <view class="check-circle {{allChecked ? 'checked' : ''}}" hover-class="tap-active" aria-role="checkbox" aria-checked="{{allChecked}}" bindtap="onCheckAll">✓</view>
           <text class="small muted">全选</text>
           <text class="small pri" wx:if="{{checkedCount > 0}}">已选 {{checkedCount}}</text>
           <view class="grow"></view>
           <button class="btn btn-sm btn-danger" disabled="{{!checkedCount}}" bindtap="batchReview" data-action="reject">批量拒绝</button>
-          <button class="btn btn-sm btn-green" style="margin-left:14rpx" disabled="{{!checkedCount}}" bindtap="batchReview" data-action="approve">批量通过</button>
+          <button class="btn btn-sm btn-green" disabled="{{!checkedCount}}" bindtap="batchReview" data-action="approve">批量通过</button>
         </view>
         <view class="review-item" wx:for="{{reviews}}" wx:key="id">
           <view class="row">
             <view
               wx:if="{{item.status === 'pending' && reviewStatus === 'pending'}}"
               class="check-circle {{item.checked ? 'checked' : ''}}"
+              hover-class="tap-active"
+              aria-role="checkbox"
+              aria-checked="{{item.checked}}"
               catchtap="onCheckReview"
               data-id="{{item.id}}"
             >✓</view>
-            <view class="item-icon" style="margin-left:{{reviewStatus === 'pending' ? '0' : '0'}}">{{item.icon}}</view>
+            <view class="item-icon">{{item.icon}}</view>
             <view class="item-main">
               <view class="item-title">{{item.name}}</view>
               <view class="item-sub">{{item.child_name}} · {{item.dateText}} · {{item.timeText}}</view>
@@ -116,7 +131,7 @@
             </view>
             <view style="text-align:right">
               <view class="points-badge">+{{item.pointsText}}</view>
-              <view class="tag tag-{{item.status}}" style="margin-top:8rpx">{{item.status === 'pending' ? '待审核' : item.status === 'approved' ? '已通过' : '已拒绝'}}</view>
+              <view class="tag tag-{{item.status}}" style="margin-top:8rpx">{{item.status === 'pending' ? '待审核' : item.status === 'approved' ? '已通过' : item.status === 'rejected' ? '已拒绝' : '已撤销'}}</view>
             </view>
           </view>
           <view class="review-actions">
@@ -135,11 +150,11 @@
 
     <!-- 任务管理 -->
     <block wx:if="{{pseg === 'taskMgmt'}}">
-      <view style="margin:0 24rpx 20rpx">
-        <button class="btn" style="width:100%" bindtap="newTask">＋ 布置新任务</button>
+      <view style="margin:0 20rpx 12rpx">
+        <button class="btn btn-sm" style="width:100%" bindtap="newTask">＋ 布置新任务</button>
       </view>
       <view class="card" wx:if="{{parentTasks.length}}">
-        <view class="item" wx:for="{{parentTasks}}" wx:key="id">
+        <view class="item item-manage" wx:for="{{parentTasks}}" wx:key="id">
           <view class="item-icon">{{item.catIcon}}</view>
           <view class="item-main">
             <view class="item-title">{{item.title}} <text class="muted small" wx:if="{{!item.is_active}}">（已停用）</text></view>
@@ -147,12 +162,10 @@
               {{item.repeat_type === 'daily' ? '每日' : item.schedText ? '指定 ' + item.schedText : '单次'}} · {{item.points}}分 · 限{{item.daily_limit}}次/天 · 今日完成 {{item.doneCount}}
             </view>
           </view>
-          <view class="col-right">
-            <view class="row" style="gap:10rpx">
-              <view class="mini-btn" bindtap="editTask" data-id="{{item.id}}">编辑</view>
-              <view class="mini-btn" bindtap="toggleTaskActive" data-id="{{item.id}}" data-active="{{item.is_active}}">{{item.is_active ? '停用' : '启用'}}</view>
-              <view class="mini-btn danger" bindtap="deleteTask" data-id="{{item.id}}">删</view>
-            </view>
+          <view class="ops-grid manage-ops">
+            <button class="mini-btn" hover-class="tap-active" bindtap="editTask" data-id="{{item.id}}">编辑</button>
+            <button class="mini-btn" hover-class="tap-active" bindtap="toggleTaskActive" data-id="{{item.id}}" data-active="{{item.is_active}}">{{item.is_active ? '停用' : '启用'}}</button>
+            <button class="mini-btn danger" hover-class="tap-active" bindtap="deleteTask" data-id="{{item.id}}">删除</button>
           </view>
         </view>
       </view>
@@ -163,19 +176,19 @@
 
     <!-- 习惯管理 -->
     <block wx:if="{{pseg === 'habitMgmt'}}">
-      <view style="margin:0 24rpx 20rpx">
-        <button class="btn" style="width:100%" bindtap="newHabit">＋ 创建新习惯</button>
+      <view style="margin:0 20rpx 12rpx">
+        <button class="btn btn-sm" style="width:100%" bindtap="newHabit">＋ 创建新习惯</button>
       </view>
       <view class="card" wx:if="{{parentHabits.length}}">
-        <view class="item" wx:for="{{parentHabits}}" wx:key="id">
+        <view class="item item-manage" wx:for="{{parentHabits}}" wx:key="id">
           <view class="item-icon">{{item.icon || item.catIcon}}</view>
           <view class="item-main">
             <view class="item-title">{{item.name}} <text class="muted small">{{item.catName}} · {{item.points}}分 · 限{{item.daily_limit}}次/天</text></view>
             <view class="item-sub">{{item.childText || '暂无孩子数据'}}</view>
           </view>
-          <view class="row" style="gap:10rpx">
-            <view class="mini-btn" bindtap="editHabit" data-id="{{item.id}}">编辑</view>
-            <view class="mini-btn danger" bindtap="deleteHabit" data-id="{{item.id}}">删</view>
+          <view class="ops-grid manage-ops">
+            <button class="mini-btn" hover-class="tap-active" bindtap="editHabit" data-id="{{item.id}}">编辑</button>
+            <button class="mini-btn danger" hover-class="tap-active" bindtap="deleteHabit" data-id="{{item.id}}">删除</button>
           </view>
         </view>
       </view>
@@ -183,17 +196,17 @@
 
     <!-- 徽章管理 -->
     <block wx:if="{{pseg === 'badges'}}">
-      <view style="margin:0 24rpx 20rpx">
-        <button class="btn" style="width:100%" bindtap="newBadge">＋ 创建徽章</button>
+      <view style="margin:0 20rpx 12rpx">
+        <button class="btn btn-sm" style="width:100%" bindtap="newBadge">＋ 创建徽章</button>
       </view>
       <view class="card" wx:if="{{badges.length}}">
-        <view class="item" wx:for="{{badges}}" wx:key="id">
+        <view class="item item-manage" wx:for="{{badges}}" wx:key="id">
           <view class="item-icon">{{item.icon}}</view>
           <view class="item-main">
             <view class="item-title">{{item.name}} <text class="muted small" wx:if="{{item.custom}}">自定义</text></view>
             <view class="item-sub">{{item.reqName}} ≥ {{item.requirement_value}} · 奖励 {{item.points_reward}} 分</view>
           </view>
-          <view class="mini-btn danger" bindtap="deleteBadge" data-id="{{item.id}}">删</view>
+          <button class="mini-btn danger" hover-class="tap-active" bindtap="deleteBadge" data-id="{{item.id}}">删除</button>
         </view>
       </view>
     </block>

@@ -23,6 +23,7 @@ import auditLogRouter from './routes/auditLogs.js';
 import pointRouter from './routes/points.js';
 import badgeRouter from './routes/badges.js';
 import notificationRouter from './routes/notifications.js';
+import reminderRouter from './routes/reminders.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 // 获取当前模块的文件路径（ES 模块中没有 __dirname）
@@ -143,6 +144,9 @@ app.use('/api/badges', badgeRouter);
 
 // 通知路由（家长端：审核提醒）
 app.use('/api/notifications', notificationRouter);
+
+// 小爱音箱提醒路由（家长管理提醒规则和投递记录）
+app.use('/api/reminders', reminderRouter);
 
 // 学习记录路由（孩子答题记录）
 // app.use('/api/records', recordRouter);

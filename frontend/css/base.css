@@ -15,36 +15,78 @@
   --color-bg-green: #E8F8E8;       /* 浅绿背景 */
 
   /* 主色调 */
-  --color-primary-blue: #5DC7F5;   /* 主蓝 */
-  --color-primary-green: #7DDBA8;  /* 主绿 */
+  --color-primary-blue: #1677B8;    /* 主蓝：白字对比度 4.81:1 */
+  --color-primary-green: #23845A;   /* 主绿：白字对比度 4.65:1 */
 
   /* 强调色 */
-  --color-accent-orange: #FF8A65;  /* 橙色 */
-  --color-accent-yellow: #FFD54F;  /* 黄色 */
-  --color-accent-red: #FF6B6B;     /* 红色 */
+  --color-accent-orange: #B84A16;   /* 橙色 */
+  --color-accent-yellow: #FFD54F;   /* 黄色 */
+  --color-accent-red: #C93636;      /* 红色 */
 
   /* 文字色 */
   --color-text-dark: #37474F;      /* 深色文字 */
-  --color-text-light: #78909C;     /* 浅色文字 */
+  --color-text-light: #5E6E78;     /* 次要文字 */
 
   /* 其他 */
-  --color-purple: #B39DDB;         /* 紫色 */
+  --color-purple: #6D4AA0;         /* 紫色 */
   --color-white: #FFFFFF;          /* 白色 */
+
+  /* 语义颜色 */
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F5F8FA;
+  --color-page: #FFF9F0;
+  --color-border: #D9E2E8;
+  --color-border-strong: #AABAC5;
+  --color-focus: #0F639C;
+
+  /* 间距 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* 字号与行高 */
+  --font-xs: 12px;
+  --font-sm: 14px;
+  --font-md: 16px;
+  --font-lg: 18px;
+  --font-xl: 22px;
+  --font-2xl: 28px;
+  --leading-tight: 1.3;
+  --leading-normal: 1.6;
 
   /* 圆角 */
   --radius-card: 16px;             /* 卡片圆角 */
   --radius-button: 12px;           /* 按钮圆角 */
   --radius-small: 8px;             /* 小圆角 */
+  --radius-control: 10px;
+  --radius-pill: 999px;
 
   /* 阴影 */
   --shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.08);    /* 柔和阴影 */
   --shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.12);  /* 悬停阴影 */
+  --shadow-overlay: 0 16px 40px rgba(24, 45, 60, 0.18);
 
   /* 过渡 */
-  --transition: all 0.3s ease;     /* 通用过渡 */
+  --transition: all 0.2s ease;
+  --duration-fast: 0.15s;
+  --duration-normal: 0.2s;
 
-  /* 触控目标最小尺寸 */
-  --min-touch: 44px;               /* 最小可点击高度 */
+  /* 控件尺寸与触控目标 */
+  --min-touch: 44px;
+  --control-height-sm: 44px;
+  --control-height-md: 48px;
+  --control-height-lg: 56px;
+
+  /* 层级 */
+  --z-nav: 1000;
+  --z-nav-panel: 1100;
+  --z-modal: 2000;
+  --z-toast: 3000;
+  --z-loading: 4000;
 }
 
 /* ---------- 全局重置 ---------- */
@@ -54,6 +96,10 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 html {
@@ -125,11 +171,72 @@ select {
 
 /* 卡片：圆角 + 阴影 */
 .card {
-  background-color: var(--color-white);
+  background-color: var(--color-surface);
+  border: 1px solid rgba(217, 226, 232, 0.7);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-soft);
-  padding: 20px;
+  padding: var(--space-5);
   transition: var(--transition);
+}
+
+.ui-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-5);
+}
+
+.ui-page-title {
+  font-size: var(--font-xl);
+  line-height: var(--leading-tight);
+  color: var(--color-text-dark);
+}
+
+.ui-page-subtitle {
+  margin-top: var(--space-2);
+  font-size: var(--font-sm);
+  color: var(--color-text-light);
+}
+
+.ui-section {
+  margin-top: var(--space-5);
+}
+
+.ui-section-title {
+  margin-bottom: var(--space-3);
+  font-size: var(--font-lg);
+  line-height: var(--leading-tight);
+  color: var(--color-text-dark);
+}
+
+.ui-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.ui-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-xs);
+  font-weight: 700;
+  color: var(--color-text-light);
+  background: var(--color-surface-muted);
+}
+
+.ui-status-success { color: var(--color-primary-green); background: #E8F8EE; }
+.ui-status-warning { color: #8F3510; background: #FFF3E8; }
+.ui-status-danger { color: var(--color-accent-red); background: #FFEBEC; }
+.ui-status-info { color: var(--color-focus); background: var(--color-bg-blue); }
+
+.ui-empty-action {
+  margin-top: var(--space-4);
 }
 
 /* ---------- 按钮系列 ---------- */
@@ -141,7 +248,7 @@ select {
   justify-content: center;
   min-height: var(--min-touch);
   padding: 0 24px;
-  background: linear-gradient(135deg, var(--color-primary-blue), #4DB6E9);
+  background: linear-gradient(135deg, var(--color-primary-blue), #0F639C);
   color: var(--color-white);
   border-radius: var(--radius-button);
   font-size: 1rem;
@@ -200,7 +307,7 @@ select {
   justify-content: center;
   min-height: var(--min-touch);
   padding: 0 24px;
-  background: linear-gradient(135deg, var(--color-accent-red), #E55353);
+  background: linear-gradient(135deg, var(--color-accent-red), #A92727);
   color: var(--color-white);
   border-radius: var(--radius-button);
   font-size: 1rem;
@@ -218,6 +325,24 @@ select {
 
 .btn-danger:active {
   transform: translateY(0);
+}
+
+.btn-sm {
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  font-size: var(--font-sm);
+}
+
+.btn-md {
+  min-height: var(--control-height-md);
+  padding: 0 var(--space-5);
+  font-size: var(--font-md);
+}
+
+.btn-lg {
+  min-height: var(--control-height-lg);
+  padding: 0 var(--space-6);
+  font-size: var(--font-lg);
 }
 
 /* ---------- 文字与布局工具类 ---------- */
@@ -403,6 +528,33 @@ select {
 
 /* 小屏：触控目标最小高度 44px（苹果 HIG 标准） */
 @media (max-width: 768px) {
+  :root {
+    --space-1: 3px;
+    --space-2: 6px;
+    --space-3: 10px;
+    --space-4: 14px;
+    --space-5: 18px;
+    --space-6: 24px;
+    --space-7: 36px;
+    --font-xs: 11px;
+    --font-sm: 13px;
+    --font-md: 15px;
+    --font-lg: 17px;
+    --font-xl: 20px;
+    --font-2xl: 24px;
+    --radius-card: 14px;
+    --radius-button: 10px;
+    --radius-control: 9px;
+  }
+
+  body { font-size: 15px; }
+  .ui-page-header { gap: 10px; margin-bottom: 14px; }
+  .ui-page-title { font-size: 20px; }
+  .ui-page-subtitle { margin-top: 4px; font-size: 13px; line-height: 1.4; }
+  .ui-section { margin-top: 16px; }
+  .ui-section-title { margin-bottom: 8px; font-size: 17px; }
+  .card { padding: 16px; }
+
   button,
   .btn,
   .btn-primary,

@@ -1,5 +1,5 @@
 .total-card {
-  background: linear-gradient(135deg, #4aa8e8, #5dc7f5);
+  background: linear-gradient(135deg, #1677B8, #0F639C);
   color: #fff;
   text-align: center;
   padding: 40rpx 24rpx;
@@ -20,28 +20,4 @@
   align-items: flex-end;
   gap: 8rpx;
   flex-shrink: 0;
-}
-.mini-btn {
-  font-size: 24rpx;
-  color: #2c8fd0;
-  background: #e8f5fe;
-  padding: 8rpx 20rpx;
-  border-radius: 24rpx;
-}
-.mask {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.45);
-  z-index: 1000;
-  display: flex;
-  align-items: flex-end;
-}
-.sheet {
-  background: #fff;
-  border-radius: 32rpx 32rpx 0 0;
-  width: 100%;
-  padding: 32rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
-  box-sizing: border-box;
-  max-height: 85vh;
-  overflow-y: auto;
 }

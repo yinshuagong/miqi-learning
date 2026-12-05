@@ -1,5 +1,5 @@
 .user-card {
-  background: linear-gradient(135deg, #4aa8e8, #5dc7f5);
+  background: linear-gradient(135deg, #1677B8, #0F639C);
   color: #fff;
 }
 .user-card .muted {
@@ -41,7 +41,7 @@
 }
 .badge-name {
   font-size: 22rpx;
-  color: #666;
+  color: #5E6E78;
   margin-top: 6rpx;
 }
 .badge-locked {
@@ -53,69 +53,25 @@
   font-size: 44rpx;
   font-weight: 700;
   letter-spacing: 10rpx;
-  color: #2c8fd0;
+  color: #1677B8;
 }
 .code-inline {
-  color: #2c8fd0;
+  color: #1677B8;
   font-weight: 700;
   letter-spacing: 4rpx;
 }
 
 .child-block {
-  border-bottom: 1rpx solid #f0f2f5;
+  border-bottom: 1rpx solid #D9E2E8;
   padding-bottom: 10rpx;
 }
 .child-block:last-child { border-bottom: none; }
 .child-ops {
-  background: #f7f9fb;
+  background: #F5F8FA;
   border-radius: 14rpx;
   padding: 18rpx;
   margin-bottom: 12rpx;
 }
-.ops-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14rpx;
-  margin-top: 12rpx;
-}
-
-.mini-btn {
-  font-size: 24rpx;
-  color: #2c8fd0;
-  background: #e8f5fe;
-  padding: 8rpx 20rpx;
-  border-radius: 24rpx;
-  display: inline-block;
-}
-.mini-btn.primary {
-  color: #fff;
-  background: linear-gradient(135deg, #4aa8e8, #5dc7f5);
-  font-weight: 600;
-  flex-shrink: 0;
-}
-.mini-btn.danger {
-  color: #e53935;
-  background: #ffecec;
-}
-
 .agreement-block {
   margin-bottom: 16rpx;
-}
-
-.mask {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.45);
-  z-index: 1000;
-  display: flex;
-  align-items: flex-end;
-}
-.sheet {
-  background: #fff;
-  border-radius: 32rpx 32rpx 0 0;
-  width: 100%;
-  padding: 32rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
-  box-sizing: border-box;
-  max-height: 85vh;
-  overflow-y: auto;
 }

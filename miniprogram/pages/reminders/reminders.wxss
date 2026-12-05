@@ -1,0 +1,32 @@
+.reminder-head { gap: 16rpx; }
+.reminder-title { font-size: 32rpx; }
+.reminder-intro { margin-top: 12rpx; }
+.reminder-status { margin-top: 16rpx; }
+.reminder-rule-list { display: flex; flex-direction: column; gap: 16rpx; margin-top: 18rpx; }
+.reminder-rule { margin: 0; padding: 20rpx; box-shadow: none; }
+.reminder-rule:last-child { margin-bottom: 0; }
+.reminder-meta { margin-top: 8rpx; color: #5E6E78; font-size: 24rpx; line-height: 1.6; }
+.reminder-message { margin-top: 10rpx; color: #37474F; font-size: 26rpx; line-height: 1.6; }
+.delivery-list { margin-top: 16rpx; }
+.delivery-item { align-items: flex-start; gap: 16rpx; padding: 20rpx 0; border-bottom: 1rpx solid #D9E2E8; }
+.delivery-item:last-child { border-bottom: none; }
+.delivery-status { margin-left: 16rpx; }
+.reminder-note { margin-top: 8rpx; }
+.reminder-error { margin-top: 6rpx; }
+.form-help { margin: -8rpx 0 18rpx; }
+.day-options { display: flex; flex-wrap: wrap; gap: 12rpx; }
+.day-option {
+  min-width: 88rpx;
+  min-height: 88rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  padding: 0 20rpx;
+  background: #F5F8FA;
+  border: 1rpx solid #D9E2E8;
+  border-radius: 16rpx;
+  color: #37474F;
+  font-size: 26rpx;
+}
+.sheet-actions { gap: 16rpx; margin-top: 24rpx; }

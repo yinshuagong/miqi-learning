@@ -10,143 +10,122 @@
   <!-- 组件样式系统 -->
   <link rel="stylesheet" href="../css/components.css">
   <!-- 页面专属样式 -->
-  <link rel="stylesheet" href="../css/pet.css">
+  <link rel="stylesheet" href="../css/pet.css?v=20261129d">
     <!-- PWA: 添加到主屏幕后全屏打开 -->
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#ffffff">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+  <!-- 主题：按角色切换（儿童端闯关风 / 家长端扁平风），须在页面专属样式之后 -->
+  <link rel="stylesheet" href="../css/theme-quest.css?v=20261205">
+  <link rel="stylesheet" href="../css/theme-flat.css?v=20261205">
+  <!-- 主题脚本：同步执行，先于渲染注入 html class，避免主题闪烁 -->
+  <script src="../js/utils/theme.js"></script>
 </head>
 <body>
   <!-- 顶部导航栏 -->
   <div id="navbar"></div>
 
-  <main class="page-main">
+  <main class="page-main pet-main">
     <div class="container pet-container">
-      <!-- 左侧：宠物展示 + 状态 + 操作 -->
-      <section class="pet-stage card">
-        <!-- 积分余额 -->
+      <section class="pet-stage card" aria-labelledby="petTitle">
         <div class="pet-points-bar">
-          <a class="pet-points-pill" id="pointsPill" href="points.html" style="text-decoration:none;cursor:pointer;">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-            <span id="pointsValue">0</span> 积分
+          <a class="pet-points-pill" id="pointsPill" href="points.html">
+            <span id="pointsValue">0</span> 积分 · 查看明细
           </a>
-          <button type="button" id="btnMyBindCode" style="background:#FFF8E1;border:1.5px dashed #F9A825;color:#B26A00;border-radius:20px;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer;">🔑 我的绑定码</button>
           <span class="interact-count" id="interactCount">今日互动 0/3</span>
         </div>
+        <button type="button" class="btn-secondary pet-bind-btn" id="btnMyBindCode">我的绑定码</button>
 
-        <!-- 宠物展示区 -->
         <div class="pet-display" id="petDisplay">
-          <div class="pet-bg-circle"></div>
-          <div class="pet-sprite-wrap" id="petSpriteWrap">
+          <div class="pet-bg-circle" aria-hidden="true"></div>
+          <div class="pet-sprite-wrap" id="petSpriteWrap" role="img" aria-label="我的宠物">
             <!-- 九尾狐 SVG 由 pet-sprite.js 渲染 -->
           </div>
-          <!-- 宠物名称 + 等级 -->
           <div class="pet-name-tag" id="petNameTag">
-            <span class="pet-name" id="petName">小九</span>
+            <h1 class="pet-name" id="petTitle"><span id="petName">小九</span></h1>
             <span class="pet-level" id="petLevel">Lv.1</span>
           </div>
+          <p class="ui-page-subtitle">照顾好朋友，也别忘了今天的学习任务。</p>
         </div>
 
-        <!-- 状态条 -->
-        <div class="pet-stats">
-          <!-- 经验值 -->
+        <div class="pet-stats" aria-label="宠物状态">
           <div class="stat-row">
-            <div class="stat-label">
-              <span class="stat-icon">✨</span>
-              <span>经验</span>
-              <span class="stat-value" id="expValue">0/100</span>
-            </div>
-            <div class="progress-bar"><div class="progress-bar-fill" id="expBar" style="width:0%"></div></div>
+            <div class="stat-label"><span>经验</span><span class="stat-value" id="expValue">0/100</span></div>
+            <div class="progress-bar" role="progressbar" aria-label="经验" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-bar-fill" id="expBar"></div></div>
           </div>
-          <!-- 饱食度 -->
           <div class="stat-row">
-            <div class="stat-label">
-              <span class="stat-icon">🍖</span>
-              <span>饱食度</span>
-              <span class="stat-value" id="hungerValue">100</span>
-            </div>
-            <div class="progress-bar"><div class="progress-bar-fill stat-hunger" id="hungerBar" style="width:100%"></div></div>
+            <div class="stat-label"><span>饱食度</span><span class="stat-value" id="hungerValue">100</span></div>
+            <div class="progress-bar" role="progressbar" aria-label="饱食度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div class="progress-bar-fill stat-hunger" id="hungerBar"></div></div>
           </div>
-          <!-- 心情值 -->
           <div class="stat-row">
-            <div class="stat-label">
-              <span class="stat-icon">💖</span>
-              <span>心情</span>
-              <span class="stat-value" id="moodValue">100</span>
-            </div>
-            <div class="progress-bar"><div class="progress-bar-fill stat-mood" id="moodBar" style="width:100%"></div></div>
+            <div class="stat-label"><span>心情</span><span class="stat-value" id="moodValue">100</span></div>
+            <div class="progress-bar" role="progressbar" aria-label="心情" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div class="progress-bar-fill stat-mood" id="moodBar"></div></div>
           </div>
         </div>
 
-        <!-- 操作按钮 -->
-        <div class="pet-actions">
-          <button class="pet-action-btn feed-btn" id="btnFeed">
-            <span class="action-icon">🍎</span>
-            <span class="action-label">喂食</span>
-          </button>
-          <button class="pet-action-btn interact-btn" id="btnInteract">
-            <span class="action-icon">🎾</span>
-            <span class="action-label">互动</span>
-          </button>
+        <div class="pet-actions" aria-label="照顾宠物">
+          <button type="button" class="pet-action-btn feed-btn" id="btnFeed"><span class="action-icon" aria-hidden="true">🍎</span><span class="action-label">喂食</span></button>
+          <button type="button" class="pet-action-btn interact-btn" id="btnInteract"><span class="action-icon" aria-hidden="true">🎾</span><span class="action-label">互动</span></button>
         </div>
-
-        <!-- 等级解锁提示 -->
-        <div class="level-hint" id="levelHint" style="display:none;"></div>
+        <p class="pet-action-hint" id="petActionHint">互动每天最多 3 次</p>
+        <div class="level-hint" id="levelHint" hidden></div>
       </section>
 
-      <!-- 右侧：商城 + 装扮 -->
-      <section class="pet-side">
-        <!-- 标签切换 -->
-        <div class="tab-list pet-tabs">
-          <div class="tab active" data-tab="shop">🛒 商城</div>
-          <div class="tab" data-tab="wardrobe">👗 装扮栏</div>
-          <div class="tab" data-tab="rewards">🎁 积分兑换</div>
-          <div class="tab" data-tab="deduct">➖ 积分扣除</div>
+      <section class="pet-side" aria-label="宠物商城与管理">
+        <header class="pet-parent-header" id="petParentHeader" hidden>
+          <h1 class="ui-page-title">宠物与积分管理</h1>
+          <p class="ui-page-subtitle">管理兑换奖励、审核申请，或查看和调整孩子积分。</p>
+        </header>
+        <div class="tab-list pet-tabs" role="tablist" aria-label="宠物功能">
+          <button type="button" class="tab" id="petTabShop" data-tab="shop" role="tab" aria-selected="false" aria-controls="panelShop">商城</button>
+          <button type="button" class="tab" id="petTabWardrobe" data-tab="wardrobe" role="tab" aria-selected="false" aria-controls="panelWardrobe">装扮栏</button>
+          <button type="button" class="tab" id="petTabRewards" data-tab="rewards" role="tab" aria-selected="false" aria-controls="panelRewards">积分兑换</button>
+          <button type="button" class="tab" id="petTabDeduct" data-tab="deduct" role="tab" aria-selected="false" aria-controls="panelDeduct">积分扣除</button>
         </div>
 
-        <!-- 商城 -->
-        <div class="tab-panel" id="panelShop">
-          <div class="shop-grid" id="shopGrid">
-            <!-- 商品卡片由 JS 渲染 -->
-          </div>
+        <div class="tab-panel" id="panelShop" role="tabpanel" aria-labelledby="petTabShop">
+          <h2 class="ui-section-title">给朋友选一件</h2>
+          <div class="shop-grid" id="shopGrid"></div>
         </div>
 
-        <!-- 装扮栏 -->
-        <div class="tab-panel hidden" id="panelWardrobe">
-          <div class="wardrobe-grid" id="wardrobeGrid">
-            <!-- 已拥有装扮由 JS 渲染 -->
-          </div>
+        <div class="tab-panel hidden" id="panelWardrobe" role="tabpanel" aria-labelledby="petTabWardrobe">
+          <h2 class="ui-section-title">我的装扮</h2>
+          <div class="wardrobe-grid" id="wardrobeGrid"></div>
         </div>
 
-        <!-- 积分兑换奖励（家长自定义） -->
-        <div class="tab-panel hidden" id="panelRewards">
-          <div id="rewardsToolbar" style="display:none;margin-bottom:10px;">
-            <button class="btn-primary btn-sm" id="btnAddReward">➕ 添加奖励</button>
-            <button class="btn-secondary btn-sm" id="btnViewRedemptions" style="margin-left:6px;">📋 兑换记录</button>
-          </div>
-          <div class="reward-grid" id="rewardGrid">
-            <!-- 奖励卡片由 JS 渲染 -->
-          </div>
-          <div class="reward-redemptions hidden" id="redemptionList" style="margin-top:14px;"></div>
-        </div>
-
-        <!-- 积分扣除（家长：扣积分+撤销；儿童：查看被扣记录） -->
-        <div class="tab-panel hidden" id="panelDeduct">
-          <!-- 静态表单（动态创建 input 在部分 WebView 壳里 IME 拼音合成异常） -->
-          <div id="ddFormWrap" style="display:none;background:#FFF8F3;border:1.5px solid #FFE0CC;border-radius:12px;padding:12px;margin-bottom:12px;">
-            <div style="font-weight:700;font-size:14px;margin-bottom:8px;">🔽 扣除孩子积分</div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-              <select id="ddChildSel" style="flex:1;min-width:120px;padding:8px 10px;border:1.5px solid #E0E0E0;border-radius:10px;font-size:13px;background:#fff;"></select>
+        <div class="tab-panel hidden" id="panelRewards" role="tabpanel" aria-labelledby="petTabRewards">
+          <h2 class="ui-section-title">积分兑换</h2>
+          <details class="reward-manage-toolbar" id="rewardsToolbar" hidden>
+            <summary>管理奖励与兑换记录</summary>
+            <div class="ui-actions">
+              <button type="button" class="btn-primary" id="btnAddReward">添加奖励</button>
+              <button type="button" class="btn-secondary" id="btnViewRedemptions">兑换记录</button>
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-              <input id="ddPointsInput" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]*" placeholder="扣除积分数" style="flex:1;min-width:100px;padding:8px 10px;border:1.5px solid #E0E0E0;border-radius:10px;font-size:13px;">
-              <button id="ddDeductBtn" class="btn-danger" style="padding:8px 16px;border-radius:10px;font-weight:700;white-space:nowrap;">扣除积分</button>
+          </details>
+          <div class="reward-grid" id="rewardGrid"></div>
+          <div class="reward-redemptions hidden" id="redemptionList"></div>
+        </div>
+
+        <div class="tab-panel hidden" id="panelDeduct" role="tabpanel" aria-labelledby="petTabDeduct">
+          <div id="ddFormWrap" class="deduct-form-wrap" hidden>
+            <h2 class="ui-section-title">扣除孩子积分</h2>
+            <label class="field-label" for="ddChildSel">选择孩子</label>
+            <select id="ddChildSel"></select>
+            <div class="deduct-form-row">
+              <div>
+                <label class="field-label" for="ddPointsInput">扣除积分</label>
+                <input id="ddPointsInput" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]*" placeholder="例如：10">
+              </div>
+              <button type="button" id="ddDeductBtn" class="btn-danger">确认扣除</button>
             </div>
-            <input id="ddReasonInput" type="text" placeholder="扣除原因（如：不按时完成作业）" maxlength="100" autocomplete="off" inputmode="text" enterkeyhint="done" style="width:100%;padding:8px 10px;border:1.5px solid #E0E0E0;border-radius:10px;font-size:13px;box-sizing:border-box;">
+            <label class="field-label" for="ddReasonInput">扣除原因</label>
+            <input id="ddReasonInput" type="text" placeholder="例如：不按时完成作业" maxlength="100" autocomplete="off" inputmode="text" enterkeyhint="done">
+            <p class="field-hint">扣除立即生效，请先与孩子沟通。</p>
           </div>
-          <div id="deductPanel"><div style="text-align:center;color:#999;padding:30px 0;">加载中...</div></div>
+          <div id="deductPanel" aria-live="polite"><p class="empty-tip">加载中...</p></div>
         </div>
       </section>
     </div>

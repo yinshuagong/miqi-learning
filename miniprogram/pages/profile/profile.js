@@ -167,6 +167,10 @@ Page({
 
   // ============ 家长端：儿童账号管理 ============
 
+  openReminders() {
+    wx.navigateTo({ url: '/pages/reminders/reminders' });
+  },
+
   async loadChildren() {
     try {
       const res = await api.get('/auth/children');

@@ -1,7 +1,7 @@
 // 端到端测试公共工具 helpers.mjs
 import { chromium } from 'playwright-core';
 
-export const BASE_URL = 'http://localhost:3000/';
+export const BASE_URL = process.env.UI_BASE_URL || 'http://127.0.0.1:3000/';
 export const results = [];
 export let browser = null;
 

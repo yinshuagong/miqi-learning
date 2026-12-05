@@ -25,6 +25,9 @@ function _getToastContainer() {
   }
   _toastContainer = document.createElement('div');
   _toastContainer.className = 'toast-container';
+  _toastContainer.setAttribute('role', 'status');
+  _toastContainer.setAttribute('aria-live', 'polite');
+  _toastContainer.setAttribute('aria-atomic', 'false');
   document.body.appendChild(_toastContainer);
   return _toastContainer;
 }
@@ -39,6 +42,7 @@ function showToast(message, type = 'info', duration = 3000) {
   const container = _getToastContainer();
   const toast = document.createElement('div');
   toast.className = `toast ${type}`;
+  if (type === 'error') toast.setAttribute('role', 'alert');
 
   // 根据类型选择图标 SVG
   const icons = {
@@ -49,8 +53,9 @@ function showToast(message, type = 'info', duration = 3000) {
 
   toast.innerHTML = `
     ${icons[type] || icons.info}
-    <span>${message}</span>
+    <span></span>
   `;
+  toast.querySelector('span').textContent = message;
 
   container.appendChild(toast);
 
@@ -73,6 +78,8 @@ function showToast(message, type = 'info', duration = 3000) {
  * 当前弹窗元素引用
  */
 let _currentModal = null;
+let _modalReturnFocus = null;
+let _modalKeyHandler = null;
 
 /**
  * 显示弹窗
@@ -85,6 +92,7 @@ let _currentModal = null;
  * @param {string} [options.cancelText='取消'] - 取消按钮文字
  * @param {boolean} [options.showCancel=true] - 是否显示取消按钮
  * @param {boolean} [options.closeOnOverlay=true] - 点击遮罩是否关闭
+ * @param {boolean} [options.danger=false] - 确认按钮是否使用危险操作样式
  */
 function showModal(options = {}) {
   // 如果已有弹窗，先关闭
@@ -99,6 +107,7 @@ function showModal(options = {}) {
     cancelText = '取消',
     showCancel = true,
     closeOnOverlay = true,
+    danger = false,
   } = options;
 
   // 创建遮罩
@@ -107,15 +116,15 @@ function showModal(options = {}) {
 
   // 创建弹窗内容
   const modalHtml = `
-    <div class="modal-content">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalBody" tabindex="-1">
       <div class="modal-header">
-        <h3 class="modal-title">${title}</h3>
-        <button class="modal-close" data-action="close">&times;</button>
+        <h3 class="modal-title" id="modalTitle">${title}</h3>
+        <button type="button" class="modal-close" data-action="close" aria-label="关闭弹窗">&times;</button>
       </div>
-      <div class="modal-body">${content}</div>
+      <div class="modal-body" id="modalBody">${content}</div>
       <div class="modal-footer">
         ${showCancel ? `<button class="btn-secondary" data-action="cancel">${cancelText}</button>` : ''}
-        <button class="btn-primary" data-action="confirm">${confirmText}</button>
+        <button class="${danger ? 'btn-danger' : 'btn-primary'}" data-action="confirm">${confirmText}</button>
       </div>
     </div>
   `;
@@ -123,6 +132,40 @@ function showModal(options = {}) {
   overlay.innerHTML = modalHtml;
   document.body.appendChild(overlay);
   _currentModal = overlay;
+  _modalReturnFocus = document.activeElement;
+
+  _modalKeyHandler = (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeModal();
+      if (onCancel) onCancel();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+
+    const modal = overlay.querySelector('.modal-content');
+    const focusable = [...modal.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+      .filter((el) => el.offsetParent !== null);
+    if (!focusable.length) {
+      e.preventDefault();
+      modal.focus();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+  document.addEventListener('keydown', _modalKeyHandler);
+  requestAnimationFrame(() => {
+    const firstFocusable = overlay.querySelector('button, input, select, textarea, a[href]');
+    (firstFocusable || overlay.querySelector('.modal-content')).focus();
+  });
 
   // 阻止点击内容区关闭
   overlay.querySelector('.modal-content').addEventListener('click', (e) => {
@@ -158,26 +201,24 @@ function showModal(options = {}) {
     if (onConfirm) onConfirm();
     closeModal();
   });
-
-  // ESC 键关闭
-  const escHandler = (e) => {
-    if (e.key === 'Escape') {
-      closeModal();
-      if (onCancel) onCancel();
-      document.removeEventListener('keydown', escHandler);
-    }
-  };
-  document.addEventListener('keydown', escHandler);
 }
 
 /**
  * 关闭弹窗
  */
 function closeModal() {
+  if (_modalKeyHandler) {
+    document.removeEventListener('keydown', _modalKeyHandler);
+    _modalKeyHandler = null;
+  }
   if (_currentModal && _currentModal.parentNode) {
     _currentModal.parentNode.removeChild(_currentModal);
     _currentModal = null;
   }
+  if (_modalReturnFocus && document.contains(_modalReturnFocus)) {
+    _modalReturnFocus.focus();
+  }
+  _modalReturnFocus = null;
 }
 
 /* ============================================================
@@ -201,10 +242,13 @@ function showLoading(text = '加载中...') {
 
   const overlay = document.createElement('div');
   overlay.className = 'loading-overlay';
+  overlay.setAttribute('role', 'status');
+  overlay.setAttribute('aria-live', 'polite');
   overlay.innerHTML = `
-    <div class="loading-spinner"></div>
-    <p class="loading-text">${text}</p>
+    <div class="loading-spinner" aria-hidden="true"></div>
+    <p class="loading-text"></p>
   `;
+  overlay.querySelector('.loading-text').textContent = text;
 
   document.body.appendChild(overlay);
   _loadingOverlay = overlay;
@@ -250,17 +294,23 @@ const _ERROR_ICON = `
  * 在容器中显示空状态
  * @param {HTMLElement|string} container - DOM 元素或选择器
  * @param {string} [message='暂无数据'] - 提示文字
+ * @param {string} [actionLabel] - 下一步操作文字
+ * @param {Function} [onAction] - 下一步操作回调
  */
-function showEmpty(container, message = '暂无数据') {
+function showEmpty(container, message = '暂无数据', actionLabel, onAction) {
   const el = typeof container === 'string' ? document.querySelector(container) : container;
   if (!el) return;
 
-  el.innerHTML = `
-    <div class="empty-state">
-      ${_EMPTY_ICON}
-      <p class="empty-state-text">${message}</p>
-    </div>
-  `;
+  el.innerHTML = `<div class="empty-state">${_EMPTY_ICON}<p class="empty-state-text"></p></div>`;
+  el.querySelector('.empty-state-text').textContent = message;
+  if (actionLabel && onAction) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn-primary ui-empty-action';
+    button.textContent = actionLabel;
+    button.addEventListener('click', onAction);
+    el.querySelector('.empty-state').appendChild(button);
+  }
 }
 
 /**
@@ -273,13 +323,8 @@ function showError(container, message = '加载失败', onRetry) {
   const el = typeof container === 'string' ? document.querySelector(container) : container;
   if (!el) return;
 
-  el.innerHTML = `
-    <div class="error-state">
-      ${_ERROR_ICON}
-      <p class="error-state-text">${message}</p>
-      ${onRetry ? '<button class="btn-secondary mt-16">重新加载</button>' : ''}
-    </div>
-  `;
+  el.innerHTML = `<div class="error-state">${_ERROR_ICON}<p class="error-state-text"></p>${onRetry ? '<button type="button" class="btn-secondary mt-16">重新加载</button>' : ''}</div>`;
+  el.querySelector('.error-state-text').textContent = message;
 
   if (onRetry) {
     const retryBtn = el.querySelector('button');

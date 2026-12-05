@@ -8,49 +8,74 @@
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/components.css">
   <style>
-    .ledger-item { display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid #f0f0f0; }
-    .ledger-icon { width:38px; height:38px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
-    .ledger-desc { flex:1; min-width:0; }
-    .ledger-desc .t { font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .ledger-desc .tm { font-size:12px; color:#999; margin-top:2px; }
-    .ledger-amt { font-weight:700; font-size:16px; white-space:nowrap; }
-    .amt-plus { color:#4CAF50; }
-    .amt-minus { color:#E53935; }
-    .points-summary { text-align:center; padding:24px 0 20px; }
-    .points-summary .num { font-size:40px; font-weight:800; color:#FF8A65; }
-    .points-summary .lbl { color:#999; font-size:13px; margin-top:4px; }
-    .ledger-group { border-bottom:8px solid #F5F5F5; }
-    .ledger-group:last-child { border-bottom:none; }
-    .ledger-date {
-      display:flex; align-items:center; gap:8px;
-      padding:10px 16px; cursor:pointer; user-select:none;
-      background:#FAFBFC; border-bottom:1px solid #f0f0f0;
+    .points-main { max-width: 760px; margin: 0 auto; padding: calc(84px + var(--safe-top, 0px)) var(--space-4) var(--space-7); }
+    .points-header { align-items: center; }
+    .points-child-select { min-height: var(--control-height-md); max-width: 220px; padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); color: var(--color-text-dark); background: var(--color-surface); }
+    .points-summary { padding: var(--space-5) var(--space-4); text-align: center; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); box-shadow: var(--shadow-soft); }
+    .points-summary .num { display: block; font-size: var(--font-2xl); line-height: 1.2; font-weight: 800; color: var(--color-text-dark); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .points-summary .lbl { display: block; margin-top: var(--space-2); color: var(--color-text-light); font-size: var(--font-sm); }
+    .points-ledger { margin-top: var(--space-5); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); box-shadow: var(--shadow-soft); overflow: hidden; }
+    .ledger-group + .ledger-group { border-top: 1px solid var(--color-border); }
+    .ledger-date { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 44px; padding: var(--space-2) var(--space-4); border: 0; text-align: left; color: var(--color-text-dark); background: var(--color-surface-muted); cursor: pointer; }
+    .ledger-date:hover { background: var(--color-bg-blue); }
+    .ledger-date .date-arrow { color: var(--color-text-light); font-size: var(--font-xs); transition: transform var(--duration-normal); }
+    .ledger-group.collapsed .date-arrow { transform: rotate(-90deg); }
+    .ledger-date .date-text { font-size: var(--font-sm); font-weight: 700; }
+    .ledger-date .date-sum { display: flex; gap: var(--space-2); margin-left: auto; font-size: var(--font-xs); font-variant-numeric: tabular-nums; }
+    .ledger-date .plus, .amt-plus { color: var(--color-primary-green); font-weight: 700; }
+    .ledger-date .minus, .amt-minus { color: var(--color-accent-red); font-weight: 700; }
+    .ledger-group.collapsed .ledger-items { display: none; }
+    .ledger-item { display: flex; align-items: center; gap: var(--space-3); min-height: 68px; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); }
+    .ledger-icon { width: 40px; height: 40px; border-radius: var(--radius-control); display: grid; place-items: center; font-size: var(--font-lg); flex-shrink: 0; background: var(--color-surface-muted); }
+    .ledger-icon.source-task, .ledger-icon.source-daily { background: var(--color-bg-blue); }
+    .ledger-icon.source-habit { background: var(--color-bg-green); }
+    .ledger-icon.source-badge { background: var(--color-bg-cream); }
+    .ledger-icon.source-reward, .ledger-icon.source-food { background: var(--color-bg-cream); }
+    .ledger-icon.source-shop { background: var(--color-bg-blue); }
+    .ledger-icon.source-revert { background: var(--color-bg-green); }
+    .ledger-desc { flex: 1; min-width: 0; }
+    .ledger-desc .t { font-size: var(--font-sm); font-weight: 600; overflow-wrap: anywhere; }
+    .ledger-desc .tm { margin-top: var(--space-1); font-size: var(--font-xs); color: var(--color-text-light); }
+    .ledger-amt { flex-shrink: 0; font-size: var(--font-lg); font-weight: 800; font-variant-numeric: tabular-nums; }
+    .points-empty { padding: var(--space-6) var(--space-4); text-align: center; color: var(--color-text-light); }
+    .points-empty p { margin-bottom: var(--space-4); }
+    .points-empty a { display: inline-flex; align-items: center; min-height: var(--control-height-md); padding: 0 var(--space-5); border-radius: var(--radius-button); background: var(--color-primary-blue); color: var(--color-white); font-weight: 700; }
+    @media (max-width: 480px) {
+      .points-main { padding-inline: var(--space-3); }
+      .points-header { align-items: flex-start; }
+      .points-child-select { width: 100%; max-width: none; }
+      .ledger-item { gap: var(--space-2); padding-inline: var(--space-3); }
+      .ledger-icon { width: 36px; height: 36px; }
+      .ledger-date { padding-inline: var(--space-3); }
+      .ledger-date .date-sum { flex-direction: column; gap: 0; text-align: right; }
     }
-    .ledger-date .date-arrow { transition:transform .2s; color:#999; font-size:12px; }
-    .ledger-group.collapsed .date-arrow { transform:rotate(-90deg); }
-    .ledger-date .date-text { font-size:14px; font-weight:700; color:#333; }
-    .ledger-date .date-sum { margin-left:auto; font-size:12px; color:#999; }
-    .ledger-date .date-sum .plus { color:#4CAF50; font-weight:700; }
-    .ledger-date .date-sum .minus { color:#E53935; font-weight:700; }
-    .ledger-group .ledger-items { display:block; }
-    .ledger-group.collapsed .ledger-items { display:none; }
   </style>
+
+  <!-- 主题：按角色切换（儿童端闯关风 / 家长端扁平风），须在页面专属样式之后 -->
+  <link rel="stylesheet" href="../css/theme-quest.css?v=20261205">
+  <link rel="stylesheet" href="../css/theme-flat.css?v=20261205">
+  <!-- 主题脚本：同步执行，先于渲染注入 html class，避免主题闪烁 -->
+  <script src="../js/utils/theme.js"></script>
 </head>
 <body>
   <div id="nav-container"></div>
 
-  <main class="page-main" style="max-width:720px;margin:0 auto;padding:16px;">
-    <header style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-      <h1 style="font-size:22px;margin:0;">⭐ 积分明细</h1>
-      <select id="childSelect" style="display:none;padding:6px 10px;border-radius:8px;border:1px solid #ddd;"></select>
+  <main class="points-main">
+    <header class="ui-page-header points-header">
+      <div>
+        <h1 class="ui-page-title">积分明细</h1>
+        <p class="ui-page-subtitle">每一笔积分，都能看到来龙去脉。</p>
+      </div>
+      <label class="ui-page-subtitle" for="childSelect">查看孩子</label>
+      <select id="childSelect" class="points-child-select" hidden></select>
     </header>
 
-    <div class="card points-summary">
-      <div class="num" id="totalPoints">0</div>
-      <div class="lbl">当前积分</div>
-    </div>
+    <section class="points-summary" aria-label="当前积分">
+      <strong class="num" id="totalPoints">0</strong>
+      <span class="lbl">当前可用积分</span>
+    </section>
 
-    <div id="ledgerList" style="background:#fff;border-radius:14px;overflow:hidden;box-shadow:var(--shadow-soft);"></div>
+    <section class="points-ledger" id="ledgerList" aria-label="积分收支记录" aria-live="polite"></section>
   </main>
 
   <script src="../js/utils/api.js"></script>

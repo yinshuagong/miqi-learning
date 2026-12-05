@@ -50,13 +50,14 @@
           <view class="ledger-amount warn">-{{item.points}}</view>
           <view class="tag {{item.status === 'active' ? 'tag-pending' : 'tag-rejected'}}">{{item.status === 'active' ? '已扣除' : '已退回'}}</view>
         </view>
-        <view
+        <button
           wx:if="{{item.status === 'active' && !isChild}}"
           class="mini-btn"
           style="margin-left:16rpx"
+          hover-class="tap-active"
           bindtap="revertDeduct"
           data-id="{{item.id}}"
-        >撤销</view>
+        >撤销</button>
       </view>
     </view>
     <view wx:else class="empty"><view class="empty-icon">✨</view><view>没有扣除记录</view></view>
