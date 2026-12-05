@@ -766,3 +766,82 @@ html.theme-quest .skeleton-circle {
     transform: none;
   }
 }
+
+/* ============================================================
+   本周打卡格子（闯关风）
+   已通过 = 绿色立体对勾；待审核 = 虚线框 + 橙色小圆点；
+   今天未打卡 = 黄色虚线待办；未来 = 极淡虚线
+   ============================================================ */
+html.theme-quest .habit-week {
+  border-top: 2px dashed #E3EDF5;
+}
+
+html.theme-quest .habit-week-day {
+  font-weight: 800;
+  color: #A8B6C4;
+}
+
+html.theme-quest .habit-week-mark {
+  width: 30px;
+  height: 30px;
+  background: #F0F5FA;
+}
+
+html.theme-quest .habit-week-mark svg { width: 15px; height: 15px; }
+
+html.theme-quest .habit-week-cell.is-done .habit-week-mark {
+  background: linear-gradient(145deg, #3FAE5A, #63C97D);
+  box-shadow: 0 3px 0 #2C8544;
+  color: #FFFFFF;
+}
+
+html.theme-quest .habit-week-cell.is-pending .habit-week-mark {
+  background: #FFF8EC;
+  border: 2px dashed #F08A2E;
+  box-shadow: none;
+  color: #F08A2E;
+}
+
+html.theme-quest .habit-week-cell.is-pending .habit-week-day { color: #B86A12; }
+
+html.theme-quest .habit-week-cell.is-today .habit-week-mark {
+  background: #FFFFFF;
+  border: 2.5px dashed #E0A200;
+  box-shadow: 0 0 0 3px rgba(255, 200, 61, 0.25);
+}
+
+html.theme-quest .habit-week-cell.is-today .habit-week-day {
+  color: #B86A12;
+  font-weight: 900;
+}
+
+html.theme-quest .habit-week-cell.is-na .habit-week-mark {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+html.theme-quest .habit-week-cell.is-na .habit-week-day {
+  color: #DCE6EF;
+  opacity: 0.6;
+}
+
+html.theme-quest .habit-week-cell.is-future .habit-week-mark {
+  background: transparent;
+  border: 2px dashed #E3EDF5;
+}
+
+html.theme-quest .habit-week-cell.is-future .habit-week-day { color: #C5D2DE; }
+
+@media (max-width: 768px) {
+  html.theme-quest .habit-week { margin-top: 7px; padding-top: 7px; }
+  html.theme-quest .habit-week-cell { gap: 3px; }
+  html.theme-quest .habit-week-mark { width: 24px; height: 24px; }
+  html.theme-quest .habit-week-mark svg { width: 12px; height: 12px; }
+}
+
+@media (max-width: 360px) {
+  html.theme-quest .habit-week-mark { width: 22px; height: 22px; }
+  html.theme-quest .habit-week-mark svg { width: 11px; height: 11px; }
+  html.theme-quest .habit-week-cell.is-today .habit-week-mark { border-width: 2px; }
+}

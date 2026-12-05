@@ -203,6 +203,70 @@ function getQueryParam(key) {
  * 存储相关键名常量
  * 方便统一管理和修改
  */
+/**
+ * 渲染习惯 / 任务卡底部的本周打卡格子（周一至周日）
+ *
+ * 状态语义（与审核逻辑一致）：
+ *   - 已通过（approved > 0）      → 实心对勾，算作打卡成功
+ *   - 待审核（pending > 0）       → 虚线框 + 小圆点，表示「已提交待确认」
+ *   - 今天未打卡                  → 虚线待办
+ *   - 过去未打卡                  → 空心灰
+ *   - 未来日期                    → 留空
+ *   - not_applicable（仅任务）    → 任务当天本就不存在（如 scheduled_date 限定单日、
+ *                                   end_date 已过、一次性任务未完成日），渲染为空白而非「未打卡」
+ *
+ * 纯展示元素，不参与交互，不影响 44px 触控断言。
+ *
+ * @param {Array} week - 后端返回的 7 天数组，元素含
+ *   {date, weekday, approved, pending, is_today, is_future, not_applicable?}
+ * @returns {string} HTML 字符串；week 缺失或长度不为 7 时返回空串
+ */
+function renderWeekRow(week) {
+  if (!Array.isArray(week) || week.length !== 7) return '';
+
+  const WEEKDAY_NAMES = ['', '一', '二', '三', '四', '五', '六', '日'];
+  const CHECK_SVG = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+  const cells = week.map((day) => {
+    const label = WEEKDAY_NAMES[day.weekday] || '';
+    const approved = day.approved > 0;
+    const pending = !approved && day.pending > 0;
+
+    let cls = 'habit-week-cell';
+    let inner = '';
+    let desc = `${label} 未打卡`;
+
+    if (day.is_future) {
+      // 未来日期优先：无论任务当天是否适用，都还没有发生，统一留空
+      cls += ' is-future';
+      desc = `${label} 未到`;
+    } else if (day.not_applicable) {
+      cls += ' is-na';
+      desc = `${label} 无此任务`;
+    } else if (approved) {
+      cls += ' is-done';
+      inner = CHECK_SVG;
+      desc = `${label} 已打卡`;
+    } else if (pending) {
+      cls += ' is-pending';
+      inner = '<i class="habit-week-dot" aria-hidden="true"></i>';
+      desc = `${label} 已提交待确认`;
+    } else if (day.is_today) {
+      cls += ' is-today';
+      desc = `${label} 今天待打卡`;
+    }
+
+    return `
+        <div class="${cls}" title="${desc}">
+          <span class="habit-week-day">${label}</span>
+          <span class="habit-week-mark" aria-hidden="true">${inner}</span>
+          <span class="sr-only">${desc}</span>
+        </div>`;
+  }).join('');
+
+  return `<div class="habit-week" role="img" aria-label="本周打卡情况">${cells}</div>`;
+}
+
 const STORAGE_KEYS = {
   TOKEN: 'miqi_token',           // JWT token
   USER: 'miqi_user',             // 用户信息
@@ -225,6 +289,7 @@ window.helpers = {
   generateId,
   deepClone,
   getQueryParam,
+  renderWeekRow,
   STORAGE_KEYS,
 };
 

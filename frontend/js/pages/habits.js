@@ -273,6 +273,7 @@
             ${btnIcon}
             <span>${btnText}</span>
           </button>
+          ${helpers.renderWeekRow(habit.week)}
         </article>
       `;
     }).join('');

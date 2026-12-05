@@ -7,7 +7,7 @@ import { awardPoints } from '../services/pointService.js';
 import { logAudit } from '../services/auditService.js';
 import { notifyParents, runNotificationHook } from '../services/notificationService.js';
 import { cancelSourceReminders, createReviewReminder, runReminderHook } from '../services/reminderService.js';
-import { formatBusinessDate } from '../utils/businessDate.js';
+import { formatBusinessDate, getCurrentWeekRange } from '../utils/businessDate.js';
 import {
   NotFoundError,
   ForbiddenError,
@@ -132,6 +132,77 @@ export const getTasks = async (req, res, next) => {
       } else {
         throw new ValidationError('status 参数仅支持 completed 或 pending', 'INVALID_STATUS');
       }
+    }
+
+    // ---- 儿童视角：附加本周打卡情况（周一至周日），用于卡片周格子 ----
+    if (role === 'child' && tasks.length > 0) {
+      const weekRange = getCurrentWeekRange();
+      const taskIds = tasks.map((t) => t.id);
+
+      // 一次批量查询，避免逐任务查询造成 N+1
+      // 语义与习惯一致：approved 算打卡成功，pending 单独计数供前端显示待确认小圆点
+      const weekResult = await pool.query(
+        `SELECT task_id,
+                completed_date,
+                COUNT(*) FILTER (WHERE status = 'approved')::int AS approved_cnt,
+                COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_cnt
+         FROM task_completions
+         WHERE child_id = $1
+           AND task_id = ANY($2::int[])
+           AND completed_date >= $3::date
+           AND completed_date <= $4::date
+           AND status IN ('approved', 'pending')
+         GROUP BY task_id, completed_date`,
+        [userId, taskIds, weekRange.start, weekRange.end]
+      );
+
+      // 建立 task_id -> { 'YYYY-MM-DD': {approved, pending} } 索引
+      const weekIndex = new Map();
+      for (const row of weekResult.rows) {
+        const key = String(row.task_id);
+        if (!weekIndex.has(key)) weekIndex.set(key, new Map());
+        const dateStr = row.completed_date instanceof Date
+          ? formatBusinessDate(row.completed_date)
+          : String(row.completed_date).slice(0, 10);
+        weekIndex.get(key).set(dateStr, {
+          approved: parseInt(row.approved_cnt, 10) || 0,
+          pending: parseInt(row.pending_cnt, 10) || 0,
+        });
+      }
+
+      tasks = tasks.map((task) => {
+        const dayMap = weekIndex.get(String(task.id)) || new Map();
+        const sched = task.scheduled_date ? String(task.scheduled_date).slice(0, 10) : null;
+        const end = task.end_date ? String(task.end_date).slice(0, 10) : null;
+
+        const week = weekRange.days.map((day) => {
+          const stat = dayMap.get(day.date);
+          const approved = stat ? stat.approved : 0;
+          const pending = stat ? stat.pending : 0;
+
+          // 该任务在当天是否「本应存在」：
+          //   - scheduled_date 非空：仅在当天出现，其余日期不算漏打
+          //   - end_date：结束日之后不算漏打
+          //   - repeat_type='once'：一次性任务，除完成日外不算漏打
+          let applicable = true;
+          if (sched && sched !== day.date) applicable = false;
+          if (end && day.date > end) applicable = false;
+          if (task.repeat_type === 'once' && !stat) applicable = false;
+
+          return {
+            date: day.date,
+            weekday: day.weekday,
+            approved,
+            pending,
+            is_today: day.date === weekRange.today,
+            is_future: day.date > weekRange.today,
+            // 不适用：任务当天本就不存在，前端渲染为空白而非「未打卡」
+            not_applicable: !applicable,
+          };
+        });
+
+        return { ...task, week };
+      });
     }
 
     return res.json({

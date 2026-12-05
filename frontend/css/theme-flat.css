@@ -651,3 +651,77 @@ html.theme-flat .skeleton-circle {
   html.theme-flat .task-card,
   html.theme-flat .habit-card { border-left-width: 3px; }
 }
+
+/* ============================================================
+   本周打卡格子（扁平风）
+   克制：细边小圆点，无渐变无立体阴影
+   ============================================================ */
+html.theme-flat .habit-week {
+  border-top: 1px solid #E4E8EF;
+}
+
+html.theme-flat .habit-week-day {
+  font-weight: 600;
+  color: #8A94A3;
+}
+
+html.theme-flat .habit-week-mark {
+  width: 26px;
+  height: 26px;
+  background: #F4F6F9;
+  border: 1px solid #E4E8EF;
+}
+
+html.theme-flat .habit-week-mark svg { width: 13px; height: 13px; }
+
+html.theme-flat .habit-week-cell.is-done .habit-week-mark {
+  background: #0F8A7E;
+  border-color: #0F8A7E;
+  box-shadow: none;
+  color: #FFFFFF;
+}
+
+html.theme-flat .habit-week-cell.is-pending .habit-week-mark {
+  background: #FDF2E3;
+  border: 1px dashed #B45309;
+  box-shadow: none;
+  color: #B45309;
+}
+
+html.theme-flat .habit-week-cell.is-pending .habit-week-day { color: #B45309; }
+
+html.theme-flat .habit-week-cell.is-today .habit-week-mark {
+  background: #FFFFFF;
+  border: 1px dashed #3B5BDB;
+  box-shadow: none;
+}
+
+html.theme-flat .habit-week-cell.is-today .habit-week-day {
+  color: #3B5BDB;
+  font-weight: 700;
+}
+
+html.theme-flat .habit-week-cell.is-na .habit-week-mark {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+html.theme-flat .habit-week-cell.is-na .habit-week-day {
+  color: #E4E8EF;
+  opacity: 0.7;
+}
+
+html.theme-flat .habit-week-cell.is-future .habit-week-mark {
+  background: transparent;
+  border: 1px dashed #E4E8EF;
+}
+
+html.theme-flat .habit-week-cell.is-future .habit-week-day { color: #CBD3DE; }
+
+@media (max-width: 768px) {
+  html.theme-flat .habit-week { margin-top: 7px; padding-top: 7px; }
+  html.theme-flat .habit-week-cell { gap: 3px; }
+  html.theme-flat .habit-week-mark { width: 22px; height: 22px; }
+  html.theme-flat .habit-week-mark svg { width: 11px; height: 11px; }
+}

@@ -391,6 +391,7 @@
           ${pendingHtml}
         </div>
         ${actionsHtml}
+        ${state.isParent ? '' : helpers.renderWeekRow(task.week)}
       </article>
     `;
   }

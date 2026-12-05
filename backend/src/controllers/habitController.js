@@ -7,7 +7,7 @@ import { awardPoints } from '../services/pointService.js';
 import { logAudit } from '../services/auditService.js';
 import { notifyParents, runNotificationHook } from '../services/notificationService.js';
 import { cancelSourceReminders, createReviewReminder, runReminderHook } from '../services/reminderService.js';
-import { formatBusinessDate } from '../utils/businessDate.js';
+import { formatBusinessDate, getCurrentWeekRange } from '../utils/businessDate.js';
 import {
   NotFoundError,
   ForbiddenError,
@@ -175,9 +175,45 @@ export const getHabits = async (req, res, next) => {
     }
 
     if (role === 'child') {
-      // ---- 儿童视角：附加自己的今日打卡状态 + 连续打卡天数 ----
+      // ---- 儿童视角：附加自己的今日打卡状态 + 连续打卡天数 + 本周打卡情况 ----
       const childId = userId;
       const habitsWithData = [];
+
+      // 本周（周一至周日）的起止日期，用于周格子展示
+      const weekRange = getCurrentWeekRange();
+      const habitIds = habits.map((h) => h.id);
+
+      // 一次性批量查询所有习惯本周的打卡情况，避免逐习惯查询造成 N+1
+      // 语义：只有 approved 算「打卡成功」；pending 单独计数，前端显示为待确认小圆点
+      let weekRows = [];
+      if (habitIds.length > 0) {
+        const weekResult = await pool.query(
+          `SELECT habit_id,
+                  checkin_date,
+                  COUNT(*) FILTER (WHERE status = 'approved')::int AS approved_cnt,
+                  COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_cnt
+           FROM habit_checkins
+           WHERE child_id = $1
+             AND habit_id = ANY($2::int[])
+             AND checkin_date >= $3::date
+             AND checkin_date <= $4::date
+             AND status IN ('approved', 'pending')
+           GROUP BY habit_id, checkin_date`,
+          [childId, habitIds, weekRange.start, weekRange.end]
+        );
+        weekRows = weekResult.rows;
+      }
+
+      // 建立 habit_id -> { 'YYYY-MM-DD': {approved, pending} } 索引
+      const weekIndex = new Map();
+      for (const row of weekRows) {
+        const key = String(row.habit_id);
+        if (!weekIndex.has(key)) weekIndex.set(key, new Map());
+        weekIndex.get(key).set(formatDateStr(row.checkin_date), {
+          approved: parseInt(row.approved_cnt, 10) || 0,
+          pending: parseInt(row.pending_cnt, 10) || 0,
+        });
+      }
 
       for (const habit of habits) {
         // 查询今日已通过审核的打卡次数 + 待审核次数（多次打卡 + 审核模式）
@@ -213,6 +249,19 @@ export const getHabits = async (req, res, next) => {
           daily_limit: habit.daily_limit ?? 3,
           points: habit.points ?? 10,
           streak,
+
+          // 本周 7 天打卡情况（周一到周日）
+          week: weekRange.days.map((day) => {
+            const stat = (weekIndex.get(String(habit.id)) || new Map()).get(day.date);
+            return {
+              date: day.date,
+              weekday: day.weekday,
+              approved: stat ? stat.approved : 0,
+              pending: stat ? stat.pending : 0,
+              is_today: day.date === weekRange.today,
+              is_future: day.date > weekRange.today,
+            };
+          }),
         });
       }
 
