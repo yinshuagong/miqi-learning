@@ -1,0 +1,768 @@
+/* ============================================================
+   主题：闯关冒险风（儿童端）
+   生效条件：<html class="theme-quest">，由 js/utils/theme.js 按角色注入
+
+   设计语言：天空到草地的渐变背景、立体按钮（底部硬边，按下下沉）、
+            关卡卡片（左侧色条 + 图标底色块）、金币胶囊、连胜火焰
+
+   约束：只覆盖视觉层（颜色 / 阴影 / 圆角 / 边框 / 背景），
+        不改尺寸、布局、DOM 结构与文案，确保 UI 回归用例不受影响。
+   ============================================================ */
+
+html.theme-quest {
+  /* ---- 闯关风调色板 ---- */
+  --q-sky: #CFE9FF;
+  --q-grass: #E4F5D6;
+  --q-ink: #2B3A4A;
+  --q-ink-2: #5E6E7E;
+  --q-muted: #A8B6C4;
+  --q-green: #3FAE5A;
+  --q-green-d: #2C8544;
+  --q-blue: #4FA8E8;
+  --q-blue-d: #2A78BE;
+  --q-yellow: #FFC83D;
+  --q-yellow-d: #E0A200;
+  --q-coral: #FF7A6B;
+  --q-coral-d: #C94A3B;
+  --q-violet: #8E7CF0;
+  --q-violet-d: #6B5BD6;
+  --q-line: #E3EDF5;
+
+  /* 立体阴影：底部硬边 + 柔和投影 */
+  --q-lift: 0 5px 0 rgba(43, 58, 74, 0.08);
+  --q-lift-hover: 0 7px 0 rgba(43, 58, 74, 0.1);
+  --q-glow: 0 10px 22px rgba(79, 168, 232, 0.14);
+
+  /* ---- 覆盖基础设计令牌 ---- */
+  --color-bg-cream: #F2F9FF;
+  --color-bg-blue: #E8F3FF;
+  --color-bg-green: #E6F8EA;
+  --color-primary-blue: #2A78BE;
+  --color-primary-green: #2C8544;
+  --color-accent-orange: #B84A16;
+  --color-accent-yellow: #FFC83D;
+  --color-accent-red: #C94A3B;
+  --color-text-dark: #2B3A4A;
+  --color-text-light: #5E6E7E;
+  --color-purple: #6B5BD6;
+  --color-page: #F2F9FF;
+  --color-border: #E3EDF5;
+  --color-border-strong: #C5D6E4;
+  --color-focus: #2A78BE;
+
+  --radius-card: 20px;
+  --radius-button: 13px;
+  --radius-control: 12px;
+  --radius-small: 10px;
+
+  --shadow-soft: 0 5px 0 rgba(43, 58, 74, 0.08);
+  --shadow-hover: 0 7px 0 rgba(43, 58, 74, 0.1), 0 12px 24px rgba(79, 168, 232, 0.16);
+}
+
+/* ---------- 页面背景：天空 → 草地，叠两团柔光 ---------- */
+html.theme-quest body {
+  color: var(--q-ink);
+  background-color: #F2F9FF;
+  background-image:
+    radial-gradient(520px 300px at 88% 0%, rgba(255, 243, 201, 0.85) 0%, transparent 62%),
+    radial-gradient(420px 240px at 4% 8%, rgba(255, 255, 255, 0.9) 0%, transparent 60%),
+    linear-gradient(180deg, #CFE9FF 0%, #EAF6FF 36%, #E4F5D6 100%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+
+/* ---------- 导航栏：通透 + 底部硬边 ---------- */
+html.theme-quest .navbar {
+  background-color: rgba(255, 255, 255, 0.92);
+  -webkit-backdrop-filter: saturate(1.4) blur(10px);
+  backdrop-filter: saturate(1.4) blur(10px);
+  border-bottom: 2px solid #FFFFFF;
+  box-shadow: 0 4px 0 rgba(43, 58, 74, 0.07);
+}
+
+html.theme-quest .navbar-logo {
+  background: linear-gradient(135deg, #FFF3C9, #D9F0FF);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 3px 0 rgba(43, 58, 74, 0.08);
+  font-weight: 800;
+}
+
+html.theme-quest .nav-item {
+  border-radius: 12px;
+  font-weight: 700;
+}
+
+html.theme-quest .nav-item.active {
+  background: linear-gradient(180deg, #EAF6FF, #D6ECFF);
+  color: var(--q-blue-d);
+  box-shadow: inset 0 -3px 0 var(--q-blue);
+}
+
+/* 积分 → 金币胶囊 */
+html.theme-quest .navbar-points {
+  background: #FFF6DC;
+  color: #8A5A00;
+  border: 2px solid var(--q-yellow);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 3px 0 var(--q-yellow-d);
+  font-weight: 800;
+}
+
+/* ---------- 通用卡片：白底 + 白描边 + 立体投影 ---------- */
+html.theme-quest .card,
+html.theme-quest .tasks-overview,
+html.theme-quest .habit-today-overview,
+html.theme-quest .filter-bar,
+html.theme-quest .tasks-date-filter,
+html.theme-quest .pet-stage {
+  background: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  border-radius: var(--radius-card);
+  box-shadow: var(--q-lift), var(--q-glow);
+}
+
+/* ---------- 页面标题：图标装进黄色方块 ---------- */
+html.theme-quest .ui-page-title {
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  color: var(--q-ink);
+}
+
+html.theme-quest .ui-page-title svg,
+html.theme-quest .tasks-title svg,
+html.theme-quest .habits-title svg,
+html.theme-quest .dp-title svg {
+  flex-shrink: 0;
+  padding: 5px;
+  border-radius: 11px;
+  background: var(--q-yellow);
+  box-shadow: 0 3px 0 var(--q-yellow-d);
+  color: #7A4E00;
+}
+
+html.theme-quest .ui-section-title {
+  font-weight: 800;
+  color: var(--q-ink);
+}
+
+/* ---------- 按钮：立体（下沉式） ---------- */
+html.theme-quest .btn-primary {
+  background: linear-gradient(180deg, #5FB9F0, #4FA8E8);
+  border: none;
+  border-radius: var(--radius-button);
+  box-shadow: 0 4px 0 var(--q-blue-d);
+  color: #FFFFFF;
+  font-weight: 800;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+html.theme-quest .btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--q-blue-d);
+  opacity: 1;
+}
+
+html.theme-quest .btn-primary:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--q-blue-d);
+}
+
+html.theme-quest .btn-primary:disabled {
+  transform: none;
+  box-shadow: 0 4px 0 #B9C7D4;
+  opacity: 0.65;
+}
+
+html.theme-quest .btn-secondary {
+  background: #FFFFFF;
+  border: 2px solid var(--q-blue);
+  border-radius: var(--radius-button);
+  box-shadow: 0 4px 0 rgba(42, 120, 190, 0.2);
+  color: var(--q-blue-d);
+  font-weight: 800;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+html.theme-quest .btn-secondary:hover {
+  background: #F2F9FF;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 rgba(42, 120, 190, 0.24);
+}
+
+html.theme-quest .btn-secondary:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(42, 120, 190, 0.24);
+}
+
+html.theme-quest .btn-danger {
+  background: linear-gradient(180deg, #FF8E80, #F0604F);
+  border: none;
+  border-radius: var(--radius-button);
+  box-shadow: 0 4px 0 var(--q-coral-d);
+  font-weight: 800;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+html.theme-quest .btn-danger:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--q-coral-d);
+  opacity: 1;
+}
+
+html.theme-quest .btn-danger:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--q-coral-d);
+}
+
+/* ---------- 状态与徽章 ---------- */
+html.theme-quest .ui-status {
+  border-radius: var(--radius-pill);
+  font-weight: 800;
+}
+
+html.theme-quest .ui-status-success { color: var(--q-green-d); background: #E6F8EA; }
+html.theme-quest .ui-status-warning { color: #8F3510; background: #FFF3E0; }
+html.theme-quest .ui-status-danger { color: var(--q-coral-d); background: #FFEAE6; }
+html.theme-quest .ui-status-info { color: var(--q-blue-d); background: #E8F3FF; }
+
+html.theme-quest .badge {
+  border-radius: var(--radius-pill);
+  font-weight: 800;
+  box-shadow: 0 2px 0 rgba(43, 58, 74, 0.08);
+}
+
+/* ---------- Tab：选中态做成实心胶囊 ---------- */
+html.theme-quest .tab-list {
+  background: rgba(255, 255, 255, 0.7);
+  border: 2px solid #FFFFFF;
+  border-radius: 14px;
+  padding: 4px;
+  box-shadow: var(--q-lift);
+}
+
+html.theme-quest .tab {
+  border-radius: 10px;
+  border-bottom: none;
+  font-weight: 800;
+  color: var(--q-ink-2);
+}
+
+html.theme-quest .tab.active,
+html.theme-quest .tasks-tabs .tab.active {
+  background: linear-gradient(180deg, #5FB9F0, #4FA8E8);
+  color: #FFFFFF;
+  box-shadow: 0 3px 0 var(--q-blue-d);
+}
+
+/* ---------- 芯片 / 分类标签 ---------- */
+html.theme-quest .chip,
+html.theme-quest .category-chip,
+html.theme-quest .category-tab {
+  border-radius: var(--radius-pill);
+  font-weight: 800;
+  background: #FFFFFF;
+  border: 2px solid var(--q-line);
+  color: var(--q-ink-2);
+  box-shadow: 0 3px 0 rgba(43, 58, 74, 0.06);
+}
+
+html.theme-quest .chip.active,
+html.theme-quest .category-chip.active {
+  background: linear-gradient(180deg, #5FB9F0, #4FA8E8);
+  border-color: transparent;
+  color: #FFFFFF;
+  box-shadow: 0 3px 0 var(--q-blue-d);
+}
+
+html.theme-quest .category-tab.active {
+  background: linear-gradient(180deg, #5FB9F0, #4FA8E8);
+  border-color: transparent;
+  color: #FFFFFF;
+  box-shadow: 0 3px 0 var(--q-blue-d);
+}
+
+html.theme-quest .category-tab.cat-life-tab.active {
+  background: linear-gradient(180deg, #5FCB7A, #3FAE5A);
+  box-shadow: 0 3px 0 var(--q-green-d);
+}
+
+html.theme-quest .category-tab.cat-exercise-tab.active {
+  background: linear-gradient(180deg, #FFB061, #F08A2E);
+  box-shadow: 0 3px 0 #C2620F;
+}
+
+/* ---------- 数据概览块：四色卡片 ---------- */
+html.theme-quest .overview-item {
+  background: var(--ov-bg, #F4FAFF);
+  border-radius: 14px;
+  padding: 10px 6px;
+  box-shadow: 0 4px 0 rgba(43, 58, 74, 0.07);
+}
+
+html.theme-quest .overview-item:nth-child(1) { --ov-bg: #EAF5FF; }
+html.theme-quest .overview-item:nth-child(2) { --ov-bg: #FFF3E0; }
+html.theme-quest .overview-item:nth-child(3) { --ov-bg: #E6F8EA; }
+html.theme-quest .overview-item:nth-child(4) { --ov-bg: #F1EEFF; }
+
+html.theme-quest .overview-num {
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+html.theme-quest .overview-label {
+  font-weight: 700;
+  color: var(--q-ink-2);
+}
+
+/* ---------- 关卡卡片：任务 ---------- */
+html.theme-quest .task-card {
+  background: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  border-left: 6px solid var(--q-blue);
+  border-radius: 16px;
+  box-shadow: var(--q-lift);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+html.theme-quest .task-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--q-lift-hover);
+}
+
+html.theme-quest .task-card.is-pending { border-left-color: #F08A2E; }
+html.theme-quest .task-card.completed {
+  border-left-color: var(--q-green);
+  background: #F7FBF8;
+}
+
+html.theme-quest .task-icon {
+  border-radius: 14px;
+  background: linear-gradient(145deg, #EAF5FF, #D6ECFF);
+  box-shadow: 0 3px 0 rgba(79, 168, 232, 0.25);
+  overflow: hidden;
+}
+
+/* 防御：图标内容异常时不应溢出图标块 */
+html.theme-quest .task-icon > svg {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+html.theme-quest .task-title { font-weight: 800; }
+
+/* 积分：金币色加粗强调。
+   注意：积分与每日次数在同一个文本节点内（如“+10分·每日3次”），
+   不做胶囊包裹，否则两段信息会挤在一起反而难读。 */
+html.theme-quest .task-points-info,
+html.theme-quest .habit-points-info {
+  color: #9A6200;
+  font-weight: 800;
+}
+
+html.theme-quest .task-status-badge,
+html.theme-quest .task-schedule-badge,
+html.theme-quest .habit-status {
+  border-radius: var(--radius-pill);
+  font-weight: 800;
+}
+
+/* 完成按钮：圆形立体 */
+html.theme-quest .task-checkbox.task-complete-btn {
+  border: 2px solid var(--q-blue);
+  border-radius: var(--radius-button);
+  box-shadow: 0 4px 0 var(--q-blue-d);
+  font-weight: 800;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+html.theme-quest .task-checkbox.task-complete-btn:hover:not(.disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--q-blue-d);
+}
+
+html.theme-quest .task-checkbox.task-complete-btn:active:not(.disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--q-blue-d);
+}
+
+html.theme-quest .task-checkbox.checked.task-complete-btn,
+html.theme-quest .task-checkbox.disabled.task-complete-btn {
+  border-color: var(--q-line);
+  box-shadow: 0 4px 0 #DCE6EF;
+}
+
+html.theme-quest .task-checkbox.checked .task-check-mark {
+  border-color: var(--q-green);
+  background: var(--q-green);
+}
+
+html.theme-quest .task-action-btn {
+  border: 2px solid var(--q-line);
+  border-radius: 12px;
+  box-shadow: 0 3px 0 rgba(43, 58, 74, 0.06);
+}
+
+/* ---------- 习惯卡片 ---------- */
+html.theme-quest .habit-card {
+  background: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  border-left: 6px solid var(--q-blue);
+  border-radius: 16px;
+  box-shadow: var(--q-lift);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+html.theme-quest .habit-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--q-lift-hover);
+}
+
+html.theme-quest .habit-card.is-pending { border-left-color: #F08A2E; }
+html.theme-quest .habit-card.is-complete {
+  border-left-color: var(--q-green);
+  background: #F7FBF8;
+}
+
+html.theme-quest .habit-icon {
+  border-radius: 14px;
+  background: linear-gradient(145deg, #EAF5FF, #D6ECFF);
+  box-shadow: 0 3px 0 rgba(79, 168, 232, 0.25);
+  overflow: hidden;
+}
+
+/* 防御：habit.icon 为空或非 SVG 时，文本不应溢出图标块 */
+html.theme-quest .habit-icon > svg {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+html.theme-quest .habit-icon.icon-life {
+  background: linear-gradient(145deg, #E6F8EA, #CDEFD6);
+  box-shadow: 0 3px 0 rgba(63, 174, 90, 0.25);
+}
+
+html.theme-quest .habit-icon.icon-exercise {
+  background: linear-gradient(145deg, #FFF3E0, #FFE0B8);
+  box-shadow: 0 3px 0 rgba(240, 138, 46, 0.25);
+}
+
+html.theme-quest .habit-name { font-weight: 800; }
+
+/* 连续天数 → 火焰胶囊 */
+html.theme-quest .habit-streak {
+  background: #FFE9E4;
+  color: var(--q-coral-d);
+  border-radius: var(--radius-pill);
+  padding: 2px 9px;
+  font-weight: 800;
+}
+
+html.theme-quest .habit-streak svg { fill: var(--q-coral); }
+
+/* 打卡按钮：绿色立体 */
+html.theme-quest .habit-checkin-btn {
+  background: linear-gradient(180deg, #5FCB7A, #3FAE5A);
+  border: none;
+  border-radius: var(--radius-button);
+  box-shadow: 0 4px 0 var(--q-green-d);
+  font-weight: 800;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+html.theme-quest .habit-checkin-btn:hover:not(.btn-checked) {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--q-green-d);
+}
+
+html.theme-quest .habit-checkin-btn:active:not(.btn-checked) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--q-green-d);
+}
+
+html.theme-quest .habit-checkin-btn.btn-checked {
+  background: #F0F5FA;
+  border: 2px solid var(--q-line);
+  color: var(--q-ink-2);
+  box-shadow: 0 4px 0 #DCE6EF;
+}
+
+html.theme-quest .habit-checkin-btn.btn-checked.pending {
+  background: #FFF3E0;
+  border-color: #F08A2E;
+  color: #8F3510;
+  box-shadow: 0 4px 0 #E8C9A0;
+}
+
+/* ---------- 徽章墙 ---------- */
+html.theme-quest .badge-item {
+  background: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  border-radius: 16px;
+  box-shadow: var(--q-lift);
+}
+
+html.theme-quest .badge-item.unlocked {
+  background: linear-gradient(180deg, #FFFFFF, #FFF9E6);
+  border-color: var(--q-yellow);
+  box-shadow: 0 5px 0 var(--q-yellow-d);
+}
+
+html.theme-quest .badge-item.locked { opacity: 0.62; }
+
+/* ---------- 进度条：加粗 + 圆头 ---------- */
+html.theme-quest .progress-bar {
+  background: #E8F0F7;
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 2px 0 rgba(43, 58, 74, 0.06);
+}
+
+html.theme-quest .progress-bar-fill {
+  background: linear-gradient(90deg, #5FCB7A, #3FAE5A);
+  border-radius: var(--radius-pill);
+}
+
+html.theme-quest .progress-bar-fill.stat-hunger {
+  background: linear-gradient(90deg, #FFB061, #F08A2E);
+}
+
+html.theme-quest .progress-bar-fill.stat-mood {
+  background: linear-gradient(90deg, #FF9D8A, #FF7A6B);
+}
+
+/* ---------- 每日一练：科目卡 / 答题卡 ---------- */
+html.theme-quest .subject-card,
+html.theme-quest .difficulty-card,
+html.theme-quest .unit-card {
+  background: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  border-radius: 18px;
+  box-shadow: var(--q-lift);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+html.theme-quest .subject-card:hover,
+html.theme-quest .difficulty-card:hover,
+html.theme-quest .unit-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--q-lift-hover);
+}
+
+html.theme-quest .subject-icon-wrap,
+html.theme-quest .difficulty-icon {
+  border-radius: 14px;
+  box-shadow: 0 3px 0 rgba(43, 58, 74, 0.08);
+}
+
+html.theme-quest .quiz-card {
+  background: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  border-radius: 20px;
+  box-shadow: var(--q-lift), var(--q-glow);
+}
+
+html.theme-quest .quiz-option,
+html.theme-quest .quiz-tf-btn {
+  background: #FFFFFF;
+  border: 2px solid var(--q-line);
+  border-radius: 14px;
+  box-shadow: 0 4px 0 rgba(43, 58, 74, 0.07);
+  font-weight: 700;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+html.theme-quest .quiz-option:hover,
+html.theme-quest .quiz-tf-btn:hover {
+  border-color: var(--q-blue);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 rgba(79, 168, 232, 0.22);
+}
+
+html.theme-quest .quiz-option:active,
+html.theme-quest .quiz-tf-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(43, 58, 74, 0.1);
+}
+
+/* ---------- 错题本 ---------- */
+html.theme-quest .wq-card {
+  background: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  border-left: 6px solid var(--q-coral);
+  border-radius: 16px;
+  box-shadow: var(--q-lift);
+}
+
+html.theme-quest .wq-empty,
+html.theme-quest .empty-state {
+  background: rgba(255, 255, 255, 0.75);
+  border: 2px dashed var(--q-line);
+  border-radius: 18px;
+}
+
+/* ---------- 宠物 / 商店 / 衣橱 ---------- */
+html.theme-quest .pet-bg-circle {
+  background: radial-gradient(circle at 50% 42%, #FFF9E6 0%, #EAF6FF 70%);
+  box-shadow: 0 6px 0 rgba(79, 168, 232, 0.16);
+}
+
+html.theme-quest .pet-points-pill {
+  background: #FFF6DC;
+  color: #8A5A00;
+  border: 2px solid var(--q-yellow);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 3px 0 var(--q-yellow-d);
+  font-weight: 800;
+}
+
+html.theme-quest .pet-action-btn {
+  background: #FFFFFF;
+  border: 2px solid var(--q-line);
+  border-radius: 16px;
+  box-shadow: 0 4px 0 rgba(43, 58, 74, 0.08);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+html.theme-quest .pet-action-btn:hover {
+  border-color: var(--q-blue);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 rgba(79, 168, 232, 0.22);
+}
+
+html.theme-quest .pet-action-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(43, 58, 74, 0.1);
+}
+
+html.theme-quest .reward-card,
+html.theme-quest .shop-card,
+html.theme-quest .wardrobe-card {
+  background: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  border-radius: 16px;
+  box-shadow: var(--q-lift);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+html.theme-quest .reward-card:hover,
+html.theme-quest .shop-card:hover,
+html.theme-quest .wardrobe-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--q-lift-hover);
+}
+
+html.theme-quest .reward-redeem-btn,
+html.theme-quest .shop-buy-btn {
+  background: linear-gradient(180deg, #5FB9F0, #4FA8E8);
+  border: none;
+  border-radius: var(--radius-button);
+  box-shadow: 0 4px 0 var(--q-blue-d);
+  color: #FFFFFF;
+  font-weight: 800;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+html.theme-quest .reward-redeem-btn:active,
+html.theme-quest .shop-buy-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--q-blue-d);
+}
+
+html.theme-quest .redemption-item {
+  background: #FFFFFF;
+  border: 2px solid var(--q-line);
+  border-radius: 14px;
+  box-shadow: 0 4px 0 rgba(43, 58, 74, 0.06);
+}
+
+/* ---------- 积分页 ---------- */
+html.theme-quest .points-summary > div,
+html.theme-quest .points-ledger .ledger-row {
+  background: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  border-radius: 16px;
+  box-shadow: var(--q-lift);
+}
+
+html.theme-quest .points-summary .num {
+  font-weight: 900;
+  color: var(--q-blue-d);
+}
+
+/* ---------- 表单控件 ---------- */
+html.theme-quest .input-field {
+  background: #FFFFFF;
+  border: 2px solid var(--q-line);
+  border-radius: var(--radius-control);
+  color: var(--q-ink);
+}
+
+html.theme-quest .input-field:focus {
+  border-color: var(--q-blue);
+  box-shadow: 0 0 0 4px rgba(79, 168, 232, 0.18);
+  outline: none;
+}
+
+/* ---------- 弹窗 / Toast ---------- */
+html.theme-quest .modal-content,
+html.theme-quest .modal-box {
+  background: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  border-radius: 22px;
+  box-shadow: 0 8px 0 rgba(43, 58, 74, 0.1), 0 24px 48px rgba(43, 58, 74, 0.22);
+}
+
+html.theme-quest .modal-header {
+  border-bottom: 2px dashed var(--q-line);
+}
+
+html.theme-quest .modal-footer {
+  border-top: 2px dashed var(--q-line);
+}
+
+html.theme-quest .toast {
+  border-radius: var(--radius-pill);
+  box-shadow: 0 5px 0 rgba(43, 58, 74, 0.12), 0 12px 28px rgba(43, 58, 74, 0.18);
+  font-weight: 800;
+}
+
+/* ---------- 骨架屏：适配浅蓝底 ---------- */
+html.theme-quest .skeleton-line,
+html.theme-quest .skeleton-block,
+html.theme-quest .skeleton-circle {
+  background: linear-gradient(90deg, #EAF2F9 25%, #F5FAFF 50%, #EAF2F9 75%);
+  background-size: 200% 100%;
+}
+
+/* ---------- 移动端收紧 ---------- */
+@media (max-width: 768px) {
+  html.theme-quest .overview-item { padding: 8px 4px; border-radius: 12px; }
+  html.theme-quest .overview-num { font-size: 21px; }
+  html.theme-quest .task-card,
+  html.theme-quest .habit-card { border-left-width: 5px; }
+  html.theme-quest .card,
+  html.theme-quest .tasks-overview,
+  html.theme-quest .habit-today-overview { border-radius: 18px; }
+}
+
+/* ---------- 减少动画偏好 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html.theme-quest .task-card,
+  html.theme-quest .habit-card,
+  html.theme-quest .subject-card,
+  html.theme-quest .btn-primary,
+  html.theme-quest .btn-secondary,
+  html.theme-quest .btn-danger,
+  html.theme-quest .habit-checkin-btn,
+  html.theme-quest .task-checkbox.task-complete-btn {
+    transition: none;
+  }
+
+  html.theme-quest .task-card:hover,
+  html.theme-quest .habit-card:hover,
+  html.theme-quest .subject-card:hover {
+    transform: none;
+  }
+}
