@@ -99,17 +99,17 @@
 }
 
 @media (max-width: 768px) {
-  .habit-week { gap: 3px; margin-top: 7px; padding-top: 7px; }
-  .habit-week-cell { gap: 3px; }
-  .habit-week-day { font-size: 10px; }
-  .habit-week-mark { width: 24px; height: 24px; }
-  .habit-week-mark svg { width: 12px; height: 12px; }
-  .habit-week-dot { width: 7px; height: 7px; }
+  .habit-week { gap: 2px; margin-top: 5px; padding-top: 5px; }
+  .habit-week-cell { gap: 2px; }
+  .habit-week-day { font-size: 9px; }
+  .habit-week-mark { width: 20px; height: 20px; }
+  .habit-week-mark svg { width: 10px; height: 10px; }
+  .habit-week-dot { width: 6px; height: 6px; }
 }
 
 @media (max-width: 360px) {
-  .habit-week { gap: 2px; }
-  .habit-week-mark { width: 22px; height: 22px; }
-  .habit-week-mark svg { width: 11px; height: 11px; }
-  .habit-week-dot { width: 6px; height: 6px; }
+  .habit-week { gap: 1px; }
+  .habit-week-mark { width: 18px; height: 18px; }
+  .habit-week-mark svg { width: 9px; height: 9px; }
+  .habit-week-dot { width: 5px; height: 5px; }
 }

@@ -720,8 +720,65 @@ html.theme-flat .habit-week-cell.is-future .habit-week-mark {
 html.theme-flat .habit-week-cell.is-future .habit-week-day { color: #CBD3DE; }
 
 @media (max-width: 768px) {
-  html.theme-flat .habit-week { margin-top: 7px; padding-top: 7px; }
-  html.theme-flat .habit-week-cell { gap: 3px; }
-  html.theme-flat .habit-week-mark { width: 22px; height: 22px; }
-  html.theme-flat .habit-week-mark svg { width: 11px; height: 11px; }
+  html.theme-flat .habit-week { margin-top: 5px; padding-top: 5px; }
+  html.theme-flat .habit-week-cell { gap: 2px; }
+  html.theme-flat .habit-week-day { font-size: 9px; }
+  html.theme-flat .habit-week-mark { width: 19px; height: 19px; }
+  html.theme-flat .habit-week-mark svg { width: 10px; height: 10px; }
+}
+
+/* ============================================================
+   移动端顶栏：不透明底色
+   ------------------------------------------------------------
+   桌面端的白底顶栏在移动端会让状态栏区域没有可靠底色，
+   且主题一旦引入 backdrop-filter / transform 就会让 fixed 子元素
+   （底部 Tab 栏、「更多」面板）相对导航栏定位而错位。
+   因此移动端统一使用不透明深色顶栏，并关闭一切滤镜。
+   ============================================================ */
+@media (max-width: 768px) {
+  html.theme-flat .navbar {
+    background-color: #2D3A4B;
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: none;
+    color: #ffffff;
+  }
+
+  /* 状态栏底色兜底：即使顶栏没铺满安全区，状态栏区域也有同色底 */
+  html.theme-flat body::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--safe-top, 0px);
+    background: #2D3A4B;
+    z-index: 999;
+    pointer-events: none;
+  }
+
+  /* 卡片收紧：图标、字号、间距 */
+  html.theme-flat .task-card,
+  html.theme-flat .habit-card {
+    padding: 8px 10px;
+    gap: 8px;
+    border-radius: 11px;
+  }
+
+  html.theme-flat .task-icon,
+  html.theme-flat .habit-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    font-size: 18px;
+  }
+
+  html.theme-flat .task-checkbox.task-complete-btn,
+  html.theme-flat .habit-checkin-btn {
+    min-width: 72px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
 }

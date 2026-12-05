@@ -1,6 +1,6 @@
 // Service Worker - 米奇学习大闯关
 // 缓存静态资源，HTTPS 下自动生效（当前 HTTP 访问不注册，不影响使用）
-const CACHE = 'miqi-v19';
+const CACHE = 'miqi-v20';
 const CORE = [
   '/',
   '/index.html',

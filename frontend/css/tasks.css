@@ -184,33 +184,33 @@
   .tasks-parent-actions button::after { content: ""; position: absolute; inset: -5px 0; }
   .tasks-section { margin-top: 10px; }
   .tasks-list-hint { margin-bottom: 6px; font-size: 11px; line-height: 1.3; }
-  .tasks-list { gap: 10px; }
-  .task-card { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 10px; border-left-width: 3px; border-radius: 14px; }
-  .task-card.is-sortable { grid-template-columns: 24px auto minmax(0, 1fr) auto; }
-  .task-card .sort-handle { width: 24px; height: 44px; }
+  .tasks-list { gap: 8px; }
+  .task-card { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 10px; border-left-width: 3px; border-radius: 12px; }
+  .task-card.is-sortable { grid-template-columns: 20px auto minmax(0, 1fr) auto; }
+  .task-card .sort-handle { width: 20px; height: 40px; }
   .task-card .sort-handle::after { inset: -4px -10px; }
-  .task-icon { width: 40px; height: 40px; border-radius: 11px; font-size: 21px; }
-  .task-title { font-size: 14px; }
-  .task-heading { gap: 4px; }
+  .task-icon { width: 36px; height: 36px; border-radius: 10px; font-size: 18px; }
+  .task-title { font-size: 13px; }
+  .task-heading { gap: 3px; }
   .task-meta { gap: 3px; }
   .task-points-info,
   .task-desc,
-  .task-limit-info { margin-top: 2px; font-size: 12px; }
+  .task-limit-info { margin-top: 1px; font-size: 11px; }
   .task-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .task-status-badge,
-  .task-schedule-badge { min-height: 22px; padding: 2px 6px; font-size: 11px; }
+  .task-schedule-badge { min-height: 20px; padding: 1px 5px; font-size: 10px; }
   .task-schedule-badge { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .task-checkbox.task-complete-btn { grid-column: auto; grid-row: auto; flex-direction: row; width: auto; min-width: 80px; min-height: 44px; padding: 0 10px; gap: 4px; border-radius: 10px; font-size: 13px; }
-  .task-check-mark { width: 18px; height: 18px; font-size: 12px; }
-  .task-actions { grid-column: auto; grid-row: auto; gap: 6px; }
+  .task-checkbox.task-complete-btn { grid-column: auto; grid-row: auto; flex-direction: row; width: auto; min-width: 68px; min-height: 44px; padding: 0 8px; gap: 4px; border-radius: 9px; font-size: 12px; }
+  .task-check-mark { width: 16px; height: 16px; font-size: 11px; }
+  .task-actions { grid-column: auto; grid-row: auto; gap: 5px; }
   .task-action-btn { width: 44px; height: 44px; }
-  .pending-records { gap: 3px; margin-top: 4px; }
+  .pending-records { gap: 2px; margin-top: 3px; }
   .pending-record { gap: 4px; padding: 2px 4px; }
   .tasks-date-filter { padding: 10px; margin-bottom: 12px; }
 }
 @media (max-width: 340px) {
   .task-card { grid-template-columns: auto minmax(0, 1fr); }
-  .task-card.is-sortable { grid-template-columns: 24px auto minmax(0, 1fr); }
+  .task-card.is-sortable { grid-template-columns: 20px auto minmax(0, 1fr); }
   .task-checkbox.task-complete-btn { grid-column: 1 / -1; width: 100%; }
   .task-actions { grid-column: 1 / -1; grid-row: auto; }
   .task-actions button { flex: 1; }

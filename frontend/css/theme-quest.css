@@ -834,14 +834,90 @@ html.theme-quest .habit-week-cell.is-future .habit-week-mark {
 html.theme-quest .habit-week-cell.is-future .habit-week-day { color: #C5D2DE; }
 
 @media (max-width: 768px) {
-  html.theme-quest .habit-week { margin-top: 7px; padding-top: 7px; }
-  html.theme-quest .habit-week-cell { gap: 3px; }
-  html.theme-quest .habit-week-mark { width: 24px; height: 24px; }
-  html.theme-quest .habit-week-mark svg { width: 12px; height: 12px; }
+  html.theme-quest .habit-week { margin-top: 5px; padding-top: 5px; }
+  html.theme-quest .habit-week-cell { gap: 2px; }
+  html.theme-quest .habit-week-day { font-size: 9px; }
+  html.theme-quest .habit-week-mark { width: 20px; height: 20px; }
+  html.theme-quest .habit-week-mark svg { width: 10px; height: 10px; }
+  html.theme-quest .habit-week-cell.is-done .habit-week-mark { box-shadow: 0 2px 0 #2C8544; }
+  html.theme-quest .habit-week-cell.is-today .habit-week-mark { box-shadow: 0 0 0 2px rgba(255, 200, 61, 0.25); }
 }
 
 @media (max-width: 360px) {
-  html.theme-quest .habit-week-mark { width: 22px; height: 22px; }
-  html.theme-quest .habit-week-mark svg { width: 11px; height: 11px; }
+  html.theme-quest .habit-week-mark { width: 18px; height: 18px; }
+  html.theme-quest .habit-week-mark svg { width: 9px; height: 9px; }
   html.theme-quest .habit-week-cell.is-today .habit-week-mark { border-width: 2px; }
+}
+
+/* ============================================================
+   移动端顶栏：不透明底色 + 关闭 backdrop-filter
+   ------------------------------------------------------------
+   1) backdrop-filter 会让 .navbar 成为 fixed 子元素的包含块，
+      底部 Tab 栏与「更多」面板会相对导航栏定位而错位、飞出屏幕；
+   2) 半透明顶栏会让状态栏区域没有可靠底色，白色状态栏文字看不清。
+   因此移动端统一恢复为不透明深色顶栏。
+   ============================================================ */
+@media (max-width: 768px) {
+  html.theme-quest .navbar {
+    background-color: #2D3A4B;
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: none;
+    color: #ffffff;
+  }
+
+  /* 状态栏底色兜底：即使顶栏没铺满安全区，状态栏区域也有同色底 */
+  html.theme-quest body::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--safe-top, 0px);
+    background: #2D3A4B;
+    z-index: 999;
+    pointer-events: none;
+  }
+
+  /* 卡片收紧：图标、字号、间距、周格子 */
+  html.theme-quest .task-card,
+  html.theme-quest .habit-card {
+    padding: 8px 10px;
+    gap: 8px;
+    border-left-width: 4px;
+    border-radius: 13px;
+  }
+
+  html.theme-quest .task-icon,
+  html.theme-quest .habit-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    font-size: 18px;
+    box-shadow: 0 2px 0 rgba(79, 168, 232, 0.25);
+  }
+
+  html.theme-quest .task-icon > svg,
+  html.theme-quest .habit-icon > svg { width: 20px; height: 20px; }
+
+  html.theme-quest .task-checkbox.task-complete-btn,
+  html.theme-quest .habit-checkin-btn {
+    min-width: 72px;
+    padding: 0 10px;
+    border-radius: 9px;
+    font-size: 12px;
+    box-shadow: 0 3px 0 var(--q-blue-d);
+  }
+
+  html.theme-quest .habit-checkin-btn { box-shadow: 0 3px 0 var(--q-green-d); }
+  html.theme-quest .habit-checkin-btn.btn-checked,
+  html.theme-quest .task-checkbox.checked.task-complete-btn,
+  html.theme-quest .task-checkbox.disabled.task-complete-btn { box-shadow: 0 3px 0 #DCE6EF; }
+  html.theme-quest .habit-checkin-btn.btn-checked.pending { box-shadow: 0 3px 0 #E8C9A0; }
+
+  html.theme-quest .task-action-btn { border-radius: 10px; box-shadow: 0 2px 0 rgba(43, 58, 74, 0.06); }
+
+  html.theme-quest .habit-streak { padding: 1px 7px; }
 }

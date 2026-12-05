@@ -192,6 +192,11 @@ function renderNav(options = {}) {
   const moreBtn = mountEl.querySelector('#navMore');
   const morePanel = mountEl.querySelector('#navMorePanel');
   const moreBackdrop = mountEl.querySelector('#navMoreBackdrop');
+  // 「更多」面板与遮罩必须挂到 body，不能留在导航栏里：
+  // 导航栏在部分主题下带 backdrop-filter / transform，会成为 fixed 子元素的包含块，
+  // 面板会相对导航栏定位而飞出屏幕（表现为点「更多」没有任何内容弹出）。
+  if (morePanel) document.body.appendChild(morePanel);
+  if (moreBackdrop) document.body.appendChild(moreBackdrop);
   let moreOpen = false;
 
   function setMoreOpen(open, restoreFocus = false) {
