@@ -117,6 +117,8 @@
     if (!auth.requireAuth()) return;
     state.isParent = auth.isParent();
     renderNav({ container: '#nav-container' });
+    // 家长看到「孩子的积分明细」，孩子看到「积分明细」（同一 URL）
+    if (window.roleCopy) roleCopy.applyRoleCopy('points');
     if (state.isParent) {
       loadChildren();
     } else {

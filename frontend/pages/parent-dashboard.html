@@ -8,7 +8,7 @@
   <link rel="icon" href="/icons/icon-192.png">
   <link rel="stylesheet" href="../css/base.css?v=730cf8d598">
   <link rel="stylesheet" href="../css/components.css?v=f857c4b2f7">
-  <link rel="stylesheet" href="../css/parent-dashboard.css?v=8618ee1edc">
+  <link rel="stylesheet" href="../css/parent-dashboard.css?v=eda0041b82">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#ffffff">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -53,6 +53,9 @@
             <p class="section-description">任务完成和习惯打卡通过后才会发放积分。</p>
           </div>
           <a class="btn-primary" href="review.html">前往审核中心</a>
+        </div>
+        <div id="pendingList" class="pending-list" aria-busy="true" aria-live="polite">
+          <p class="pending-empty">正在加载待审核事项…</p>
         </div>
       </section>
 
@@ -132,7 +135,7 @@
   <script src="../js/utils/ui.js?v=f1d0c07aec"></script>
   <script src="../js/components/nav.js?v=cd1e1630e8"></script>
   <script src="../js/components/pet-sprite.js?v=221bf5e3cd"></script>
-  <script src="../js/pages/parent-dashboard.js?v=491efd9c27"></script>
+  <script src="../js/pages/parent-dashboard.js?v=00ee3194d8"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
       window.addEventListener('load', () => {

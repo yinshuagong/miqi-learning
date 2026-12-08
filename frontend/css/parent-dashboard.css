@@ -205,6 +205,40 @@ a.stat-card { min-height: 44px; }
 .parent-dashboard-page .modal-options { display: flex; flex-direction: column; gap: var(--space-2); }
 .parent-dashboard-page .modal-options .btn-secondary { width: 100%; }
 
+/* 待审核区块：总览页要直接看到待办，而不是只有一个跳转按钮。
+   之前这里只有引导语「任务完成和习惯打卡通过后才会发放积分」+ 一个按钮，
+   家长必须点进审核中心才知道有几条在等，总览等于没有总览。 */
+.parent-dashboard-page .pending-list { margin-top: var(--space-3); }
+.parent-dashboard-page .pending-count { margin: 0 0 var(--space-2); color: var(--color-text); font-size: var(--font-sm); }
+.parent-dashboard-page .pending-count strong { color: var(--color-accent-red); font-size: var(--font-lg); vertical-align: -1px; }
+.parent-dashboard-page .pending-items { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.parent-dashboard-page .pending-item {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  font-size: var(--font-sm);
+}
+.parent-dashboard-page .pending-item-main { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.parent-dashboard-page .pending-item-meta { flex-shrink: 0; color: var(--color-text-light); font-size: var(--font-xs); }
+.parent-dashboard-page .pending-more { margin: var(--space-2) 0 0; color: var(--color-text-light); font-size: var(--font-xs); }
+.parent-dashboard-page .pending-empty {
+  margin: 0; padding: var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-cream);
+  color: var(--color-text-light);
+  font-size: var(--font-sm);
+}
+.parent-dashboard-page .pending-empty-ok { color: var(--color-primary-green); }
+.parent-dashboard-page .pending-retry {
+  padding: 2px 6px;
+  border: none; background: none;
+  color: var(--color-focus);
+  font: inherit; text-decoration: underline; cursor: pointer;
+}
+
 @media (max-width: 900px) {
   .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .charts-row,

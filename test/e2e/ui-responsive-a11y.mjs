@@ -469,6 +469,69 @@ try {
     await page.close();
   }
 
+  // 角色文案层：同一 URL 下家长与孩子必须看到不同的标题，
+  // 否则会出现「家长打开任务页读到『等待家长审核』」这种角色错位
+  {
+    const pairs = [
+      ['/pages/tasks.html', '任务清单', '任务管理'],
+      ['/pages/habits.html', '好习惯养成', '习惯管理'],
+      ['/pages/pet.html', '我的宠物', '积分兑换'],
+      ['/pages/wrong-questions.html', '错题记录', '错题统计'],
+      ['/pages/points.html', '积分明细', '孩子的积分明细'],
+    ];
+    for (const [path, childH1, parentH1] of pairs) {
+      for (const [role, expected] of [['child', childH1], ['parent', parentH1]]) {
+        const { page, errors } = await createPage(role, 390);
+        await page.goto(base + path, { waitUntil: 'networkidle' });
+        assert.equal((await page.locator('.ui-page-title').textContent()).trim(), expected, `${path} 在 ${role} 下的标题不正确`);
+        assert.ok((await page.title()).startsWith(expected), `${path} 在 ${role} 下的 document.title 未跟随角色`);
+        assert.deepEqual(errors, []);
+        await page.close();
+      }
+    }
+    pass('角色文案层', '同一 URL 家长/孩子标题与页面名不同');
+  }
+
+  // 家长总览「待审核」区块：不能只有一个跳转按钮，
+  // 家长应当一眼看到有几条在等、分别是谁的什么
+  {
+    const { page, errors } = await createPage('parent', 390, (path) => {
+      if (path.endsWith('/reviews')) {
+        return {
+          reviews: [
+            { id: 1, kind: 'task', name: '整理书包', child_name: '米奇', points: 10, status: 'pending', created_at: '2026-12-08T20:00:00Z' },
+            { id: 2, kind: 'habit', name: '练琴', child_name: '米奇', points: 5, status: 'pending', created_at: '2026-12-08T19:00:00Z' },
+            { id: 3, kind: 'task', name: '读绘本', child_name: '米妮', points: 8, status: 'pending', created_at: '2026-12-08T18:00:00Z' },
+            { id: 4, kind: 'task', name: '口算', child_name: '米妮', points: 6, status: 'pending', created_at: '2026-12-08T17:00:00Z' },
+          ],
+          total: 4,
+          pending: 4,
+        };
+      }
+      return undefined;
+    });
+    await page.goto(base + '/pages/parent-dashboard.html', { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => document.querySelector('#pendingList')?.getAttribute('aria-busy') === 'false');
+    assert.equal(await page.locator('#pendingList .pending-item').count(), 3, '只展示前 3 条');
+    const text = await page.locator('#pendingList').textContent();
+    assert.ok(text.includes('共') && text.includes('4'), '应显示待审核总数');
+    assert.ok(text.includes('米奇') && text.includes('习惯打卡'), '条目应含孩子名与类型');
+    assert.ok(text.includes('还有 1 条'), '超出部分应提示还有多少');
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  {
+    const { page } = await createPage('parent', 390, (path) => {
+      if (path.endsWith('/reviews')) return { reviews: [], total: 0, pending: 0 };
+      return undefined;
+    });
+    await page.goto(base + '/pages/parent-dashboard.html', { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => document.querySelector('#pendingList')?.getAttribute('aria-busy') === 'false');
+    assert.ok((await page.locator('#pendingList').textContent()).includes('没有待审核事项'), '无待审核时应给正向空状态');
+    pass('家长总览待审核区块', '有数据展示前 3 条，无数据展示正向空状态');
+    await page.close();
+  }
+
   console.log(`\nUI regression: ${checks.length}/${checks.length} passed`);
 } finally {
   await browser.close();

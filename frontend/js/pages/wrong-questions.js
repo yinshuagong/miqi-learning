@@ -49,6 +49,8 @@
 
     // 渲染导航栏
     renderNav();
+    // 家长看到「错题统计」，孩子看到「错题记录」（同一 URL）
+    if (window.roleCopy) roleCopy.applyRoleCopy('wrong-questions');
 
     // 加载孩子列表（顶部筛选 + 新增弹窗共用）
     loadChildrenIntoSelect();

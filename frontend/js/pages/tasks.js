@@ -817,6 +817,8 @@
 
     // 渲染导航栏
     renderNav({ container: '#nav-container' });
+    // 家长看到「任务管理」，孩子看到「任务清单」（同一 URL）
+    if (window.roleCopy) roleCopy.applyRoleCopy('tasks');
 
     // 家长显示操作区
     if (state.isParent) {

@@ -56,6 +56,48 @@
     renderNav();
     bindEvents();
     loadChildren();
+    loadPending();
+  }
+
+  // ---------- 待审核事项（复用 GET /api/reviews?status=pending，不新增接口） ----------
+  async function loadPending() {
+    const box = document.getElementById('pendingList');
+    if (!box) return;
+    try {
+      const res = await api.get('/reviews', { status: 'pending' });
+      const data = res?.data || res || {};
+      const list = Array.isArray(data.reviews) ? data.reviews : [];
+      const pending = list.filter((r) => r.status === 'pending');
+      box.setAttribute('aria-busy', 'false');
+
+      if (pending.length === 0) {
+        box.innerHTML = '<p class="pending-empty pending-empty-ok">🎉 太棒了，目前没有待审核事项</p>';
+        return;
+      }
+
+      const shown = pending.slice(0, 3);
+      const rows = shown.map((r) => {
+        const kindName = r.kind === 'habit' ? '习惯打卡' : '任务';
+        const name = escapeHtml(r.name || '未命名');
+        const who = escapeHtml(r.child_name || '孩子');
+        const time = typeof formatTime === 'function' ? formatTime(r.created_at) : '';
+        return `<li class="pending-item">
+          <span class="pending-item-main">${who} · ${kindName}「${name}」</span>
+          <span class="pending-item-meta">+${Number(r.points) || 0} 分${time ? ` · ${time}` : ''}</span>
+        </li>`;
+      }).join('');
+      const rest = pending.length - shown.length;
+      box.innerHTML = `
+        <p class="pending-count">共 <strong>${pending.length}</strong> 条待审核</p>
+        <ul class="pending-items">${rows}</ul>
+        ${rest > 0 ? `<p class="pending-more">还有 ${rest} 条，去审核中心一并处理</p>` : ''}`;
+    } catch (e) {
+      // 待审核拉不到不影响总览其他区块，给一个就地重试入口即可
+      box.setAttribute('aria-busy', 'false');
+      box.innerHTML = '<p class="pending-empty">待审核事项加载失败，<button type="button" class="pending-retry" id="pendingRetry">重试</button></p>';
+      const retry = document.getElementById('pendingRetry');
+      if (retry) retry.addEventListener('click', loadPending);
+    }
   }
 
   // ---------- 事件绑定 ----------

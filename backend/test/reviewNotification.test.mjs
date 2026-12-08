@@ -29,6 +29,15 @@ function makeClient({ failNotification = false, habitBadges = [] } = {}) {
 
   const fixtures = [
     {
+      // revertReview 的查询：带 points_earned、无 child_name，且只可能是已通过的记录。
+      // 必须排在 approve 的夹具之前，否则会被当成 pending 而拒绝撤销
+      match: /SELECT tc\.id, tc\.child_id, tc\.points_earned/i,
+      rows: [{
+        id: RECORD_ID, child_id: CHILD_ID, points_earned: 10,
+        status: 'approved', title: TASK_TITLE,
+      }],
+    },
+    {
       // approveTask：按 tc 别名 + 带 title/child_name
       match: /FROM task_completions tc JOIN tasks t/i,
       rows: [{
@@ -131,8 +140,9 @@ async function run(kind, action, opts = {}) {
   };
   const next = (err) => errors.push(err);
 
-  const { approveReview, rejectReview } = await import('../src/controllers/reviewController.js');
-  const handler = action === 'approve' ? approveReview : rejectReview;
+  const { approveReview, rejectReview, revertReview } = await import('../src/controllers/reviewController.js');
+  const handlers = { approve: approveReview, reject: rejectReview, revert: revertReview };
+  const handler = handlers[action];
 
   const originalError = console.error;
   const swallowed = [];
@@ -256,7 +266,32 @@ function inspectNotification(log) {
   });
 }
 
-// ---------- 5. 超长文案被截断 ----------
+// ---------- 5. 家长撤销审核：只通知孩子，家长不该收到自己的动作 ----------
+{
+  const r = await run('task', 'revert');
+  const { notif, notifIndex, commitIndex } = inspectNotification(r.log);
+  check('撤销审核：接口成功且回到待审核', () => {
+    assert.equal(r.errors.length, 0, `未预期异常：${r.errors[0]?.message}`);
+    assert.equal(r.payload?.data?.status, 'pending');
+  });
+  check('撤销审核：通知只落孩子，不给自己加角标', () => {
+    assert.equal(notif.length, 1);
+    assert.equal(notif[0].params[0], CHILD_ID);
+    assert.match(notif[0].text, /VALUES\s*\(NULL::int/i);
+    assert.doesNotMatch(notif[0].text, /parent_children/i);
+  });
+  check('撤销审核：通知内容含任务名与扣回说明', () => {
+    assert.ok(notif[0].params[2].includes('撤销'), notif[0].params[2]);
+    assert.ok(notif[0].params[2].includes(TASK_TITLE), notif[0].params[2]);
+    assert.ok(notif[0].params[2].includes('扣回'), notif[0].params[2]);
+  });
+  check('撤销审核：通知在事务内且在 COMMIT 之前', () => {
+    assert.equal(notif[0].inTx, true);
+    assert.ok(notifIndex < commitIndex);
+  });
+}
+
+// ---------- 6. 超长文案被截断 ----------
 {
   const { notifyChildOnly } = await import('../src/services/notificationService.js');
   const { client, log } = makeClient();

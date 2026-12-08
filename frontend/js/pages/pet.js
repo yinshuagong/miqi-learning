@@ -49,6 +49,8 @@
   function init() {
     if (!auth.requireAuth()) return;
     renderNav();
+    // 家长看到「积分兑换」，孩子看到「我的宠物」（同一 URL）
+    if (window.roleCopy) roleCopy.applyRoleCopy('pet');
     bindEvents();
     if (auth.isParent()) {
       // 家长模式：宠物喂养/商城为儿童功能，隐藏左侧操作区并直接进入"积分兑换"管理

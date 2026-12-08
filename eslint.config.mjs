@@ -59,6 +59,8 @@ const appGlobals = {
   alertDialog: 'readonly', confirmDialog: 'readonly', promptDialog: 'readonly',
   // utils/theme.js
   MiqiTheme: 'readonly',
+  // utils/roleCopy.js
+  roleCopy: 'readonly',
   // components/nav.js
   renderNav: 'readonly', NAV_ICONS: 'readonly',
   // components/pet-sprite.js

@@ -480,10 +480,12 @@ export const revertReview = async (req, res, next) => {
     }
 
     // 通知孩子（撤销后儿童端收到通知）
+    // 用 notifyChildOnly 而不是 notifyChild：撤销是家长自己发起的动作，
+    // 再给家长插一行只会让操作者收到「家长撤销了…」并给自己加角标
     await runNotificationHook(client, async () => {
       const kindName = kind === 'task' ? '任务' : '习惯';
       const name = kind === 'task' ? r.title : r.name;
-      await notifyChild(r.child_id, 'review', `家长撤销了「${name}」${kindName}的审核，积分已扣回`, recordId, client);
+      await notifyChildOnly(r.child_id, 'review', `家长撤销了「${name}」${kindName}的审核，积分已扣回`, recordId, client);
     });
 
     await client.query('COMMIT');

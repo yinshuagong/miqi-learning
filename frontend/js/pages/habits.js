@@ -983,6 +983,8 @@
 
     // 渲染导航栏
     renderNav({ container: '#nav-container' });
+    // 家长看到「习惯管理」，孩子看到「好习惯养成」（同一 URL）
+    if (window.roleCopy) roleCopy.applyRoleCopy('habits');
 
     // 家长模式：显示添加习惯按钮；隐藏儿童统计/徽章区
     const isParent = auth.isParent();
