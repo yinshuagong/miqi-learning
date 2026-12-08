@@ -6,7 +6,7 @@
 import { pool } from '../config/database.js';
 import { awardPoints } from '../services/pointService.js';
 import { logAudit } from '../services/auditService.js';
-import { notifyChild, runNotificationHook } from '../services/notificationService.js';
+import { notifyChild, notifyChildOnly, runNotificationHook } from '../services/notificationService.js';
 import {
   cancelSourceReminders,
   createReviewReminder,
@@ -131,6 +131,12 @@ const approveTask = async (client, recordId, reviewerId) => {
     pointsEarned: r.points,
     pointsBalance: total,
   }));
+  // 通知孩子：审核通过是孩子唯一能感知到的正反馈，不通知就只能靠手动刷新页面
+  await runNotificationHook(client, () => notifyChildOnly(
+    r.child_id, 'review',
+    `家长通过了你的「${r.title}」任务，+${r.points} 积分`,
+    recordId, client
+  ));
   return { points: r.points, total };
 };
 
@@ -172,6 +178,14 @@ const approveHabit = async (client, recordId, reviewerId) => {
     pointsEarned,
     pointsBalance: total,
   }));
+  // 习惯打卡可能连带解锁徽章，徽章是孩子最在意的反馈，一并写进同一条通知
+  const badgeNames = (badges.new_badges || []).map((b) => b.name);
+  const badgeText = badgeNames.length > 0 ? `，解锁徽章「${badgeNames.join('」「')}」` : '';
+  await runNotificationHook(client, () => notifyChildOnly(
+    r.child_id, 'review',
+    `家长通过了你的「${r.name}」习惯打卡，+${pointsEarned} 积分${badgeText}`,
+    recordId, client
+  ));
   return { points: r.points, total, ...badges };
 };
 
@@ -222,6 +236,13 @@ const rejectRecord = async (client, table, kind, recordId, reviewerId) => {
     sourceName: record.source_name,
     reviewStatus: 'rejected',
   }));
+  // 拒绝同样要让孩子知道：否则孩子以为还在等审核，不能及时重做
+  await runNotificationHook(client, () => notifyChildOnly(
+    record.child_id, 'review',
+    `家长没有通过你的「${record.source_name}」${kind === 'task' ? '任务' : '习惯打卡'}，可以调整后再试一次`,
+    recordId, client
+  ));
+  return { childId: record.child_id, name: record.source_name };
 };
 
 /**

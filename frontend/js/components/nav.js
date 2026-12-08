@@ -96,6 +96,31 @@ function _esc(str) {
 }
 
 /**
+ * 页面级副作用登记表
+ *
+ * renderNav 会被同一个页面重复调用（例如提交任务后同步右上角积分），
+ * 而 30s 轮询与 document 级监听是挂在 window/document 上的，
+ * 不清理就会逐次叠加：儿童端每提交一次任务就多一个轮询器，
+ * 到 10 次时每个页面 30s 内会打 10 个未读数请求。
+ */
+const _navGlobals = { timer: null, listeners: [] };
+
+function _releaseNavGlobals() {
+  if (_navGlobals.timer) {
+    clearInterval(_navGlobals.timer);
+    _navGlobals.timer = null;
+  }
+  _navGlobals.listeners.forEach(([event, handler]) => {
+    document.removeEventListener(event, handler);
+  });
+  _navGlobals.listeners = [];
+  // 通知面板挂在 body 上，不随导航栏重建；重渲染时强制收起，
+  // 否则 DOM 换了新的、面板却还开着，状态与视觉不一致
+  const stalePanel = document.getElementById('notifPanel');
+  if (stalePanel) stalePanel.style.display = 'none';
+}
+
+/**
  * 渲染导航栏
  * 根据当前登录用户的角色生成对应导航项
  * @param {Object} [options] - 配置选项
@@ -110,6 +135,15 @@ function renderNav(options = {}) {
   const { container = '#navbar' } = options;
   const mountEl = document.querySelector(container);
   if (!mountEl) return null;
+
+  const isParent = user.role === 'parent';
+
+  // 先清掉上一次渲染留下的轮询与监听，再重新登记
+  _releaseNavGlobals();
+  const onDoc = (event, handler) => {
+    document.addEventListener(event, handler);
+    _navGlobals.listeners.push([event, handler]);
+  };
 
   const navItems = user.role === 'parent' ? PARENT_NAV_ITEMS : CHILD_NAV_ITEMS;
   const moreItems = user.role === 'parent' ? PARENT_MORE_ITEMS : CHILD_MORE_ITEMS;
@@ -174,11 +208,10 @@ function renderNav(options = {}) {
       <span class="navbar-username">${displayName}</span>
       ${pointsHtml}
       ${modeSwitchHtml}
-      ${user.role === 'parent' ? `
-      <button class="navbar-notif" id="navNotif" title="通知" aria-label="通知" aria-expanded="false" aria-controls="notifPanel">
+      <button class="navbar-notif" id="navNotif" title="${isParent ? '通知' : '消息'}" aria-label="${isParent ? '通知' : '消息'}" aria-expanded="false" aria-controls="notifPanel">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
         <span class="navbar-notif-badge" id="navNotifBadge" style="display:none;">0</span>
-      </button>` : ''}
+      </button>
       <button class="navbar-logout" id="navLogout" title="退出登录" aria-label="退出登录">
         ${NAV_ICONS.logout}
       </button>
@@ -218,12 +251,12 @@ function renderNav(options = {}) {
   morePanel.addEventListener('click', (event) => {
     if (event.target.closest('a')) setMoreOpen(false);
   });
-  document.addEventListener('click', (event) => {
+  onDoc('click', (event) => {
     if (moreOpen && !event.target.closest('#navMorePanel') && !event.target.closest('#navMore')) {
       setMoreOpen(false);
     }
   });
-  document.addEventListener('keydown', (event) => {
+  onDoc('keydown', (event) => {
     if (event.key === 'Escape' && moreOpen) {
       event.preventDefault();
       setMoreOpen(false, true);
@@ -268,7 +301,7 @@ function renderNav(options = {}) {
     });
   }
 
-  // ===== 通知铃铛（仅家长）：角标 + 下拉列表 + 30s 轮询 =====
+  // ===== 通知铃铛（家长「通知」/ 儿童「消息」）：角标 + 下拉列表 + 30s 轮询 =====
   let notifOpen = false;
   let lastNotifCount = 0;
   const notifBtn = mountEl.querySelector('#navNotif');
@@ -284,7 +317,7 @@ function renderNav(options = {}) {
     }
     // 新通知到达且面板未打开：toast 提示
     if (count > lastNotifCount && !notifOpen && window.ui && ui.showToast) {
-      ui.showToast(`您有 ${count} 条新通知待处理`, 'info');
+      ui.showToast(isParent ? `您有 ${count} 条新通知待处理` : `你有 ${count} 条新消息`, 'info');
     }
     lastNotifCount = count;
   }
@@ -307,16 +340,21 @@ function renderNav(options = {}) {
       const notifs = data.notifications || [];
       const escFn = (window.helpers && window.helpers.escapeHtml) ? window.helpers.escapeHtml : (s) => String(s ?? '');
       const fmtFn = (window.helpers && window.helpers.formatTime) ? window.helpers.formatTime : (s) => (s ? String(s).slice(0, 16) : '');
+      // 儿童的通知行 parent_id 恒为 NULL，后端 LEFT JOIN 出的 child_name 就是孩子自己，
+      // 显示出来等于「米奇 · 12-08 20:30」里的名字重复一遍，儿童端不展示
       const items = notifs.length === 0
-        ? '<div style="text-align:center;color:#999;padding:24px;">暂无通知</div>'
-        : notifs.map((n) => `
+        ? `<div style="text-align:center;color:#999;padding:24px;">${isParent ? '暂无通知' : '暂时没有新消息'}</div>`
+        : notifs.map((n) => {
+            const who = isParent ? escFn(n.child_name || '') : '';
+            return `
             <div style="padding:10px 12px;border-bottom:1px solid #f0f0f0;${n.is_read ? 'opacity:.6;' : 'background:#FFFDF5;'}">
               <div style="font-size:13px;line-height:1.5;">🔔 ${escFn(n.content)}</div>
-              <div style="font-size:11px;color:#999;margin-top:3px;">${escFn(n.child_name || '')} · ${fmtFn(n.created_at)}</div>
-            </div>`).join('');
+              <div style="font-size:11px;color:#999;margin-top:3px;">${who ? `${who} · ` : ''}${fmtFn(n.created_at)}</div>
+            </div>`;
+          }).join('');
       panel.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid #eee;font-weight:600;font-size:13px;">
-          <span>🔔 通知</span>
+          <span>${isParent ? '🔔 通知' : '🔔 我的消息'}</span>
           <button id="notifReadAll" style="font-size:12px;color:#5DC7F5;background:none;border:none;cursor:pointer;">全部已读</button>
         </div>
         ${items}`;
@@ -368,8 +406,8 @@ function renderNav(options = {}) {
     });
     // 初始加载 + 30s 轮询
     refreshNotifCount();
-    setInterval(refreshNotifCount, 30000);
-    document.addEventListener('click', () => {
+    _navGlobals.timer = setInterval(refreshNotifCount, 30000);
+    onDoc('click', () => {
       if (notifOpen) {
         const panel = document.getElementById('notifPanel');
         if (panel) panel.style.display = 'none';

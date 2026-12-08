@@ -47,4 +47,25 @@ export const notifyChild = async (childId, type, content, relatedId = null, clie
   );
 };
 
-export default { notifyParents, notifyChild, runNotificationHook };
+/**
+ * 只通知儿童本人（不插入家长行）
+ *
+ * 用于「家长发起、结果只对孩子有意义」的动作，例如审核通过/拒绝。
+ * 不能用 notifyChild：它同时给每个绑定家长插一行，家长点完「通过」会
+ * 立刻收到「家长通过了你的任务」，自己角标 +1 并弹提示。
+ * 也不能用 notifyParents：家长看不到自己刚做完的事没有价值，孩子才是需要知道的。
+ */
+export const notifyChildOnly = async (childId, type, content, relatedId = null, client = null) => {
+  const conn = client || pool;
+  // notifications.content 是 VARCHAR(300)。习惯一次解锁多个徽章时文案可能超长，
+  // 超长会让 INSERT 失败、再被 runNotificationHook 静默吞掉——正好是要修的问题本身。
+  // 按码点截断，避免把 emoji 的代理对切开留下半个字符。
+  const text = Array.from(String(content ?? '')).slice(0, 290).join('');
+  await conn.query(
+    `INSERT INTO notifications (parent_id, child_id, type, content, related_id)
+     VALUES (NULL::int, $1::int, $2::varchar, $3::varchar, $4::int)`,
+    [childId, type, text, relatedId]
+  );
+};
+
+export default { notifyParents, notifyChild, notifyChildOnly, runNotificationHook };
