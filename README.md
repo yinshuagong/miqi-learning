@@ -114,22 +114,79 @@ miqi/
 │   ├── demo.html                   # 功能演示页
 │   ├── pages/                      # 各功能页面
 │   │   ├── daily-practice.html     # 每日一练
-│   │   ├── tasks.html              # 任务清单
-│   │   ├── habits.html             # 好习惯养成
-│   │   ├── wrong-questions.html    # 错题记录
-│   │   ├── pet.html                # 九尾狐宠物
-│   │   └── parent-dashboard.html   # 家长面板
-│   ├── css/                        # 样式文件
-│   └── js/                         # 脚本文件
-│       ├── components/             # 通用组件
-│       ├── pages/                  # 页面逻辑
-│       └── utils/                  # 工具函数
+│   │   ├── tasks.html              # 任务清单 / 任务管理（同一 URL，按角色换文案）
+│   │   ├── habits.html             # 好习惯养成 / 习惯管理
+│   │   ├── wrong-questions.html    # 错题记录 / 错题统计
+│   │   ├── pet.html                # 九尾狐宠物 / 积分兑换
+│   │   ├── points.html             # 积分明细
+│   │   ├── points-deduct.html      # 积分扣除
+│   │   ├── review.html             # 审核中心（家长）
+│   │   ├── parent-dashboard.html   # 家长总览
+│   │   ├── reminders.html          # 小爱提醒（家长）
+│   │   ├── question-manage.html    # 题库管理（家长）
+│   │   └── agreement.html          # 用户协议 / 隐私政策
+│   ├── css/                        # 样式
+│   │   ├── base.css                # 设计令牌 + 全局重置 + 工具类
+│   │   ├── components.css          # 通用组件（弹窗/Toast/三态/徽章/待审核条）
+│   │   ├── theme-quest.css         # 儿童端「闯关冒险」主题 + 角色尺寸层
+│   │   ├── theme-flat.css          # 家长端「现代扁平」主题
+│   │   └── <页面名>.css            # 各页面专属样式
+│   ├── js/                         # 脚本
+│   │   ├── utils/                  # api / auth / ui / helpers / theme / roleCopy
+│   │   ├── components/             # nav / pet-sprite / sortable-list
+│   │   └── pages/                  # 页面逻辑
+│   └── sw.js                       # PWA Service Worker
+├── test/
+│   └── e2e/
+│       ├── ui-responsive-a11y.mjs  # UI 回归（67 条：响应式/无障碍/角色文案/断点）
+│       ├── theme-shots.mjs         # 主题改动的像素对比工具
+│       └── helpers.mjs
+├── scripts/
+│   ├── bump-asset-version.mjs      # 把内容哈希写进所有 HTML 的 ?v=
+│   └── shot-page.mjs               # 单页截图（前后对比）
+├── deploy/
+│   ├── update.sh                   # 服务器更新：备份库 → 拉代码 → 装依赖 → 重启
+│   └── rollback.sh                 # 回滚到上一个提交
+├── docs/                           # 部署、交接、方案文档
 ├── nginx/
 │   └── nginx.conf                  # Nginx 配置
 ├── docker-compose.yml              # Docker Compose 编排
-├── .dockerignore
-├── .gitignore
 └── README.md
+```
+
+> `@media` 断点只允许 `360px` / `768px` / `1024px` 三档，改错会被 UI 回归用例拦下。
+
+---
+
+## 🎨 前端约定
+
+改前端之前先看这几条，都是 2026-12 那轮改造定下的，破坏它们会让回归用例变红或让线上不更新：
+
+| 约定 | 说明 |
+|---|---|
+| **断点只有三档** | `360px`（极窄兜底）/ `768px`（唯一移动断点）/ `1024px`（宽屏）。写了别的数值会被 UI 回归用例「断点收敛为三档」拦下 |
+| **页面留白用令牌** | 顶部 `--page-top`、底部 `--page-bottom`（已含 fixed 导航与移动端 Tab 栏高度）。不要自己写 `calc(84px + var(--safe-top))` |
+| **主题只碰视觉层** | `theme-quest.css` / `theme-flat.css` 覆盖颜色、阴影、圆角、边框、背景；唯一例外是 quest 末尾的「角色尺寸层」，只允许覆盖 `--font-*` 三个字号令牌 |
+| **同一 URL 多角色用文案层** | `tasks / habits / pet / wrong-questions / points` 家长与孩子共用一个页面，标题与副标题在 `js/utils/roleCopy.js` 里按角色配，页面 JS 调 `roleCopy.applyRoleCopy('tasks')` |
+| **三态用 ui.js** | 加载 `ui.showLoadingState`、空 `ui.showEmpty`、错误 `ui.showError`。不要再自己拼「正在加载…」或用空状态冒充加载态 |
+| **徽章几何用令牌** | `--badge-height` / `--badge-padding` / `--badge-weight`，四套历史 class（`.ui-status` / `.status-badge` / `.status-pill` / `.status-tag`）都引用它们 |
+| **触控目标 44px** | 小按钮的视觉高度可以小，但热区靠 `::after { inset: -10px -4px }` 这类负内缩撑到 44px。**删规则时别把这些伪元素一起删了** |
+| **改完必须跑版本号脚本** | `npm run bump:assets`：把文件内容哈希写进 13 个 HTML 的 `?v=`，并自增 SW 缓存名。不跑会出现「改了没生效、刷新两次才看到」 |
+
+**验收命令**
+
+```bash
+npm run check        # ESLint + 后端 20 条 + UI 回归 67 条
+npm run lint         # 只跑 ESLint
+npm run bump:assets   # 改完 css/js 必跑
+```
+
+主题或布局类改动**必须看截图，不能只看断言**（12-05 有过「断言全绿但布局竖排」的事故）：
+
+```bash
+cd frontend && python -m http.server 3004 --bind 127.0.0.1   # 另开一个终端
+node test/e2e/theme-shots.mjs baseline   # 改造前拍基线
+node test/e2e/theme-shots.mjs verify     # 改造后逐字节比对
 ```
 
 ---
