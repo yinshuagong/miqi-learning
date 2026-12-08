@@ -87,6 +87,16 @@
   --z-modal: 2000;
   --z-toast: 3000;
   --z-loading: 4000;
+
+  /* 页面留白：顶部要避开 fixed 导航栏，底部要避开移动端 Tab 栏。
+     这两个值原先在 10 个文件里以 calc(84px + var(--safe-top)) 的形式各写一遍，
+     而 .points-main / .deduct-main 因为不是 .page-main，一条兜底都没吃到，
+     移动端最后一条记录被 Tab 栏永久盖住。集中成令牌后页面只引用，不再自己算。 */
+  --nav-h: 64px;                   /* 顶部导航栏高度（桌面） */
+  --nav-gap: 20px;                 /* 导航栏与内容之间的呼吸 */
+  --tabbar-h: 0px;                 /* 移动端底部 Tab 栏高度（桌面为 0） */
+  --page-top: calc(var(--nav-h) + var(--nav-gap) + var(--safe-top, 0px));
+  --page-bottom: var(--space-7);
 }
 
 /* ---------- 全局重置 ---------- */
@@ -597,6 +607,14 @@ select {
     --radius-card: 14px;
     --radius-button: 10px;
     --radius-control: 9px;
+
+    /* 移动端：导航栏压到 48px（+ 状态栏），底部让出 Tab 栏。
+       底部留白从「48px 空白」改为「Tab 栏高 + 安全区 + 16px」，
+       否则内容滚到底时最后一条会被 Tab 栏盖住。 */
+    --nav-h: 48px;
+    --nav-gap: 4px;
+    --tabbar-h: 58px;
+    --page-bottom: calc(var(--tabbar-h) + var(--safe-bottom, 0px) + 16px);
   }
 
   body { font-size: 15px; }

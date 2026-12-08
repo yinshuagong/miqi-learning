@@ -1,6 +1,6 @@
 .reminders-body .page-main {
-  padding-top: 84px;
-  padding-bottom: var(--space-5);
+  padding-top: var(--page-top);
+  padding-bottom: var(--page-bottom);
   min-height: 100vh;
   background: linear-gradient(180deg, var(--color-bg-cream), var(--color-bg-blue));
 }
@@ -65,7 +65,8 @@
 .loading-state { padding: var(--space-6) var(--space-4); text-align: center; color: var(--color-text-light); }
 .error-state { padding: var(--space-6) var(--space-4); }
 @media (max-width: 640px) {
-  .reminders-body .page-main { padding-top: calc(48px + var(--safe-top, 0px)); padding-inline: var(--space-2); padding-bottom: var(--space-5); }
+  /* 底部原先写死 var(--space-5)=18px，比 Tab 栏矮 40px，最后一张卡片会被盖住 */
+  .reminders-body .page-main { padding-top: var(--page-top); padding-inline: var(--space-2); padding-bottom: var(--page-bottom); }
   .reminders-page { gap: var(--space-2); }
   .reminders-page > .card { padding: var(--space-3); }
   .reminders-page .ui-page-header { align-items: center; flex-wrap: nowrap; }

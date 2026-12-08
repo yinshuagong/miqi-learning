@@ -20,6 +20,8 @@
   }
 
   async function loadLedger(childId) {
+    // 原来没有加载态：请求期间列表是空的，和「真没有记录」看起来一样
+    ui.showLoadingState(el.list, '正在加载积分记录…');
     try {
       const params = state.isParent && childId ? { child_id: childId } : {};
       const res = await api.get('/points/ledger', params);

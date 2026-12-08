@@ -1,5 +1,5 @@
 /* 宠物：减少装饰，突出状态与喂食/互动；管理操作收进次级入口 */
-.pet-main { padding: calc(84px + var(--safe-top, 0px)) 0 var(--space-7); min-height: 100vh; background: var(--color-page); }
+.pet-main { padding: var(--page-top) 0 var(--page-bottom); min-height: 100vh; background: var(--color-page); }
 .pet-container { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .pet-manage-header { grid-column: 1 / -1; margin-bottom: 0; }
 .pet-parent-header { margin-bottom: var(--space-4); }
@@ -130,7 +130,7 @@
 
 @media (max-width: 900px) { .pet-container { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) {
-  .pet-main { padding: calc(52px + var(--safe-top, 0px)) 0 calc(72px + var(--safe-bottom, 0px)); }
+  .pet-main { padding: var(--page-top) 0 var(--page-bottom); }
   .pet-main .container { padding-inline: var(--space-3); }
   .pet-stage,
   .pet-side { padding: var(--space-3); }

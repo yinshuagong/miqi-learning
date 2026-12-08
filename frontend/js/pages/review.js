@@ -40,6 +40,8 @@
     state.selected.clear();
     state.batchSummary = '';
     el.list.setAttribute('aria-busy', 'true');
+    // 首屏原本是整屏空白，家长不知道是在加载还是没有待审核
+    ui.showLoadingState(el.list, '正在加载审核记录…');
     updateToolbar();
     try {
       let pending = 0;

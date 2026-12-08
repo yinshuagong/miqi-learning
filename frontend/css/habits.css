@@ -3,7 +3,7 @@
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
-  padding: calc(84px + var(--safe-top, 0px)) var(--space-4) var(--space-7);
+  padding: var(--page-top) var(--space-4) var(--page-bottom);
 }
 .habits-header { margin-bottom: var(--space-4); }
 .habits-title { display: flex; align-items: center; gap: var(--space-2); }
@@ -103,7 +103,7 @@
 @keyframes particleBurst { to { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(.3); } }
 
 @media (max-width: 768px) {
-  .habits-main { padding: calc(52px + var(--safe-top, 0px)) 12px calc(72px + var(--safe-bottom, 0px)); }
+  .habits-main { padding: var(--page-top) 12px var(--page-bottom); }
   .habits-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
   .habits-title { gap: 6px; }
   .habits-title svg { width: 20px; height: 20px; }

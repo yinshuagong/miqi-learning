@@ -3,7 +3,7 @@
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
-  padding: calc(84px + var(--safe-top, 0px)) var(--space-4) var(--space-7);
+  padding: var(--page-top) var(--space-4) var(--page-bottom);
 }
 .tasks-header { margin-bottom: var(--space-4); }
 .tasks-title { display: flex; align-items: center; gap: var(--space-2); }
@@ -164,7 +164,7 @@
 @keyframes pointsFly { to { opacity: 0; transform: translateY(-60px); } }
 
 @media (max-width: 768px) {
-  .tasks-main { padding: calc(52px + var(--safe-top, 0px)) 12px calc(72px + var(--safe-bottom, 0px)); }
+  .tasks-main { padding: var(--page-top) 12px var(--page-bottom); }
   .tasks-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
   .tasks-header .ui-page-subtitle { display: none; }
   .tasks-header .tasks-parent-actions { margin: 0; }

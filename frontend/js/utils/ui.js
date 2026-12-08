@@ -290,16 +290,38 @@ const _ERROR_ICON = `
 `;
 
 /**
+ * 在容器中显示加载状态（骨架条 + 文案）
+ *
+ * 与 showEmpty / showError 同一套垂直节奏，避免每个页面自己拼一段
+ * 「正在加载…」的中文——项目里出现过「用空状态组件显示正在加载题目」
+ * 这种把加载态和空状态混用的写法，用户看不出是没数据还是还在请求。
+ * @param {HTMLElement|string} container - DOM 元素或选择器
+ * @param {string} [message='正在加载…'] - 提示文字
+ */
+function showLoadingState(container, message = '正在加载…') {
+  const el = typeof container === 'string' ? document.querySelector(container) : container;
+  if (!el) return;
+
+  el.setAttribute('aria-busy', 'true');
+  el.innerHTML = `<div class="ui-state ui-state-loading" role="status">
+    <div class="ui-state-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+    <p class="ui-state-text"></p>
+  </div>`;
+  el.querySelector('.ui-state-text').textContent = message;
+}
+
+/**
  * 在容器中显示空状态
  * @param {HTMLElement|string} container - DOM 元素或选择器
  * @param {string} [message='暂无数据'] - 提示文字
- * @param {string} [actionLabel] - 下一步操作文字
- * @param {Function} [onAction] - 下一步操作回调
+ * @param {string} [actionLabel] - 可选操作按钮文案
+ * @param {Function} [onAction] - 操作回调
  */
 function showEmpty(container, message = '暂无数据', actionLabel, onAction) {
   const el = typeof container === 'string' ? document.querySelector(container) : container;
   if (!el) return;
 
+  el.setAttribute('aria-busy', 'false');
   el.innerHTML = `<div class="empty-state">${_EMPTY_ICON}<p class="empty-state-text"></p></div>`;
   el.querySelector('.empty-state-text').textContent = message;
   if (actionLabel && onAction) {
@@ -322,6 +344,7 @@ function showError(container, message = '加载失败', onRetry) {
   const el = typeof container === 'string' ? document.querySelector(container) : container;
   if (!el) return;
 
+  el.setAttribute('aria-busy', 'false');
   el.innerHTML = `<div class="error-state">${_ERROR_ICON}<p class="error-state-text"></p>${onRetry ? '<button type="button" class="btn-secondary mt-16">重新加载</button>' : ''}</div>`;
   el.querySelector('.error-state-text').textContent = message;
 
@@ -342,4 +365,5 @@ window.ui = {
   hideLoading,
   showEmpty,
   showError,
+  showLoadingState,
 };

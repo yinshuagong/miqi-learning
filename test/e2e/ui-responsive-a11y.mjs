@@ -532,6 +532,62 @@ try {
     await page.close();
   }
 
+  // 页面留白令牌：顶部必须避开顶部导航，底部必须避开移动端 Tab 栏。
+  // 这两个值原先在 10 个文件里各写一份 calc(84px + safe-top)，而
+  // .points-main / .deduct-main 不是 .page-main，一条兜底都没吃到，最后一条记录被 Tab 栏盖住。
+  {
+    const pages = [
+      ['/pages/daily-practice.html', 'child'], ['/pages/tasks.html', 'child'],
+      ['/pages/habits.html', 'child'], ['/pages/wrong-questions.html', 'child'],
+      ['/pages/pet.html', 'child'], ['/pages/points.html', 'child'],
+      ['/pages/review.html', 'parent'], ['/pages/parent-dashboard.html', 'parent'],
+      ['/pages/reminders.html', 'parent'], ['/pages/question-manage.html', 'parent'],
+      ['/pages/points-deduct.html', 'parent'],
+    ];
+    for (const [path, role] of pages) {
+      const { page } = await createPage(role, 390);
+      await page.goto(base + path, { waitUntil: 'networkidle' });
+      const box = await page.evaluate(() => {
+        const main = document.querySelector('main');
+        const cs = getComputedStyle(main);
+        const nav = document.querySelector('.navbar');
+        const tab = document.querySelector('.navbar-nav');
+        return {
+          pt: parseFloat(cs.paddingTop),
+          pb: parseFloat(cs.paddingBottom),
+          navH: nav ? nav.getBoundingClientRect().height : 0,
+          tabH: tab && getComputedStyle(tab).position === 'fixed' ? tab.getBoundingClientRect().height : 0,
+        };
+      });
+      assert.ok(box.pt >= box.navH, `${path} 顶部留白 ${box.pt} 小于导航高度 ${box.navH}`);
+      assert.ok(box.pb >= box.tabH, `${path} 底部留白 ${box.pb} 小于 Tab 栏高度 ${box.tabH}`);
+      await page.close();
+    }
+    pass('页面留白令牌', '11 个页面顶部避开导航、底部避开 Tab 栏');
+  }
+
+  // 三态组件：加载态必须有自己的语义，不能借用空状态的皮
+  {
+    const { page, errors } = await createPage('parent', 390);
+    await page.goto(base + '/pages/review.html', { waitUntil: 'networkidle' });
+    const result = await page.evaluate(() => {
+      const box = document.getElementById('reviewList');
+      ui.showLoadingState(box, '正在加载');
+      const loading = box.querySelector('.ui-state-loading');
+      const busy = box.getAttribute('aria-busy');
+      ui.showEmpty(box, '空');
+      const emptyBusy = box.getAttribute('aria-busy');
+      return { hasLoading: !!loading, hasRole: loading?.getAttribute('role'), busy, emptyBusy, text: box.textContent.trim() };
+    });
+    assert.equal(result.hasLoading, true, '加载态应有 .ui-state-loading');
+    assert.equal(result.hasRole, 'status', '加载态应声明 role=status');
+    assert.equal(result.busy, 'true', '加载中 aria-busy 应为 true');
+    assert.equal(result.emptyBusy, 'false', '加载结束应复位 aria-busy');
+    assert.deepEqual(errors, []);
+    pass('三态加载/空状态语义', '加载态独立语义，aria-busy 正确切换');
+    await page.close();
+  }
+
   console.log(`\nUI regression: ${checks.length}/${checks.length} passed`);
 } finally {
   await browser.close();

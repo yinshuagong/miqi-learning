@@ -1,5 +1,5 @@
 /* 错题记录：到期优先、筛选易点、复习操作明确 */
-.wq-main { padding: calc(84px + var(--safe-top, 0px)) 0 var(--space-7); min-height: 100vh; background: var(--color-page); }
+.wq-main { padding: var(--page-top) 0 var(--page-bottom); min-height: 100vh; background: var(--color-page); }
 .wq-main .page-header { align-items: center; margin-bottom: var(--space-4); }
 .wq-main .page-title { display: flex; align-items: center; gap: var(--space-2); }
 .wq-main .page-title svg { color: var(--color-accent-orange); }

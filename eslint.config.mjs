@@ -54,7 +54,7 @@ const appGlobals = {
   ui: 'readonly', modal: 'readonly', toast: 'readonly',
   showToast: 'readonly', showModal: 'readonly', closeModal: 'readonly',
   showLoading: 'readonly', hideLoading: 'readonly',
-  showEmpty: 'readonly', showError: 'readonly',
+  showEmpty: 'readonly', showError: 'readonly', showLoadingState: 'readonly',
   toastSuccess: 'readonly', toastError: 'readonly', toastInfo: 'readonly',
   alertDialog: 'readonly', confirmDialog: 'readonly', promptDialog: 'readonly',
   // utils/theme.js

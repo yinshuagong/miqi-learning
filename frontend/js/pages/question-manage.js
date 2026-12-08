@@ -72,7 +72,8 @@
   async function loadQuestions() {
     const grid = $('#questionGrid');
     grid.setAttribute('aria-busy', 'true');
-    ui.showEmpty(grid, '正在加载题目…');
+    // 这里原本用 showEmpty 显示「正在加载题目…」，加载态套了空状态的皮
+    ui.showLoadingState(grid, '正在加载题目…');
     try {
       const params = {};
       const subject = $('#filterSubject').value;

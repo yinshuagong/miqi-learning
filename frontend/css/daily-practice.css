@@ -3,7 +3,7 @@
   width: 100%;
   max-width: 880px;
   margin: 0 auto;
-  padding: calc(84px + var(--safe-top, 0px)) var(--space-4) var(--space-7);
+  padding: var(--page-top) var(--space-4) var(--page-bottom);
 }
 
 .dp-header { margin-bottom: var(--space-5); }

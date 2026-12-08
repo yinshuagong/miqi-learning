@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>题库管理 - 米奇学习大闯关</title>
-  <link rel="stylesheet" href="../css/base.css?v=730cf8d598">
-  <link rel="stylesheet" href="../css/components.css?v=f857c4b2f7">
+  <link rel="stylesheet" href="../css/base.css?v=8f2fb068ed">
+  <link rel="stylesheet" href="../css/components.css?v=9f1f4b3003">
   <style>
-    .qm-page .page-main { padding-top: 84px; padding-bottom: var(--space-7); }
+    .qm-page .page-main { padding-top: var(--page-top); padding-bottom: var(--page-bottom); }
     .qm-page .ui-page-header { align-items: center; }
     .qm-page .ui-actions button { flex: 1 1 auto; }
     .qm-filters { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-4); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface-muted); }
@@ -45,7 +45,8 @@
     .qm-csv-text { font-family: monospace; font-size: var(--font-sm); }
     .qm-csv-preview { min-height: 24px; color: var(--color-text-light); font-size: var(--font-sm); }
     @media (max-width: 640px) {
-      .qm-page .page-main { padding-top: calc(48px + var(--safe-top, 0px)); padding-inline: var(--space-3); }
+      /* 顶部留白交给 --page-top，此处只收窄两侧；底部不能动，否则被 Tab 栏盖住 */
+      .qm-page .page-main { padding-inline: var(--space-3); }
       .qm-page .ui-page-header { align-items: stretch; }
       .qm-page .ui-actions { width: 100%; flex-direction: column; }
       .qm-filter-select { flex-basis: 100%; max-width: none; }
@@ -97,9 +98,9 @@
   <script src="../js/utils/helpers.js?v=917e2cb112"></script>
   <script src="../js/utils/api.js?v=5c450859e9"></script>
   <script src="../js/utils/auth.js?v=ac44e55b93"></script>
-  <script src="../js/utils/ui.js?v=f1d0c07aec"></script>
+  <script src="../js/utils/ui.js?v=29a7375092"></script>
   <script src="../js/components/nav.js?v=cd1e1630e8"></script>
-  <script src="../js/pages/question-manage.js?v=3ad0ecce60"></script>
+  <script src="../js/pages/question-manage.js?v=28e79547ae"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
       window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
