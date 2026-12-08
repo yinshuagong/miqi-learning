@@ -7,7 +7,6 @@
  * 依赖：ui.js（showToast）
  */
 
-/* eslint-disable */
 
 /**
  * Toast 快捷方法：成功提示

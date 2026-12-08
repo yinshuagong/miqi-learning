@@ -9,7 +9,6 @@
  * 4. 全部完成后展示总结
  */
 
-/* eslint-disable */
 
 (function () {
   'use strict';

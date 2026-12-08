@@ -4,8 +4,6 @@
  * Token 管理、用户信息存取、角色判断、登录态校验
  */
 
-/* eslint-disable */
-
 /**
  * Token 存储键名
  */
@@ -57,6 +55,14 @@ function getUser() {
  */
 function setUser(user) {
   localStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+
+/**
+ * 清除本地缓存的用户信息（保留 token）
+ * 与 removeToken() 区分：本函数只清用户信息，不改变登录态
+ */
+function removeUser() {
+  localStorage.removeItem(USER_KEY);
 }
 
 /**
@@ -183,20 +189,36 @@ function getParentToken() {
 
 /**
  * 恢复家长会话（从儿童模式返回）：切换 token/user 并清除备份
+ *
+ * 重要：备份不完整时必须返回 false 并清理备份，由调用方走「重新登录」。
+ * 不能只清 USER_KEY 就返回 true —— 那会留下「家长 token + 儿童用户信息」的错配状态，
+ * 导航会按儿童角色渲染，但请求以家长身份发出，是最难排查的一类 bug。
  * @returns {boolean} 是否恢复成功
  */
 function restoreParentSession() {
   const token = localStorage.getItem(PARENT_TOKEN_KEY);
   if (!token) return false;
-  setToken(token);
+
   const userStr = localStorage.getItem(PARENT_USER_KEY);
+  let parentUser = null;
   if (userStr) {
     try {
-      setUser(JSON.parse(userStr));
+      parentUser = JSON.parse(userStr);
     } catch (e) {
-      removeUser();
+      console.error('[auth] 家长会话的用户信息已损坏，需重新登录', e);
+      parentUser = null;
     }
   }
+
+  if (!parentUser || typeof parentUser !== 'object') {
+    // 备份不完整：清掉备份，让调用方走退出登录流程
+    localStorage.removeItem(PARENT_TOKEN_KEY);
+    localStorage.removeItem(PARENT_USER_KEY);
+    return false;
+  }
+
+  setToken(token);
+  setUser(parentUser);
   localStorage.removeItem(PARENT_TOKEN_KEY);
   localStorage.removeItem(PARENT_USER_KEY);
   return true;
@@ -209,6 +231,7 @@ window.auth = {
   removeToken,
   getUser,
   setUser,
+  removeUser,
   isLoggedIn,
   isParent,
   isChild,

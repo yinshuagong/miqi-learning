@@ -13,7 +13,6 @@
  * - 模式切换（切换到儿童模式）
  */
 
-/* eslint-disable */
 
 (function () {
   'use strict';

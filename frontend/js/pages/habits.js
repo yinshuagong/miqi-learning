@@ -10,7 +10,6 @@
  * 5. 徽章展示（已解锁/未解锁）
  */
 
-/* eslint-disable */
 
 (function () {
   'use strict';

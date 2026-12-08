@@ -1,7 +1,6 @@
 // 题库管理页 question-manage.js
 // 家长自行添加/删除题目（仅家长可访问）
 
-/* eslint-disable */
 
 (function () {
   'use strict';

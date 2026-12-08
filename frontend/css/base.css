@@ -345,6 +345,58 @@ select {
   font-size: var(--font-lg);
 }
 
+/* 迷你按钮：卡片内的行内操作（编辑/删除/撤销）。
+   这组样式原先只定义在 wrong-questions.css，而 habits.html / pet.html 并不引入该文件，
+   导致家长端的「编辑」「删除」「撤销」渲染成无边框无背景的裸文字。
+   按钮族统一放在 base.css，页面只做强调色覆盖。 */
+.btn-mini-primary,
+.btn-mini-secondary,
+.btn-mini-success,
+.btn-mini-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height-sm);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  font-size: var(--font-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.btn-mini-primary:hover,
+.btn-mini-secondary:hover,
+.btn-mini-success:hover,
+.btn-mini-danger:hover {
+  opacity: 0.88;
+}
+
+.btn-mini-primary {
+  border: 1px solid var(--color-primary-blue);
+  color: var(--color-white);
+  background: var(--color-primary-blue);
+}
+
+.btn-mini-secondary {
+  border: 1px solid var(--color-primary-blue);
+  color: var(--color-primary-blue);
+  background: var(--color-surface);
+}
+
+.btn-mini-success {
+  border: 1px solid var(--color-primary-green);
+  color: var(--color-white);
+  background: var(--color-primary-green);
+}
+
+.btn-mini-danger {
+  border: 1px solid var(--color-accent-red);
+  color: var(--color-white);
+  background: var(--color-accent-red);
+}
+
 /* ---------- 文字与布局工具类 ---------- */
 
 /* 文字居中 */

@@ -42,10 +42,7 @@
 .wq-meta-item svg { width: 14px; height: 14px; }
 .wq-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .wq-actions button { min-height: var(--control-height-sm); padding: var(--space-2) var(--space-3); font-size: var(--font-sm); border-radius: var(--radius-control); font-weight: 700; }
-.btn-mini-primary { border: 1px solid var(--color-primary-blue); color: var(--color-white); background: var(--color-primary-blue); }
-.btn-mini-secondary { border: 1px solid var(--color-primary-blue); color: var(--color-primary-blue); background: var(--color-surface); }
-.btn-mini-success { border: 1px solid var(--color-primary-green); color: var(--color-white); background: var(--color-primary-green); }
-.btn-mini-danger { border: 1px solid var(--color-accent-red); color: var(--color-white); background: var(--color-accent-red); }
+/* 迷你按钮的基础样式已统一到 base.css（habits / pet 页也需要），此处只保留本页的「描边化」强调 */
 .wq-actions .btn-mini-success { color: var(--color-primary-green); background: var(--color-surface); }
 .wq-actions .btn-mini-danger { color: var(--color-accent-red); background: var(--color-surface); }
 

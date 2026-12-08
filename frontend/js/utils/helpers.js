@@ -4,7 +4,6 @@
  * 提供日期、时间、防抖、节流、HTML 转义等工具函数
  */
 
-/* eslint-disable */
 
 /**
  * 格式化日期为 YYYY-MM-DD 格式

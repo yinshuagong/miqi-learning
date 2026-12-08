@@ -11,7 +11,6 @@
  * - 积分余额显示、等级解锁提示、今日互动次数
  */
 
-/* eslint-disable */
 
 (function () {
   'use strict';
@@ -157,7 +156,14 @@
       panelEl.innerHTML = ''; // 清空旧记录（表单在 panelEl 外，不受影响）
       if (isParent) {
         // 家长：显示静态表单并填充孩子下拉
-        try { await renderDeductForm(); } catch (e) { console.warn('表单渲染失败', e); }
+        // 注意：这里曾用 console.warn 静默吞掉异常，导致「积分扣除表单不可用」长期无人发现。
+        // 表单渲染失败必须让用户看见，否则点了没反应是最难排查的故障。
+        try {
+          await renderDeductForm();
+        } catch (e) {
+          console.error('[pet] 扣积分表单渲染失败', e);
+          if (window.ui && ui.showToast) ui.showToast('积分扣除表单加载失败，请刷新重试', 'error');
+        }
         panelEl.insertAdjacentHTML('beforeend', '<h3 class="deduct-list-title">📋 扣除记录</h3>');
       } else {
         panelEl.innerHTML = '<p class="field-hint">这里显示家长扣除你积分的记录</p>';
@@ -201,13 +207,15 @@
     const wrap = document.getElementById('ddFormWrap');
     if (!wrap) return;
     wrap.hidden = false;
+    // 必须在重建 options 之前取旧值，否则「保留原选中项」永远失效
+    const sel = document.getElementById('ddChildSel');
+    const selectedId = sel ? sel.value : '';
     const res = await api.get('/auth/children');
     const children = Array.isArray(res) ? res : (res.list || res.data || res.children || []);
-    const selectedId = sel?.value;
     deductChildren = children;
     if (sel) {
       sel.innerHTML = children.map((c) => `<option value="${c.id}" data-balance="${Number(c.points ?? 0)}">${escapeHtml(c.nickname || c.username || '孩子')}（${c.points ?? 0}分）</option>`).join('');
-      if (children.some((c) => String(c.id) === selectedId)) sel.value = selectedId;
+      if (selectedId && children.some((c) => String(c.id) === selectedId)) sel.value = selectedId;
     }
     const btn = document.getElementById('ddDeductBtn');
     if (btn && !btn.dataset.bound) {

@@ -7,8 +7,6 @@
  * 依赖：ui.js（showModal / closeModal）
  */
 
-/* eslint-disable */
-
 /**
  * 转义 HTML
  * @param {string} str - 原始字符串

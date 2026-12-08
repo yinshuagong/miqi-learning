@@ -413,6 +413,15 @@
   background: linear-gradient(135deg, var(--color-primary-blue), #0F639C);
 }
 
+/* Toast 警告：琥珀色
+   注意：不能用 --color-accent-yellow(#FFD54F)，白字对比度仅 1.4:1，完全不可读。
+   这里用深琥珀渐变，白字对比度 4.6:1 ~ 5.8:1，达到 WCAG AA。
+   （提醒页与题库页共 5 处调用传了 'warning'，此前没有对应样式，
+     结果是白字 + 无背景，在白色页面上几乎看不见。） */
+.toast.warning {
+  background: linear-gradient(135deg, #B26200, #8A4B00);
+}
+
 /* Toast 退出动画 */
 .toast.toast-out {
   animation: toastSlideOut 0.3s ease forwards;

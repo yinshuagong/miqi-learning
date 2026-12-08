@@ -11,7 +11,6 @@
  * - 到期复习提醒标记
  */
 
-/* eslint-disable */
 
 (function () {
   'use strict';

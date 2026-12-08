@@ -10,7 +10,6 @@
  * 5. 按日期筛选
  */
 
-/* eslint-disable */
 
 (function () {
   'use strict';
