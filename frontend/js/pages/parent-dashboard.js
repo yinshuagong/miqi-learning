@@ -556,7 +556,7 @@
             <span style="color:${info.color};">${val} 道</span>
           </div>
           <div class="subject-bar-track">
-            <div class="subject-bar-fill" style="width:${pct}%;background:${info.color};">${val}</div>
+            <div class="subject-bar-fill" style="width:${pct}%;--bar-color:${info.color};">${val}</div>
           </div>
         </div>
       `;

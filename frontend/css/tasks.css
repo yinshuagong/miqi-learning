@@ -126,11 +126,6 @@
 .task-action-btn { display: grid; place-items: center; width: var(--control-height-sm); height: var(--control-height-sm); border: 1px solid var(--color-border); border-radius: var(--radius-control); color: var(--color-text-light); background: var(--color-surface); }
 .task-action-btn:hover { border-color: var(--color-primary-blue); color: var(--color-primary-blue); background: var(--color-bg-blue); }
 .task-action-btn.delete-btn:hover { border-color: var(--color-accent-red); color: var(--color-accent-red); background: #FFEBEC; }
-.pending-records { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-2); }
-.pending-record { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); padding: 3px 5px; border-radius: var(--radius-small); color: #8F3510; background: #FFF3E8; font-size: 10px; line-height: 1.25; white-space: nowrap; }
-.pending-record > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.pending-cancel-btn { position: relative; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; min-height: 24px; padding: 0 7px; border: 1px solid var(--color-accent-red); border-radius: 6px; color: var(--color-accent-red); background: var(--color-surface); font-size: 10px; line-height: 1; font-weight: 700; }
-.pending-cancel-btn::after { content: ""; position: absolute; inset: -10px -4px; }
 
 .task-form-group { margin-bottom: var(--space-4); }
 .task-form-label { display: block; margin-bottom: var(--space-2); font-size: var(--font-sm); font-weight: 700; }
@@ -204,8 +199,6 @@
   .task-check-mark { width: 16px; height: 16px; font-size: 11px; }
   .task-actions { grid-column: auto; grid-row: auto; gap: 5px; }
   .task-action-btn { width: 44px; height: 44px; }
-  .pending-records { gap: 2px; margin-top: 3px; }
-  .pending-record { gap: 4px; padding: 2px 4px; }
   .tasks-date-filter { padding: 10px; margin-bottom: 12px; }
 }
 @media (max-width: 360px) {

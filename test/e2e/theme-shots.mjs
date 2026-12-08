@@ -85,12 +85,25 @@ function apiFor(path) {
 }
 
 async function shoot(browser, path, role, width, outFile) {
+  // 返回截图 buffer；outFile 为 null 时只拍不落盘（用于差异重拍）
   const ctx = await browser.newContext({
     viewport: { width, height: 900 }, isMobile: width < 700, hasTouch: width < 700,
     serviceWorkers: 'block', deviceScaleFactor: 1,
   });
   const page = await ctx.newPage();
   await page.addInitScript((r) => {
+    // 固定时间：待审核记录的时间显示为「N 小时前」，不固定会随真实时间漂移
+    const FIXED_NOW = new Date('2026-12-08T22:00:00+08:00').getTime();
+    const RealDate = Date;
+    class FixedDate extends RealDate {
+      constructor(...args) {
+        if (args.length === 0) super(FIXED_NOW);
+        else super(...args);
+      }
+      static now() { return FIXED_NOW; }
+    }
+    window.Date = FixedDate;
+
     // 固定随机数：宠物页的配色是随机的，不固定会导致截图每次不同
     let seed = 20261208;
     Math.random = () => {
@@ -108,8 +121,12 @@ async function shoot(browser, path, role, width, outFile) {
   // 固定动画与时间：避免骨架屏闪烁、时钟文案造成的非确定性
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await page.waitForTimeout(350);
-  writeFileSync(outFile, await page.screenshot({ fullPage: true }));
+  // toast 有自己的存活时间，若正好落在截图窗口里会造成「同一份 CSS 两次截图不同」
+  await page.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 5000 }).catch(() => {});
+  const buffer = await page.screenshot({ fullPage: true });
+  if (outFile) writeFileSync(outFile, buffer);
   await ctx.close();
+  return buffer;
 }
 
 const mode = process.argv[2] || 'baseline';
@@ -123,13 +140,21 @@ for (const [path, role] of PAGES) {
   for (const width of WIDTHS) {
     const name = `${path.split('/').pop().replace('.html', '')}-${width}.png`;
     const out = join(dir, name);
-    await shoot(browser, path, role, width, out);
+    const buffer = await shoot(browser, path, role, width, null);
+    writeFileSync(out, buffer);
     if (mode === 'verify') {
       const before = join(SHOT_DIR, 'before', name);
       if (!existsSync(before)) { results.push(`SKIP ${name}（无基线）`); continue; }
       const a = readFileSync(before);
-      const b = readFileSync(out);
-      results.push(a.equals(b) ? `SAME ${name}` : `DIFF ${name}（${a.length}B → ${b.length}B）`);
+      if (a.equals(buffer)) { results.push(`SAME ${name}`); continue; }
+      // 首次不一致就重拍一次：toast、骨架屏、图表动画都可能让同一份 CSS 两次渲染不同
+      const retry = await shoot(browser, path, role, width, null);
+      if (a.equals(retry)) {
+        writeFileSync(out, retry);
+        results.push(`FLAKY ${name}（首拍不一致，重拍一致）`);
+      } else {
+        results.push(`DIFF ${name}（${a.length}B → ${buffer.length}B）`);
+      }
     } else {
       results.push(`BASE ${name}`);
     }

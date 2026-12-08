@@ -51,12 +51,13 @@ const appGlobals = {
   debounce: 'readonly', throttle: 'readonly', renderWeekRow: 'readonly',
   percentage: 'readonly', randomColor: 'readonly',
   // utils/ui.js
-  ui: 'readonly', modal: 'readonly', toast: 'readonly',
+  // 注：components/modal.js 与 components/toast.js 已删除（从未被任何页面引入），
+  // 因此 modal / toast / alertDialog / confirmDialog / promptDialog / toastXxx
+  // 这些全局名一并移除，避免误导后来者以为还可以用。
+  ui: 'readonly',
   showToast: 'readonly', showModal: 'readonly', closeModal: 'readonly',
   showLoading: 'readonly', hideLoading: 'readonly',
   showEmpty: 'readonly', showError: 'readonly', showLoadingState: 'readonly',
-  toastSuccess: 'readonly', toastError: 'readonly', toastInfo: 'readonly',
-  alertDialog: 'readonly', confirmDialog: 'readonly', promptDialog: 'readonly',
   // utils/theme.js
   MiqiTheme: 'readonly',
   // utils/roleCopy.js

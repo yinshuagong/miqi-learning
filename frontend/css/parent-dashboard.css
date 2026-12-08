@@ -139,7 +139,9 @@ a.stat-card { min-height: 44px; }
 .subject-bar-row { display: flex; min-width: 0; flex-direction: column; gap: var(--space-1); }
 .subject-bar-header { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--font-sm); font-weight: 600; }
 .subject-bar-track { height: 18px; border-radius: var(--radius-pill); background: var(--color-surface-muted); overflow: hidden; }
-.subject-bar-fill { display: flex; align-items: center; justify-content: flex-end; height: 100%; min-width: 24px; padding-right: var(--space-2); border-radius: var(--radius-pill); color: var(--color-white); font-size: var(--font-xs); font-weight: 700; }
+/* 颜色由 JS 通过 --bar-color 传入（学科色来自设计令牌），
+   这样主题仍能决定缺省色，而不是被内联 background 永久压住 */
+.subject-bar-fill { display: flex; align-items: center; justify-content: flex-end; height: 100%; min-width: 24px; padding-right: var(--space-2); border-radius: var(--radius-pill); background: var(--bar-color, var(--color-primary-blue)); color: var(--color-white); font-size: var(--font-xs); font-weight: 700; }
 
 .points-breakdown { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px dashed var(--color-border); }
 .points-breakdown-title { margin-bottom: var(--space-2); font-size: var(--font-sm); font-weight: 700; }

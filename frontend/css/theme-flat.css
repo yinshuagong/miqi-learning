@@ -467,11 +467,10 @@ html.theme-flat .review-tab {
   font-weight: 600;
 }
 
-html.theme-flat .review-tab.active {
-  background: var(--color-bg-blue);
-  color: var(--f-indigo);
-  box-shadow: none;
-}
+/* 这里原来有一条 html.theme-flat .review-tab.active 规则，从未生效：
+   review.js 只用 aria-pressed 表达选中态，从不加 .active。
+   删除而不是改成 [aria-pressed="true"]——改过来会让选中态从实心蓝变成浅蓝，
+   相当于偷偷改设计；选中态目前由 review.html 的内联规则负责。 */
 
 /* ---------- 图表：克制配色 ---------- */
 html.theme-flat .bar-fill {
@@ -479,13 +478,8 @@ html.theme-flat .bar-fill {
   border-radius: 4px 4px 0 0;
 }
 
-html.theme-flat .bar-item.today .bar-fill,
-html.theme-flat .bar-fill.is-today {
-  background: var(--f-teal);
-}
-
 html.theme-flat .subject-bar-fill {
-  background: var(--f-indigo);
+  background: var(--bar-color, var(--f-indigo));
   border-radius: 4px;
 }
 
