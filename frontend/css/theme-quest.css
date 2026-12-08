@@ -59,16 +59,25 @@ html.theme-quest {
 
   --shadow-soft: 0 5px 0 rgba(43, 58, 74, 0.08);
   --shadow-hover: 0 7px 0 rgba(43, 58, 74, 0.1), 0 12px 24px rgba(79, 168, 232, 0.16);
+
+  /* ---- 组件用色（由原来散落在规则里的 hex 收敛而来）---- */
+  --q-blue-l: #5FB9F0;   /* 主蓝的浅端（渐变上半、hover） */
+  --q-green-l: #5FCB7A;   /* 主绿的浅端（渐变上半） */
+  --q-orange: #F08A2E;   /* 待审核橙：卡片左侧条、状态描边 */
+  --q-orange-l: #FFB061;   /* 待审核橙的浅端 */
+  --q-coin-bg: #FFF6DC;   /* 金币胶囊底 */
+  --q-coin-ink: #8A5A00;   /* 金币胶囊文字 */
+  --q-disabled: #DCE6EF;   /* 禁用态硬边 / 不可用文字 */
 }
 
 /* ---------- 页面背景：天空 → 草地，叠两团柔光 ---------- */
 html.theme-quest body {
   color: var(--q-ink);
-  background-color: #F2F9FF;
+  background-color: var(--color-bg-cream);
   background-image:
     radial-gradient(520px 300px at 88% 0%, rgba(255, 243, 201, 0.85) 0%, transparent 62%),
     radial-gradient(420px 240px at 4% 8%, rgba(255, 255, 255, 0.9) 0%, transparent 60%),
-    linear-gradient(180deg, #CFE9FF 0%, #EAF6FF 36%, #E4F5D6 100%);
+    linear-gradient(180deg, var(--q-sky) 0%, #EAF6FF 36%, var(--q-grass) 100%);
   background-attachment: fixed;
   background-repeat: no-repeat;
 }
@@ -102,8 +111,8 @@ html.theme-quest .nav-item.active {
 
 /* 积分 → 金币胶囊 */
 html.theme-quest .navbar-points {
-  background: #FFF6DC;
-  color: #8A5A00;
+  background: var(--q-coin-bg);
+  color: var(--q-coin-ink);
   border: 2px solid var(--q-yellow);
   border-radius: var(--radius-pill);
   box-shadow: 0 3px 0 var(--q-yellow-d);
@@ -149,7 +158,7 @@ html.theme-quest .ui-section-title {
 
 /* ---------- 按钮：立体（下沉式） ---------- */
 html.theme-quest .btn-primary {
-  background: linear-gradient(180deg, #5FB9F0, #4FA8E8);
+  background: linear-gradient(180deg, var(--q-blue-l), var(--q-blue));
   border: none;
   border-radius: var(--radius-button);
   box-shadow: 0 4px 0 var(--q-blue-d);
@@ -186,7 +195,7 @@ html.theme-quest .btn-secondary {
 }
 
 html.theme-quest .btn-secondary:hover {
-  background: #F2F9FF;
+  background: var(--color-bg-cream);
   transform: translateY(-1px);
   box-shadow: 0 5px 0 rgba(42, 120, 190, 0.24);
 }
@@ -222,10 +231,10 @@ html.theme-quest .ui-status {
   font-weight: 800;
 }
 
-html.theme-quest .ui-status-success { color: var(--q-green-d); background: #E6F8EA; }
+html.theme-quest .ui-status-success { color: var(--q-green-d); background: var(--color-bg-green); }
 html.theme-quest .ui-status-warning { color: #8F3510; background: #FFF3E0; }
 html.theme-quest .ui-status-danger { color: var(--q-coral-d); background: #FFEAE6; }
-html.theme-quest .ui-status-info { color: var(--q-blue-d); background: #E8F3FF; }
+html.theme-quest .ui-status-info { color: var(--q-blue-d); background: var(--color-bg-blue); }
 
 html.theme-quest .badge {
   border-radius: var(--radius-pill);
@@ -251,7 +260,7 @@ html.theme-quest .tab {
 
 html.theme-quest .tab.active,
 html.theme-quest .tasks-tabs .tab.active {
-  background: linear-gradient(180deg, #5FB9F0, #4FA8E8);
+  background: linear-gradient(180deg, var(--q-blue-l), var(--q-blue));
   color: #FFFFFF;
   box-shadow: 0 3px 0 var(--q-blue-d);
 }
@@ -270,26 +279,26 @@ html.theme-quest .category-tab {
 
 html.theme-quest .chip.active,
 html.theme-quest .category-chip.active {
-  background: linear-gradient(180deg, #5FB9F0, #4FA8E8);
+  background: linear-gradient(180deg, var(--q-blue-l), var(--q-blue));
   border-color: transparent;
   color: #FFFFFF;
   box-shadow: 0 3px 0 var(--q-blue-d);
 }
 
 html.theme-quest .category-tab.active {
-  background: linear-gradient(180deg, #5FB9F0, #4FA8E8);
+  background: linear-gradient(180deg, var(--q-blue-l), var(--q-blue));
   border-color: transparent;
   color: #FFFFFF;
   box-shadow: 0 3px 0 var(--q-blue-d);
 }
 
 html.theme-quest .category-tab.cat-life-tab.active {
-  background: linear-gradient(180deg, #5FCB7A, #3FAE5A);
+  background: linear-gradient(180deg, var(--q-green-l), var(--q-green));
   box-shadow: 0 3px 0 var(--q-green-d);
 }
 
 html.theme-quest .category-tab.cat-exercise-tab.active {
-  background: linear-gradient(180deg, #FFB061, #F08A2E);
+  background: linear-gradient(180deg, var(--q-orange-l), var(--q-orange));
   box-shadow: 0 3px 0 #C2620F;
 }
 
@@ -303,7 +312,7 @@ html.theme-quest .overview-item {
 
 html.theme-quest .overview-item:nth-child(1) { --ov-bg: #EAF5FF; }
 html.theme-quest .overview-item:nth-child(2) { --ov-bg: #FFF3E0; }
-html.theme-quest .overview-item:nth-child(3) { --ov-bg: #E6F8EA; }
+html.theme-quest .overview-item:nth-child(3) { --ov-bg: var(--color-bg-green); }
 html.theme-quest .overview-item:nth-child(4) { --ov-bg: #F1EEFF; }
 
 html.theme-quest .overview-num {
@@ -332,7 +341,7 @@ html.theme-quest .task-card:hover {
   box-shadow: var(--q-lift-hover);
 }
 
-html.theme-quest .task-card.is-pending { border-left-color: #F08A2E; }
+html.theme-quest .task-card.is-pending { border-left-color: var(--q-orange); }
 html.theme-quest .task-card.completed {
   border-left-color: var(--q-green);
   background: #F7FBF8;
@@ -392,7 +401,7 @@ html.theme-quest .task-checkbox.task-complete-btn:active:not(.disabled) {
 html.theme-quest .task-checkbox.checked.task-complete-btn,
 html.theme-quest .task-checkbox.disabled.task-complete-btn {
   border-color: var(--q-line);
-  box-shadow: 0 4px 0 #DCE6EF;
+  box-shadow: 0 4px 0 var(--q-disabled);
 }
 
 html.theme-quest .task-checkbox.checked .task-check-mark {
@@ -421,7 +430,7 @@ html.theme-quest .habit-card:hover {
   box-shadow: var(--q-lift-hover);
 }
 
-html.theme-quest .habit-card.is-pending { border-left-color: #F08A2E; }
+html.theme-quest .habit-card.is-pending { border-left-color: var(--q-orange); }
 html.theme-quest .habit-card.is-complete {
   border-left-color: var(--q-green);
   background: #F7FBF8;
@@ -442,7 +451,7 @@ html.theme-quest .habit-icon > svg {
 }
 
 html.theme-quest .habit-icon.icon-life {
-  background: linear-gradient(145deg, #E6F8EA, #CDEFD6);
+  background: linear-gradient(145deg, var(--color-bg-green), #CDEFD6);
   box-shadow: 0 3px 0 rgba(63, 174, 90, 0.25);
 }
 
@@ -466,7 +475,7 @@ html.theme-quest .habit-streak svg { fill: var(--q-coral); }
 
 /* 打卡按钮：绿色立体 */
 html.theme-quest .habit-checkin-btn {
-  background: linear-gradient(180deg, #5FCB7A, #3FAE5A);
+  background: linear-gradient(180deg, var(--q-green-l), var(--q-green));
   border: none;
   border-radius: var(--radius-button);
   box-shadow: 0 4px 0 var(--q-green-d);
@@ -488,12 +497,12 @@ html.theme-quest .habit-checkin-btn.btn-checked {
   background: #F0F5FA;
   border: 2px solid var(--q-line);
   color: var(--q-ink-2);
-  box-shadow: 0 4px 0 #DCE6EF;
+  box-shadow: 0 4px 0 var(--q-disabled);
 }
 
 html.theme-quest .habit-checkin-btn.btn-checked.pending {
   background: #FFF3E0;
-  border-color: #F08A2E;
+  border-color: var(--q-orange);
   color: #8F3510;
   box-shadow: 0 4px 0 #E8C9A0;
 }
@@ -522,16 +531,16 @@ html.theme-quest .progress-bar {
 }
 
 html.theme-quest .progress-bar-fill {
-  background: linear-gradient(90deg, #5FCB7A, #3FAE5A);
+  background: linear-gradient(90deg, var(--q-green-l), var(--q-green));
   border-radius: var(--radius-pill);
 }
 
 html.theme-quest .progress-bar-fill.stat-hunger {
-  background: linear-gradient(90deg, #FFB061, #F08A2E);
+  background: linear-gradient(90deg, var(--q-orange-l), var(--q-orange));
 }
 
 html.theme-quest .progress-bar-fill.stat-mood {
-  background: linear-gradient(90deg, #FF9D8A, #FF7A6B);
+  background: linear-gradient(90deg, #FF9D8A, var(--q-coral));
 }
 
 /* ---------- 每日一练：科目卡 / 答题卡 ---------- */
@@ -611,8 +620,8 @@ html.theme-quest .pet-bg-circle {
 }
 
 html.theme-quest .pet-points-pill {
-  background: #FFF6DC;
-  color: #8A5A00;
+  background: var(--q-coin-bg);
+  color: var(--q-coin-ink);
   border: 2px solid var(--q-yellow);
   border-radius: var(--radius-pill);
   box-shadow: 0 3px 0 var(--q-yellow-d);
@@ -657,7 +666,7 @@ html.theme-quest .wardrobe-card:hover {
 
 html.theme-quest .reward-redeem-btn,
 html.theme-quest .shop-buy-btn {
-  background: linear-gradient(180deg, #5FB9F0, #4FA8E8);
+  background: linear-gradient(180deg, var(--q-blue-l), var(--q-blue));
   border: none;
   border-radius: var(--radius-button);
   box-shadow: 0 4px 0 var(--q-blue-d);
@@ -775,12 +784,12 @@ html.theme-quest .skeleton-circle {
    今天未打卡 = 黄色虚线待办；未来 = 极淡虚线
    ============================================================ */
 html.theme-quest .habit-week {
-  border-top: 2px dashed #E3EDF5;
+  border-top: 2px dashed var(--q-line);
 }
 
 html.theme-quest .habit-week-day {
   font-weight: 800;
-  color: #A8B6C4;
+  color: var(--q-muted);
 }
 
 html.theme-quest .habit-week-mark {
@@ -792,23 +801,23 @@ html.theme-quest .habit-week-mark {
 html.theme-quest .habit-week-mark svg { width: 15px; height: 15px; }
 
 html.theme-quest .habit-week-cell.is-done .habit-week-mark {
-  background: linear-gradient(145deg, #3FAE5A, #63C97D);
-  box-shadow: 0 3px 0 #2C8544;
+  background: linear-gradient(145deg, var(--q-green), #63C97D);
+  box-shadow: 0 3px 0 var(--q-green-d);
   color: #FFFFFF;
 }
 
 html.theme-quest .habit-week-cell.is-pending .habit-week-mark {
   background: #FFF8EC;
-  border: 2px dashed #F08A2E;
+  border: 2px dashed var(--q-orange);
   box-shadow: none;
-  color: #F08A2E;
+  color: var(--q-orange);
 }
 
 html.theme-quest .habit-week-cell.is-pending .habit-week-day { color: #B86A12; }
 
 html.theme-quest .habit-week-cell.is-today .habit-week-mark {
   background: #FFFFFF;
-  border: 2.5px dashed #E0A200;
+  border: 2.5px dashed var(--q-yellow-d);
   box-shadow: 0 0 0 3px rgba(255, 200, 61, 0.25);
 }
 
@@ -824,13 +833,13 @@ html.theme-quest .habit-week-cell.is-na .habit-week-mark {
 }
 
 html.theme-quest .habit-week-cell.is-na .habit-week-day {
-  color: #DCE6EF;
+  color: var(--q-disabled);
   opacity: 0.6;
 }
 
 html.theme-quest .habit-week-cell.is-future .habit-week-mark {
   background: transparent;
-  border: 2px dashed #E3EDF5;
+  border: 2px dashed var(--q-line);
 }
 
 html.theme-quest .habit-week-cell.is-future .habit-week-day { color: #C5D2DE; }
@@ -841,7 +850,7 @@ html.theme-quest .habit-week-cell.is-future .habit-week-day { color: #C5D2DE; }
   html.theme-quest .habit-week-day { font-size: 9px; }
   html.theme-quest .habit-week-mark { width: 20px; height: 20px; }
   html.theme-quest .habit-week-mark svg { width: 10px; height: 10px; }
-  html.theme-quest .habit-week-cell.is-done .habit-week-mark { box-shadow: 0 2px 0 #2C8544; }
+  html.theme-quest .habit-week-cell.is-done .habit-week-mark { box-shadow: 0 2px 0 var(--q-green-d); }
   html.theme-quest .habit-week-cell.is-today .habit-week-mark { box-shadow: 0 0 0 2px rgba(255, 200, 61, 0.25); }
 }
 
@@ -916,7 +925,7 @@ html.theme-quest .habit-week-cell.is-future .habit-week-day { color: #C5D2DE; }
   html.theme-quest .habit-checkin-btn { box-shadow: 0 3px 0 var(--q-green-d); }
   html.theme-quest .habit-checkin-btn.btn-checked,
   html.theme-quest .task-checkbox.checked.task-complete-btn,
-  html.theme-quest .task-checkbox.disabled.task-complete-btn { box-shadow: 0 3px 0 #DCE6EF; }
+  html.theme-quest .task-checkbox.disabled.task-complete-btn { box-shadow: 0 3px 0 var(--q-disabled); }
   html.theme-quest .habit-checkin-btn.btn-checked.pending { box-shadow: 0 3px 0 #E8C9A0; }
 
   html.theme-quest .task-action-btn { border-radius: 10px; box-shadow: 0 2px 0 rgba(43, 58, 74, 0.06); }
