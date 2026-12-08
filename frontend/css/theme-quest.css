@@ -545,7 +545,6 @@ html.theme-quest .progress-bar-fill.stat-mood {
 
 /* ---------- 每日一练：科目卡 / 答题卡 ---------- */
 html.theme-quest .subject-card,
-html.theme-quest .difficulty-card,
 html.theme-quest .unit-card {
   background: #FFFFFF;
   border: 2px solid #FFFFFF;
@@ -555,14 +554,12 @@ html.theme-quest .unit-card {
 }
 
 html.theme-quest .subject-card:hover,
-html.theme-quest .difficulty-card:hover,
 html.theme-quest .unit-card:hover {
   transform: translateY(-2px);
   box-shadow: var(--q-lift-hover);
 }
 
-html.theme-quest .subject-icon-wrap,
-html.theme-quest .difficulty-icon {
+html.theme-quest .subject-icon-wrap {
   border-radius: 14px;
   box-shadow: 0 3px 0 rgba(43, 58, 74, 0.08);
 }
@@ -606,7 +603,6 @@ html.theme-quest .wq-card {
   box-shadow: var(--q-lift);
 }
 
-html.theme-quest .wq-empty,
 html.theme-quest .empty-state {
   background: rgba(255, 255, 255, 0.75);
   border: 2px dashed var(--q-line);
@@ -689,8 +685,7 @@ html.theme-quest .redemption-item {
 }
 
 /* ---------- 积分页 ---------- */
-html.theme-quest .points-summary > div,
-html.theme-quest .points-ledger .ledger-row {
+html.theme-quest .points-summary > div {
   background: #FFFFFF;
   border: 2px solid #FFFFFF;
   border-radius: 16px;
@@ -717,8 +712,7 @@ html.theme-quest .input-field:focus {
 }
 
 /* ---------- 弹窗 / Toast ---------- */
-html.theme-quest .modal-content,
-html.theme-quest .modal-box {
+html.theme-quest .modal-content {
   background: #FFFFFF;
   border: 2px solid #FFFFFF;
   border-radius: 22px;
@@ -741,7 +735,6 @@ html.theme-quest .toast {
 
 /* ---------- 骨架屏：适配浅蓝底 ---------- */
 html.theme-quest .skeleton-line,
-html.theme-quest .skeleton-block,
 html.theme-quest .skeleton-circle {
   background: linear-gradient(90deg, #EAF2F9 25%, #F5FAFF 50%, #EAF2F9 75%);
   background-size: 200% 100%;

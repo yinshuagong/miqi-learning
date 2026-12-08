@@ -546,8 +546,7 @@ html.theme-flat .speaker-options label {
 
 /* ---------- 空状态 / 错误状态 ---------- */
 html.theme-flat .empty-state,
-html.theme-flat .error-state,
-html.theme-flat .wq-empty {
+html.theme-flat .error-state {
   background: var(--f-surface);
   border: 1px dashed var(--f-line-strong);
   border-radius: 12px;
@@ -569,8 +568,7 @@ html.theme-flat .input-field:focus {
 }
 
 /* ---------- 弹窗 / Toast ---------- */
-html.theme-flat .modal-content,
-html.theme-flat .modal-box {
+html.theme-flat .modal-content {
   background: var(--f-surface);
   border: 1px solid var(--f-line);
   border-radius: 14px;
@@ -627,8 +625,7 @@ html.theme-flat .shop-buy-btn {
 }
 
 /* ---------- 积分页 ---------- */
-html.theme-flat .points-summary > div,
-html.theme-flat .points-ledger .ledger-row {
+html.theme-flat .points-summary > div {
   background: var(--f-surface);
   border: 1px solid var(--f-line);
   border-radius: 12px;
@@ -643,7 +640,6 @@ html.theme-flat .points-summary .num {
 
 /* ---------- 骨架屏 ---------- */
 html.theme-flat .skeleton-line,
-html.theme-flat .skeleton-block,
 html.theme-flat .skeleton-circle {
   background: linear-gradient(90deg, var(--f-skeleton) 25%, #F5F7FA 50%, var(--f-skeleton) 75%);
   background-size: 200% 100%;
