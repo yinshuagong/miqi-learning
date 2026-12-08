@@ -37,7 +37,8 @@ const PAGES = [
   ['/pages/question-manage.html', 'parent'],
   ['/pages/points-deduct.html', 'parent'],
 ];
-const WIDTHS = [390, 1280];
+// 可通过 SHOT_WIDTHS=390,620,1280 覆盖，D2 断点统一需要多档验证
+const WIDTHS = (process.env.SHOT_WIDTHS || '390,1280').split(',').map(Number);
 
 const WEEK = [
   { weekday: 2, approved: 1, pending: 0 }, { weekday: 3, approved: 1, pending: 0 },

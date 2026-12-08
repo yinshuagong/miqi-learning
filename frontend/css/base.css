@@ -651,7 +651,7 @@ select {
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 768px) {
   /* 全局容器 */
   .container,
   .main-container,

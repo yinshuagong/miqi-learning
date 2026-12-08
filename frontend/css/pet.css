@@ -128,8 +128,8 @@
 .emoji-option { display: grid; place-items: center; width: var(--control-height-sm); height: var(--control-height-sm); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); font-size: var(--font-lg); }
 .emoji-option.selected { border: 2px solid var(--color-primary-blue); background: var(--color-bg-blue); }
 
-@media (max-width: 900px) { .pet-container { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 600px) {
+@media (max-width: 1024px) { .pet-container { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 768px) {
   .pet-main { padding: var(--page-top) 0 var(--page-bottom); }
   .pet-main .container { padding-inline: var(--space-3); }
   .pet-stage,

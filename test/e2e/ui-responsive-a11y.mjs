@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { BASE_URL } from './helpers.mjs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const FRONTEND_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'frontend');
+const FRONTEND_CSS = join(FRONTEND_ROOT, 'css');
+const FRONTEND_PAGES = join(FRONTEND_ROOT, 'pages');
 
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 const base = BASE_URL.replace(/\/$/, '');
@@ -586,6 +593,24 @@ try {
     assert.deepEqual(errors, []);
     pass('三态加载/空状态语义', '加载态独立语义，aria-busy 正确切换');
     await page.close();
+  }
+
+  // 断点收敛：全项目只允许 360 / 768 / 1024 三档。
+  // 改造前有 340/400/480/600/640/900/769 九种混用，同一台 620px 设备上
+  // 导航已经切成底部 Tab 栏，pet 页却还是桌面双栏。
+  {
+    const ALLOWED = new Set(['360', '768', '1024']);
+    const files = readdirSync(FRONTEND_CSS).filter((f) => f.endsWith('.css')).map((f) => join(FRONTEND_CSS, f));
+    const htmlFiles = readdirSync(FRONTEND_PAGES).filter((f) => f.endsWith('.html')).map((f) => join(FRONTEND_PAGES, f));
+    const offenders = [];
+    for (const file of [...files, ...htmlFiles, join(FRONTEND_ROOT, 'index.html')]) {
+      const src = readFileSync(file, 'utf8');
+      for (const match of src.matchAll(/@media\s*\(max-width:\s*(\d+)px/g)) {
+        if (!ALLOWED.has(match[1])) offenders.push(`${file.split(/[\\/]/).slice(-2).join('/')}: ${match[1]}px`);
+      }
+    }
+    assert.deepEqual(offenders, [], `出现了非标准断点：${offenders.join(', ')}`);
+    pass('断点收敛为三档', '360 / 768 / 1024，无 340/400/480/600/640/900 残留');
   }
 
   console.log(`\nUI regression: ${checks.length}/${checks.length} passed`);

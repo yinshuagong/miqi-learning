@@ -293,7 +293,7 @@
 .dp-empty .ui-empty-action { min-height: var(--control-height-md); }
 
 @keyframes dpFadeIn { from { opacity: 0; transform: translateY(var(--space-1)); } to { opacity: 1; transform: none; } }
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .dp-main { padding-inline: var(--space-3); }
   .subject-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .subject-card { min-height: 140px; padding: var(--space-3); }

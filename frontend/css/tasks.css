@@ -208,7 +208,7 @@
   .pending-record { gap: 4px; padding: 2px 4px; }
   .tasks-date-filter { padding: 10px; margin-bottom: 12px; }
 }
-@media (max-width: 340px) {
+@media (max-width: 360px) {
   .task-card { grid-template-columns: auto minmax(0, 1fr); }
   .task-card.is-sortable { grid-template-columns: 20px auto minmax(0, 1fr); }
   .task-checkbox.task-complete-btn { grid-column: 1 / -1; width: 100%; }

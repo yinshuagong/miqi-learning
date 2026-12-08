@@ -239,14 +239,14 @@ a.stat-card { min-height: 44px; }
   font: inherit; text-decoration: underline; cursor: pointer;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .charts-row,
   .info-row { grid-template-columns: 1fr; }
   .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .settings-actions { grid-column: 1 / -1; flex-direction: row; }
 }
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   /* 顶部留白不用在这里重复：--page-top 在 ≤768px 已自动切到 48px 导航 + 4px 间距 */
   .parent-dashboard .ui-page-header { gap: 4px; margin-bottom: 8px; }
   .parent-dashboard .ui-page-subtitle { display: none; }

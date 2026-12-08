@@ -145,7 +145,7 @@
   .stats-header { margin-bottom: 10px; }
   .stats-chart { height: 100px; }
 }
-@media (max-width: 400px) {
+@media (max-width: 768px) {
   .habit-card { gap: 6px; }
   .habit-checkin-btn.btn-checked:not(.pending) { min-width: 60px; padding: 0 8px; gap: 4px; }
   .habit-checkin-btn.btn-checked:not(.pending) svg { display: none; }
@@ -154,7 +154,7 @@
   .habit-form-row { flex-direction: column; }
   .badges-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 340px) {
+@media (max-width: 360px) {
   .habit-card { grid-template-columns: auto minmax(0, 1fr); }
   .habit-card.is-sortable { grid-template-columns: 24px auto minmax(0, 1fr); }
   .habit-checkin-btn { grid-column: 1 / -1; width: 100%; }
