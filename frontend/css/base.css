@@ -75,6 +75,13 @@
   --duration-fast: 0.15s;
   --duration-normal: 0.2s;
 
+  /* 状态徽章的共用几何
+     项目里曾有 4 套实现（.ui-status / .status-badge / .status-pill / .status-tag），
+     高度 24/26/28 各写一套。统一成这三个令牌，各实现只引用，不再各写数值。 */
+  --badge-height: 26px;
+  --badge-padding: 2px 10px;
+  --badge-weight: 700;
+
   /* 控件尺寸与触控目标 */
   --min-touch: 44px;
   --control-height-sm: 44px;
@@ -231,11 +238,11 @@ select {
 .ui-status {
   display: inline-flex;
   align-items: center;
-  min-height: 28px;
-  padding: 2px 10px;
+  min-height: var(--badge-height);
+  padding: var(--badge-padding);
   border-radius: var(--radius-pill);
   font-size: var(--font-xs);
-  font-weight: 700;
+  font-weight: var(--badge-weight);
   color: var(--color-text-light);
   background: var(--color-surface-muted);
 }

@@ -4,31 +4,29 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>用户协议与隐私政策 - 米奇学习大闯关</title>
+  <!-- 引入基础样式：本页是唯一不接设计体系的页面，原先自带一套 reset 与独立配色，
+       和产品其它页面看起来不是同一个产品。颜色/圆角/字体全部改用 base.css 的令牌。 -->
+  <link rel="stylesheet" href="../css/base.css?v=b5edd4e154">
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-      background: #f5f7fa;
-      color: #333;
-      line-height: 1.8;
-      padding: 24px 16px 48px;
-    }
+    /* 只保留版式，视觉一律走令牌 */
+    body { background: var(--color-page); padding: var(--space-5) var(--space-4) var(--space-7); }
     .wrap { max-width: 720px; margin: 0 auto; }
-    h1 { font-size: 22px; text-align: center; margin: 8px 0 4px; }
-    .meta { text-align: center; color: #999; font-size: 13px; margin-bottom: 24px; }
+    h1 { margin: var(--space-2) 0 4px; text-align: center; }
+    .meta { margin-bottom: var(--space-5); color: var(--color-text-light); font-size: var(--font-sm); text-align: center; }
     .card {
-      background: #fff;
-      border-radius: 12px;
-      padding: 20px 18px;
-      margin-bottom: 16px;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+      margin-bottom: var(--space-4);
+      padding: var(--space-4);
+      border-radius: var(--radius-card);
+      background: var(--color-surface);
+      box-shadow: var(--shadow-soft);
     }
-    .card h2 { font-size: 17px; margin-bottom: 12px; color: #222; }
-    .card h3 { font-size: 15px; margin: 14px 0 6px; color: #444; }
-    .card p, .card li { font-size: 14px; color: #555; }
-    .card ul { padding-left: 20px; margin: 6px 0; }
+    .card h2 { margin-bottom: var(--space-3); color: var(--color-text-dark); font-size: var(--font-lg); }
+    .card h3 { margin: var(--space-3) 0 var(--space-2); color: var(--color-text-dark); font-size: var(--font-md); }
+    .card p, .card li { color: var(--color-text-light); font-size: var(--font-sm); }
+    .card ul { margin: var(--space-2) 0; padding-left: 20px; }
     .card li { margin-bottom: 4px; }
-    .hl { color: #e67e22; font-weight: 600; }
+    /* 强调色换成体系里的橙：对比度从 3.1:1 提到 5.3:1，正文里更易读 */
+    .hl { color: var(--color-accent-orange); font-weight: 700; }
   </style>
 </head>
 <body>

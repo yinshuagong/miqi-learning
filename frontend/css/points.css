@@ -1,0 +1,47 @@
+/* 积分明细 页专属样式
+ *
+ * 原先写在该页 <head> 的 <style> 里。抽出来的原因：
+ * 内联样式不进 SW 预缓存清单、无法被 ?v= 版本号管理，也无法被任何工具处理。
+ * 页面里的 <link> 保持原先 <style> 的位置，层叠顺序不变。
+ */
+    .points-main { max-width: 760px; margin: 0 auto; padding: var(--page-top) var(--space-4) var(--page-bottom); }
+    .points-header { align-items: center; }
+    .points-child-select { min-height: var(--control-height-md); max-width: 220px; padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); color: var(--color-text-dark); background: var(--color-surface); }
+    .points-summary { padding: var(--space-5) var(--space-4); text-align: center; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); box-shadow: var(--shadow-soft); }
+    .points-summary .num { display: block; font-size: var(--font-2xl); line-height: 1.2; font-weight: 800; color: var(--color-text-dark); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .points-summary .lbl { display: block; margin-top: var(--space-2); color: var(--color-text-light); font-size: var(--font-sm); }
+    .points-ledger { margin-top: var(--space-5); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); box-shadow: var(--shadow-soft); overflow: hidden; }
+    .ledger-group + .ledger-group { border-top: 1px solid var(--color-border); }
+    .ledger-date { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 44px; padding: var(--space-2) var(--space-4); border: 0; text-align: left; color: var(--color-text-dark); background: var(--color-surface-muted); cursor: pointer; }
+    .ledger-date:hover { background: var(--color-bg-blue); }
+    .ledger-date .date-arrow { color: var(--color-text-light); font-size: var(--font-xs); transition: transform var(--duration-normal); }
+    .ledger-group.collapsed .date-arrow { transform: rotate(-90deg); }
+    .ledger-date .date-text { font-size: var(--font-sm); font-weight: 700; }
+    .ledger-date .date-sum { display: flex; gap: var(--space-2); margin-left: auto; font-size: var(--font-xs); font-variant-numeric: tabular-nums; }
+    .ledger-date .plus, .amt-plus { color: var(--color-primary-green); font-weight: 700; }
+    .ledger-date .minus, .amt-minus { color: var(--color-accent-red); font-weight: 700; }
+    .ledger-group.collapsed .ledger-items { display: none; }
+    .ledger-item { display: flex; align-items: center; gap: var(--space-3); min-height: 68px; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); }
+    .ledger-icon { width: 40px; height: 40px; border-radius: var(--radius-control); display: grid; place-items: center; font-size: var(--font-lg); flex-shrink: 0; background: var(--color-surface-muted); }
+    .ledger-icon.source-task, .ledger-icon.source-daily { background: var(--color-bg-blue); }
+    .ledger-icon.source-habit { background: var(--color-bg-green); }
+    .ledger-icon.source-badge { background: var(--color-bg-cream); }
+    .ledger-icon.source-reward, .ledger-icon.source-food { background: var(--color-bg-cream); }
+    .ledger-icon.source-shop { background: var(--color-bg-blue); }
+    .ledger-icon.source-revert { background: var(--color-bg-green); }
+    .ledger-desc { flex: 1; min-width: 0; }
+    .ledger-desc .t { font-size: var(--font-sm); font-weight: 600; overflow-wrap: anywhere; }
+    .ledger-desc .tm { margin-top: var(--space-1); font-size: var(--font-xs); color: var(--color-text-light); }
+    .ledger-amt { flex-shrink: 0; font-size: var(--font-lg); font-weight: 800; font-variant-numeric: tabular-nums; }
+    .points-empty { padding: var(--space-6) var(--space-4); text-align: center; color: var(--color-text-light); }
+    .points-empty p { margin-bottom: var(--space-4); }
+    .points-empty a { display: inline-flex; align-items: center; min-height: var(--control-height-md); padding: 0 var(--space-5); border-radius: var(--radius-button); background: var(--color-primary-blue); color: var(--color-white); font-weight: 700; }
+    @media (max-width: 768px) {
+      .points-main { padding-inline: var(--space-3); }
+      .points-header { align-items: flex-start; }
+      .points-child-select { width: 100%; max-width: none; }
+      .ledger-item { gap: var(--space-2); padding-inline: var(--space-3); }
+      .ledger-icon { width: 36px; height: 36px; }
+      .ledger-date { padding-inline: var(--space-3); }
+      .ledger-date .date-sum { flex-direction: column; gap: 0; text-align: right; }
+    }

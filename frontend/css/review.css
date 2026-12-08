@@ -1,0 +1,71 @@
+/* 审核中心 页专属样式
+ *
+ * 原先写在该页 <head> 的 <style> 里。抽出来的原因：
+ * 内联样式不进 SW 预缓存清单、无法被 ?v= 版本号管理，也无法被任何工具处理。
+ * 页面里的 <link> 保持原先 <style> 的位置，层叠顺序不变。
+ */
+    /* 顶部留白必须与其余 11 个页面一致：导航栏 fixed 高 64px，
+       原先缺 padding-top 会让标题和列表被永久遮挡（家长端最核心的页面）。 */
+    .review-page .page-main { max-width: 720px; margin: 0 auto; padding: var(--page-top) var(--space-4) var(--page-bottom); }
+    .review-page .ui-page-header { align-items: center; }
+    .review-tabs { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-4); }
+    .review-tab {
+      display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+      padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border);
+      border-radius: var(--radius-control); background: var(--color-surface-muted);
+      color: var(--color-text-dark); font-size: var(--font-sm); font-weight: 600; cursor: pointer;
+    }
+    .review-tab:hover { border-color: var(--color-primary-blue); }
+    .review-tab[aria-pressed="true"] { border-color: var(--color-primary-blue); background: var(--color-primary-blue); color: var(--color-white); }
+    .review-toolbar { padding: var(--space-3); margin-bottom: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); }
+    .select-all-label { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; font-weight: 600; cursor: pointer; }
+    .review-toolbar .ui-actions { margin-top: var(--space-2); }
+    .review-toolbar button { flex: 1 1 auto; }
+    .review-list { display: flex; flex-direction: column; gap: var(--space-3); }
+    .review-card { padding: var(--space-4); }
+    .review-card-main { display: flex; align-items: flex-start; gap: var(--space-3); min-width: 0; }
+    .review-check { width: 18px; height: 18px; margin: 0; accent-color: var(--color-primary-blue); cursor: pointer; }
+    .review-select { display: grid; place-items: center; flex: 0 0 32px; width: 32px; min-height: 44px; cursor: pointer; }
+    .review-icon { flex: 0 0 auto; font-size: var(--font-xl); }
+    .review-content { flex: 1; min-width: 0; }
+    .review-name { font-size: var(--font-md); font-weight: 700; overflow-wrap: anywhere; }
+    .review-meta { margin-top: var(--space-1); color: var(--color-text-light); font-size: var(--font-sm); line-height: var(--leading-normal); overflow-wrap: anywhere; }
+    .review-summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+    .review-points { color: var(--color-accent-orange); font-weight: 700; }
+    .review-actions { display: flex; gap: var(--space-2); margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+    .review-actions button { flex: 1 1 120px; min-height: 44px; }
+    .batch-status { margin-top: var(--space-3); color: var(--color-text-light); font-size: var(--font-sm); }
+    .batch-result { line-height: var(--leading-normal); }
+    .batch-result ul { margin-top: var(--space-2); color: var(--color-accent-red); }
+    .review-empty { margin-top: var(--space-4); }
+    @media (max-width: 768px) {
+      .review-page .page-main { padding: var(--page-top) 10px var(--page-bottom); }
+      .review-page .ui-page-header { gap: 6px; margin-bottom: 8px; }
+      .review-page .ui-page-title { font-size: 18px; }
+      .review-page .ui-page-subtitle { display: none; }
+      #pendingCount { min-height: 24px; padding: 2px 8px; font-size: 10px; }
+      .review-tabs { gap: 5px; margin-bottom: 8px; padding-bottom: 3px; }
+      .review-tab { position: relative; min-height: 36px; padding: 0 9px; font-size: 12px; }
+      .review-tab::after { content: ""; position: absolute; inset: -4px 0; }
+      .review-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 7px 8px; margin-bottom: 8px; border-radius: 10px; }
+      .select-all-label { gap: 6px; min-height: 44px; margin-block: -6px; font-size: 11px; }
+      .select-all-label input { width: 16px; height: 16px; }
+      .review-toolbar .ui-actions { flex: 0 1 auto; gap: 5px; margin-top: 0; }
+      .review-toolbar button { position: relative; min-height: 32px; padding: 0 10px; font-size: 11px; }
+      .review-toolbar button::after { content: ""; position: absolute; inset: -6px 0; }
+      .review-list { gap: 6px; }
+      .review-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 8px; border-radius: 12px; }
+      .review-card-main { grid-column: 1; grid-row: 1 / 3; gap: 6px; }
+      .review-select { flex-basis: 28px; width: 28px; }
+      .review-icon { font-size: 19px; }
+      .review-name { font-size: 13px; line-height: 1.25; }
+      .review-meta { margin-top: 2px; font-size: 10px; line-height: 1.3; }
+      .review-summary { grid-column: 2; grid-row: 1; justify-content: flex-end; gap: 4px; margin-top: 0; }
+      .review-points { font-size: 11px; white-space: nowrap; }
+      .review-summary .ui-status { min-height: 21px; padding: 2px 6px; font-size: 10px; white-space: nowrap; }
+      .review-actions { grid-column: 2; grid-row: 2; justify-content: flex-end; gap: 4px; margin-top: 0; padding-top: 0; border-top: 0; }
+      .review-actions button { position: relative; width: auto; min-width: 44px; min-height: 32px; flex: 0 0 auto; padding: 0 8px; font-size: 11px; }
+      .review-actions button::after { content: ""; position: absolute; inset: -6px 0; }
+      .batch-status { margin-top: 0; font-size: 10px; line-height: 1.3; }
+      .review-empty { margin-top: 8px; }
+    }

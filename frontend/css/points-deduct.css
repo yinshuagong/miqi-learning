@@ -1,0 +1,36 @@
+/* 积分扣除 页专属样式
+ *
+ * 原先写在该页 <head> 的 <style> 里。抽出来的原因：
+ * 内联样式不进 SW 预缓存清单、无法被 ?v= 版本号管理，也无法被任何工具处理。
+ * 页面里的 <link> 保持原先 <style> 的位置，层叠顺序不变。
+ */
+    .deduct-main { max-width: 760px; margin: 0 auto; padding: var(--page-top) var(--space-4) var(--page-bottom); }
+    .deduct-card { padding: var(--space-4); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); box-shadow: var(--shadow-soft); }
+    .deduct-form-card { margin-bottom: var(--space-5); border-left: var(--space-1) solid var(--color-accent-red); }
+    .deduct-form-card select, .deduct-form-card input { width: 100%; min-height: 44px; }
+    .deduct-form-card > label { margin-top: var(--space-3); }
+    .deduct-form-row { display: flex; gap: var(--space-3); align-items: end; flex-wrap: wrap; margin-top: var(--space-3); }
+    .deduct-form-row > div { flex: 1; min-width: 150px; }
+    .deduct-record { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border); }
+    .deduct-record:last-child { border-bottom: none; }
+    .deduct-reason { font-size: var(--font-sm); font-weight: 600; overflow-wrap: anywhere; }
+    .deduct-time { margin-top: var(--space-1); font-size: var(--font-xs); color: var(--color-text-light); }
+    .deduct-amount { text-align: right; font-size: var(--font-lg); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .deduct-amount.minus { color: var(--color-accent-red); }
+    .deduct-amount.plus { color: var(--color-primary-green); }
+    .deduct-record > button, .deduct-record .btn-danger { min-height: 44px; min-width: 88px; color: var(--color-accent-red); background: var(--color-surface); border: 1px solid var(--color-accent-red); }
+    .deduct-icon { font-size: var(--font-lg); }
+    .deduct-desc { flex: 1; min-width: 0; }
+    .deduct-status { display: inline-flex; align-items: center; margin-top: var(--space-1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); background: var(--color-bg-cream); color: var(--color-accent-red); font-size: var(--font-xs); }
+    .deduct-status.reverted { background: var(--color-bg-green); color: var(--color-primary-green); }
+    .deduct-confirm { line-height: var(--leading-normal); }
+    .deduct-confirm-amount { color: var(--color-accent-red); font-size: var(--font-xl); font-weight: 800; }
+    .deduct-confirm-balance { margin: var(--space-3) 0; padding: var(--space-3); border-radius: var(--radius-control); background: var(--color-surface-muted); }
+    .deduct-confirm-reason { color: var(--color-text-light); font-size: var(--font-sm); overflow-wrap: anywhere; }
+    .deduct-empty, .deduct-error { padding: var(--space-5) var(--space-3); text-align: center; color: var(--color-text-light); }
+    .deduct-error { color: var(--color-accent-red); }
+    @media (max-width: 768px) {
+      .deduct-main { padding-inline: var(--space-3); }
+      .deduct-record { grid-template-columns: auto minmax(0, 1fr) auto; }
+      .deduct-record > button { grid-column: 2 / -1; justify-self: start; }
+    }

@@ -7,7 +7,7 @@
 // 2. 写缓存时用归一化后的 URL（剥离 search），避免同一文件存多份。
 // 3. 网络失败且无缓存时必须返回兜底响应，不能 resolve undefined（旧版会抛
 //    "Failed to convert value to 'Response'"）。
-const CACHE = 'miqi-v32';
+const CACHE = 'miqi-v33';
 
 /** 预缓存清单：必须与仓库实际存在的文件保持一致，任一 404 会导致 install 整体失败 */
 const CORE = [
@@ -22,6 +22,10 @@ const CORE = [
   '/css/daily-practice.css',
   '/css/habits.css',
   '/css/parent-dashboard.css',
+  '/css/review.css',
+  '/css/question-manage.css',
+  '/css/points.css',
+  '/css/points-deduct.css',
   '/css/pet.css',
   '/css/reminders.css',
   '/css/tasks.css',

@@ -28,7 +28,7 @@
 .reminder-actions button { position: relative; min-height: 32px; height: 32px; padding: 0 10px; border-width: 1px; border-radius: var(--radius-small); box-shadow: none; font-size: var(--font-xs); font-weight: 600; line-height: 1; }
 .reminder-actions button::after { content: ""; position: absolute; inset: -6px; }
 .reminder-actions .btn-danger { background: var(--color-accent-red); }
-.status-pill { display: inline-flex; align-items: center; flex: 0 0 auto; min-height: 24px; padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--color-surface-muted); color: var(--color-text-light); font-size: var(--font-xs); font-weight: 600; }
+.status-pill { display: inline-flex; align-items: center; flex: 0 0 auto; min-height: var(--badge-height); padding: var(--badge-padding); border-radius: var(--radius-pill); background: var(--color-surface-muted); color: var(--color-text-light); font-size: var(--font-xs); font-weight: var(--badge-weight); }
 .status-pill.accepted,
 .status-pill.enabled { background: var(--color-bg-green); color: var(--color-primary-green); }
 .status-pill.pending,

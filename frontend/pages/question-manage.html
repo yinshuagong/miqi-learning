@@ -4,56 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>题库管理 - 米奇学习大闯关</title>
-  <link rel="stylesheet" href="../css/base.css?v=e604fa52d5">
+  <link rel="stylesheet" href="../css/base.css?v=b5edd4e154">
   <link rel="stylesheet" href="../css/components.css?v=99146c6eb3">
-  <style>
-    .qm-page .page-main { padding-top: var(--page-top); padding-bottom: var(--page-bottom); }
-    .qm-page .ui-page-header { align-items: center; }
-    .qm-page .ui-actions button { flex: 1 1 auto; }
-    .qm-filters { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-4); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface-muted); }
-    .qm-filter-select { flex: 1 1 150px; max-width: 240px; min-height: 44px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-dark); font-size: var(--font-sm); }
-    .qm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: var(--space-4); }
-    .qm-card { display: flex; min-width: 0; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: var(--shadow-soft); }
-    .qm-card-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-    .qm-type,
-    .qm-diff { display: inline-flex; align-items: center; min-height: 28px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-small); font-size: var(--font-xs); font-weight: 600; }
-    .type-single_choice { background: var(--color-bg-blue); color: var(--color-primary-blue); }
-    .type-true_false { background: var(--color-bg-green); color: var(--color-primary-green); }
-    .type-fill_blank { background: var(--color-bg-cream); color: var(--color-accent-orange); }
-    .diff-basic { background: var(--color-surface-muted); color: var(--color-purple); }
-    .diff-challenge { background: var(--color-bg-cream); color: var(--color-accent-red); }
-    .qm-subject,
-    .qm-grade { color: var(--color-text-light); font-size: var(--font-sm); }
-    .qm-points { margin-left: auto; color: var(--color-accent-orange); font-weight: 700; }
-    .qm-question { font-size: var(--font-md); font-weight: 700; line-height: var(--leading-normal); overflow-wrap: anywhere; }
-    .qm-options,
-    .qm-answer { font-size: var(--font-sm); line-height: var(--leading-normal); overflow-wrap: anywhere; }
-    .qm-answer { padding: var(--space-2) var(--space-3); border-radius: var(--radius-small); background: var(--color-bg-green); color: var(--color-primary-green); font-weight: 700; }
-    .qm-explanation { padding-top: var(--space-3); border-top: 1px solid var(--color-border); color: var(--color-text-light); font-size: var(--font-sm); line-height: var(--leading-normal); overflow-wrap: anywhere; }
-    .qm-actions { display: flex; justify-content: flex-end; margin-top: auto; padding-top: var(--space-2); }
-    .qm-actions button { min-width: 88px; min-height: 44px; }
-    .qm-empty { padding: var(--space-6) var(--space-4); text-align: center; color: var(--color-text-light); }
-    .qm-modal-scroll { display: flex; max-height: 60vh; overflow-y: auto; flex-direction: column; gap: var(--space-3); padding-right: var(--space-1); }
-    .qm-modal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-    .qm-modal-field { display: flex; min-width: 0; flex-direction: column; gap: var(--space-2); }
-    .qm-modal-field label,
-    .qm-option-label { color: var(--color-text-dark); font-size: var(--font-sm); font-weight: 600; }
-    .qm-options-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }
-    .qm-answer-field { margin-top: var(--space-2); }
-    .qm-csv-help { padding: var(--space-3); border-radius: var(--radius-small); background: var(--color-surface-muted); color: var(--color-text-light); font-size: var(--font-sm); line-height: var(--leading-normal); }
-    .qm-csv-help code { display: block; margin-top: var(--space-2); color: var(--color-text-dark); font-size: var(--font-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
-    .qm-csv-text { font-family: monospace; font-size: var(--font-sm); }
-    .qm-csv-preview { min-height: 24px; color: var(--color-text-light); font-size: var(--font-sm); }
-    @media (max-width: 768px) {
-      /* 顶部留白交给 --page-top，此处只收窄两侧；底部不能动，否则被 Tab 栏盖住 */
-      .qm-page .page-main { padding-inline: var(--space-3); }
-      .qm-page .ui-page-header { align-items: stretch; }
-      .qm-page .ui-actions { width: 100%; flex-direction: column; }
-      .qm-filter-select { flex-basis: 100%; max-width: none; }
-      .qm-modal-grid,
-      .qm-options-inputs { grid-template-columns: 1fr; }
-    }
-  </style>
+  <link rel="stylesheet" href="../css/question-manage.css?v=532d105ffc">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#ffffff">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">

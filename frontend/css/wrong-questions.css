@@ -26,7 +26,7 @@
 .wq-status-tags { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .tag-subject,
 .tag-knowledge,
-.status-tag { display: inline-flex; align-items: center; min-height: 26px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); font-size: var(--font-xs); font-weight: 700; }
+.status-tag { display: inline-flex; align-items: center; min-height: var(--badge-height); padding: var(--badge-padding); border-radius: var(--radius-pill); font-size: var(--font-xs); font-weight: var(--badge-weight); }
 .tag-subject { color: var(--color-primary-blue); background: var(--color-bg-blue); }
 .tag-subject.chinese { color: var(--color-accent-red); background: #FFEBEC; }
 .tag-subject.math { color: var(--color-primary-blue); background: var(--color-bg-blue); }

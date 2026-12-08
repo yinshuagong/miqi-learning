@@ -87,7 +87,7 @@
 .redemption-meta { margin-top: var(--space-1); color: var(--color-text-light); font-size: var(--font-xs); }
 .redemption-actions { grid-column: 2 / -1; display: flex; gap: var(--space-2); }
 .redemption-actions button { min-height: var(--control-height-sm); padding: var(--space-2) var(--space-3); }
-.status-badge { display: inline-flex; align-items: center; min-height: 28px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); color: var(--color-text-light); background: var(--color-surface-muted); font-size: var(--font-xs); font-weight: 700; }
+.status-badge { display: inline-flex; align-items: center; min-height: var(--badge-height); padding: var(--badge-padding); border-radius: var(--radius-pill); color: var(--color-text-light); background: var(--color-surface-muted); font-size: var(--font-xs); font-weight: var(--badge-weight); }
 .status-done { color: var(--color-primary-green); background: var(--color-bg-green); }
 .status-pending { color: var(--color-accent-orange); background: var(--color-page); }
 .status-cancelled,
