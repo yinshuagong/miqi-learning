@@ -26,3 +26,7 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# 前端视觉升级各轮的验证截图（约 22 MB，只在本地留档，不入库）
+# 已入库的 shots/f6 不受影响：gitignore 对已跟踪文件无效
+frontend/_demo/shots/f*/
