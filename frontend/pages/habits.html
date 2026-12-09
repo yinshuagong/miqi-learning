@@ -9,7 +9,7 @@
   <!-- 组件样式系统 -->
   <link rel="stylesheet" href="../css/components.css?v=cb1a93ab2d">
   <!-- 页面专属样式 -->
-  <link rel="stylesheet" href="../css/habits.css?v=e3464198cf">
+  <link rel="stylesheet" href="../css/habits.css?v=bbf5b9e653">
     <!-- PWA: 添加到主屏幕后全屏打开 -->
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#ffffff">
@@ -51,7 +51,13 @@
     <section class="page-hero" id="habitHero" aria-label="今日打卡进度" hidden>
       <div class="hero-top">
         <div>
-          <div class="hero-title">今日打卡 <span id="habitHeroRatio">0/0 次</span></div>
+          <div class="hero-title">
+            今日打卡 <span id="habitHeroRatio">0/0 次</span>
+            <button type="button" class="checkin-toggle" id="checkinToggle" aria-expanded="false" aria-controls="dailyCheckinPanel" hidden>
+              <span class="checkin-toggle-label">每日签到</span>
+              <span class="checkin-toggle-state" id="checkinState">未签</span>
+            </button>
+          </div>
           <div class="hero-sub" id="habitHeroRemain">今天还没有习惯</div>
         </div>
         <span class="hero-streak" id="habitHeroStreak" hidden></span>
@@ -67,6 +73,12 @@
         </div>
         <div class="hero-pet" id="habitHeroPet" aria-hidden="true"></div>
       </div>
+      <!-- 每日签到详情：默认收起，点「每日签到」才展开 -->
+      <div class="checkin-panel" id="dailyCheckinPanel" hidden>
+        <p class="checkin-sub" id="checkinStreak">连续签到 0 天</p>
+        <div class="checkin-rewards" id="checkinRewards" role="list" aria-label="7 天签到奖励"></div>
+        <div class="checkin-calendar" id="checkinCalendar" aria-label="本月签到日历"></div>
+      </div>
     </section>
 
     <section class="habit-today-overview card" id="habitOverview" aria-label="今日打卡概览" aria-live="polite">
@@ -75,18 +87,7 @@
       <p id="habitNextHint">先完成一个习惯吧</p>
     </section>
 
-    <!-- 每日签到（仅儿童端，家长视角由 JS 保持 hidden） -->
-    <section class="habit-checkin-card card" id="dailyCheckinCard" aria-label="每日签到" hidden>
-      <div class="checkin-head">
-        <div>
-          <h2 class="checkin-title">每日签到</h2>
-          <p class="checkin-sub" id="checkinStreak">连续签到 0 天</p>
-        </div>
-        <span class="checkin-state" id="checkinState">查看今日习惯后自动签到</span>
-      </div>
-      <div class="checkin-rewards" id="checkinRewards" role="list" aria-label="7 天签到奖励"></div>
-      <div class="checkin-calendar" id="checkinCalendar" aria-label="本月签到日历"></div>
-    </section>
+    <!-- 每日签到已合并到上方 hero 的「每日签到」入口，点击展开详情 -->
 
     <!-- 分类Tab切换：学习/生活/运动 -->
     <div class="habits-category-tabs" id="categoryTabs" role="tablist" aria-label="习惯分类">
@@ -151,7 +152,7 @@
   <script src="../js/components/pet-sprite.js?v=221bf5e3cd"></script>
   <script src="../js/components/sortable-list.js?v=05f73d0182"></script>
   <!-- 页面逻辑 -->
-  <script src="../js/pages/habits.js?v=405336baed"></script>
+  <script src="../js/pages/habits.js?v=b00b228442"></script>
   <script>
     // PWA Service Worker（HTTPS 下生效；HTTP 访问自动跳过，不影响使用）
     if ('serviceWorker' in navigator && location.protocol === 'https:') {

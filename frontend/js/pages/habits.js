@@ -71,7 +71,8 @@
     habitPending: document.getElementById('habitPending'),
     habitDone: document.getElementById('habitDone'),
     habitNextHint: document.getElementById('habitNextHint'),
-    dailyCheckinCard: document.getElementById('dailyCheckinCard'),
+    checkinToggle: document.getElementById('checkinToggle'),
+    checkinPanel: document.getElementById('dailyCheckinPanel'),
     checkinStreak: document.getElementById('checkinStreak'),
     checkinState: document.getElementById('checkinState'),
     checkinRewards: document.getElementById('checkinRewards'),
@@ -812,21 +813,20 @@
       renderCheckin();
     } catch (error) {
       console.warn('签到状态加载失败:', error);
-      if (el.dailyCheckinCard) el.dailyCheckinCard.hidden = true;
+      if (el.checkinToggle) el.checkinToggle.hidden = true;
+      if (el.checkinPanel) el.checkinPanel.hidden = true;
     }
   }
 
   function renderCheckin() {
     const data = state.checkin;
-    if (!data || !el.dailyCheckinCard) return;
+    if (!data || !el.checkinToggle) return;
 
-    el.dailyCheckinCard.hidden = false;
+    el.checkinToggle.hidden = false;
 
     const checked = !!data.checked_in_today;
-    el.checkinState.textContent = checked
-      ? '今日已自动签到'
-      : '查看今日习惯后自动签到';
-    el.checkinState.classList.toggle('is-done', checked);
+    el.checkinState.textContent = checked ? '已签' : '未签';
+    el.checkinToggle.classList.toggle('is-done', checked);
 
     el.checkinStreak.textContent = `连续签到 ${data.current_streak} 天`
       + (checked ? ' · 今日已签到' : '');
@@ -868,6 +868,14 @@
       cells += `<span class="checkin-cal-cell${isChecked ? ' is-checked' : ''}${isToday ? ' is-today' : ''}" title="${dateStr}">${day}</span>`;
     }
     el.checkinCalendar.innerHTML = `<div class="checkin-cal-grid">${cells}</div>`;
+  }
+
+  /** 展开 / 收起每日签到详情（唯一入口在 hero 标题旁） */
+  function toggleCheckinPanel() {
+    if (!el.checkinPanel || !el.checkinToggle) return;
+    const willExpand = el.checkinPanel.hidden;
+    el.checkinPanel.hidden = !willExpand;
+    el.checkinToggle.setAttribute('aria-expanded', String(willExpand));
   }
 
   /**
@@ -1191,8 +1199,9 @@
     if (!isParent && window.ui && typeof ui.loadHeroPet === 'function') {
       ui.loadHeroPet('#habitHeroPet');
     }
-    // 每日签到（仅儿童端）：入口改为查看到今日习惯后自动签到
+    // 每日签到（仅儿童端）：入口在 hero 标题旁，点击展开详情
     if (!isParent) {
+      el.checkinToggle?.addEventListener('click', toggleCheckinPanel);
       loadCheckinStatus();
     }
     const bar = document.getElementById('habitManageBar');
