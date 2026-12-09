@@ -30,9 +30,10 @@ html.theme-quest {
   --q-violet-d: #6B5BD6;
   --q-line: #E3EDF5;
 
-  /* 立体阴影：底部硬边 + 柔和投影 */
-  --q-lift: 0 5px 0 rgba(43, 58, 74, 0.08);
-  --q-lift-hover: 0 7px 0 rgba(43, 58, 74, 0.1);
+  /* 立体阴影：原来这里是「底部硬边」（0 5px 0），卡片底下压着一块灰色直角边。
+     现在统一改成柔和投影；按钮的硬边底边见本文件 F6 段。 */
+  --q-lift: 0 6px 16px rgba(43, 58, 74, 0.1);
+  --q-lift-hover: 0 10px 22px rgba(43, 58, 74, 0.14);
   --q-glow: 0 10px 22px rgba(79, 168, 232, 0.14);
 
   /* ---- 覆盖基础设计令牌 ---- */
@@ -57,8 +58,8 @@ html.theme-quest {
   --radius-control: 12px;
   --radius-small: 10px;
 
-  --shadow-soft: 0 5px 0 rgba(43, 58, 74, 0.08);
-  --shadow-hover: 0 7px 0 rgba(43, 58, 74, 0.1), 0 12px 24px rgba(79, 168, 232, 0.16);
+  --shadow-soft: 0 6px 16px rgba(43, 58, 74, 0.1);
+  --shadow-hover: 0 10px 22px rgba(43, 58, 74, 0.14), 0 12px 24px rgba(79, 168, 232, 0.16);
 
   /* ---- 组件用色（由原来散落在规则里的 hex 收敛而来）---- */
   --q-blue-l: #5FB9F0;   /* 主蓝的浅端（渐变上半、hover） */
@@ -1360,25 +1361,24 @@ html.theme-quest .ledger-icon {
 html.theme-quest .ledger-amt { font-weight: 900; }
 
 /* ============================================================
-   F6 · 按钮立体底边：box-shadow 改成 border-bottom
+   F6 · 按钮去掉硬边底边，改成柔和投影
    ------------------------------------------------------------
-   问题：原来的立体底边是 `box-shadow: 0 4px 0 <颜色>`，本质是「按钮形状向下平移 4px 的副本」。
-   按钮圆角小（移动端 9px）时，副本的左右下角会从圆角外面探出来，看着就是一块直角矩形。
+   演进过程：
+   1) 最早的立体底边是 `box-shadow: 0 4px 0 <颜色>`——按钮形状向下平移 4px 的副本，
+      按钮圆角小的时候，副本的左右下角会从圆角外面探出来，看着像一块直角矩形。
+   2) 上一版换成 border-bottom（不再探出），但那条 4px 的深色底边本身还是像一块阴影压在按钮下面。
+   3) 现在：按钮不再有硬边底边，改成同色系的柔和投影（模糊 + 向下偏移）。
+      悬停时投影略大，按下时下沉 1px 并收小投影。
 
-   改法：底边改用 border-bottom。它在按钮盒内，天然贴合圆角，不会探出；
-   按下时把底边收窄到 1px 同时整体下沉 3px，立体按压感不变。
-   这些按钮都是 min-height + border-box，外框尺寸不变，触控热区与回归用例不受影响。
+   范围：按钮与可点标签（chip / tab）。卡片、徽章、Toast 的投影不动。
 
-   范围：按钮与可点标签（chip / tab）。卡片、徽章、Toast 的投影保持原样——
-   它们圆角大、底边薄，探出的问题不明显。
+   注意：这里必须把各状态的选择器（:not() 链、.btn-checked、.checked 等）都列全——
+   前面几批加的规则里有更高特异性的 :not() 变体，只写基础选择器压不住它们。
    ============================================================ */
 
-/* ---- 1. 统一关掉外阴影，只留顶部高光；并给底边留出实线 ----
-   注意：这里必须把各状态的选择器（:not() 链、.btn-checked、.checked 等）都列全——
-   前面几批加的规则里有更高特异性的 :not() 变体，只写基础选择器压不住它们。 */
+/* ---- 1. 无描边的按钮：底边清零 + 柔和投影 ---- */
 html.theme-quest .btn-primary,
 html.theme-quest .btn-primary:disabled,
-html.theme-quest .btn-secondary,
 html.theme-quest .btn-danger,
 html.theme-quest .habit-checkin-btn,
 html.theme-quest .habit-checkin-btn:not(.btn-checked),
@@ -1392,17 +1392,17 @@ html.theme-quest .shop-buy-btn,
 html.theme-quest .shop-buy-btn:not(.equipped):not(:disabled),
 html.theme-quest .shop-buy-btn.equipped,
 html.theme-quest .shop-buy-btn:disabled,
-html.theme-quest .reward-redeem-btn,
-html.theme-quest .pet-action-btn,
-html.theme-quest .quiz-option,
-html.theme-quest .quiz-tf-btn {
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4);
-  border-bottom-style: solid;
-  border-bottom-width: 4px;
-  border-bottom-color: rgba(43, 58, 74, 0.08);
+html.theme-quest .reward-redeem-btn {
+  border-bottom-width: 0;
+  box-shadow: 0 4px 12px rgba(43, 58, 74, 0.14);
 }
 
-/* 标签类（chip / tab / 行内操作按钮）底边细一档：3px */
+/* ---- 2. 本身带 2px 描边的按钮：底边恢复成和侧边一样宽，避免边框在底部断开 ---- */
+html.theme-quest .btn-secondary,
+html.theme-quest .pet-action-btn,
+html.theme-quest .quiz-option,
+html.theme-quest .quiz-tf-btn,
+html.theme-quest .task-action-btn,
 html.theme-quest .chip,
 html.theme-quest .chip.active,
 html.theme-quest .category-chip,
@@ -1410,66 +1410,59 @@ html.theme-quest .category-chip.active,
 html.theme-quest .category-tab,
 html.theme-quest .category-tab.active,
 html.theme-quest .category-tab.cat-life-tab.active,
-html.theme-quest .category-tab.cat-exercise-tab.active,
-html.theme-quest .tab.active,
-html.theme-quest .tasks-tabs .tab.active,
-html.theme-quest .task-action-btn {
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4);
-  border-bottom-style: solid;
-  border-bottom-width: 3px;
-  border-bottom-color: rgba(43, 58, 74, 0.06);
+html.theme-quest .category-tab.cat-exercise-tab.active {
+  border-bottom-width: 2px;
+  box-shadow: 0 3px 10px rgba(43, 58, 74, 0.1);
 }
 
-/* ---- 2. 各按钮的底边颜色（沿用原来的硬边颜色） ---- */
-html.theme-quest .btn-primary { border-bottom-color: var(--q-blue-d); }
-html.theme-quest .btn-primary:disabled { border-bottom-color: #B9C7D4; }
-html.theme-quest .btn-secondary { border-bottom-color: rgba(42, 120, 190, 0.2); }
-html.theme-quest .btn-danger { border-bottom-color: var(--q-coral-d); }
-
-html.theme-quest .habit-checkin-btn:not(.btn-checked) { border-bottom-color: var(--q-green-d); }
-html.theme-quest .habit-checkin-btn.btn-checked { border-bottom-color: var(--q-disabled); }
-html.theme-quest .habit-checkin-btn.btn-checked.pending { border-bottom-color: #E8C9A0; }
-
-html.theme-quest .task-checkbox.task-complete-btn:not(.checked):not(.disabled) { border-bottom-color: var(--q-blue-d); }
-html.theme-quest .task-checkbox.checked.task-complete-btn,
-html.theme-quest .task-checkbox.disabled.task-complete-btn { border-bottom-color: var(--q-disabled); }
-
-html.theme-quest .shop-buy-btn:not(.equipped):not(:disabled),
-html.theme-quest .reward-redeem-btn { border-bottom-color: var(--q-blue-d); }
-html.theme-quest .shop-buy-btn.equipped,
-html.theme-quest .shop-buy-btn:disabled { border-bottom-color: var(--q-disabled); }
-
-html.theme-quest .pet-action-btn { border-bottom-color: rgba(43, 58, 74, 0.08); }
-html.theme-quest .quiz-option,
-html.theme-quest .quiz-tf-btn { border-bottom-color: rgba(43, 58, 74, 0.07); }
-
-/* 选中态标签：底边换成主色 */
-html.theme-quest .chip.active,
-html.theme-quest .category-chip.active,
-html.theme-quest .category-tab.active,
+/* tab：tasks.css 里留了 3px 底边占位，保持宽度不变、颜色透明即可（不再有硬边） */
 html.theme-quest .tab.active,
 html.theme-quest .tasks-tabs .tab.active {
-  border-bottom-color: var(--q-blue-d);
+  border-bottom: 3px solid transparent;
+  box-shadow: 0 3px 10px rgba(42, 120, 190, 0.22);
 }
-html.theme-quest .category-tab.cat-life-tab.active { border-bottom-color: var(--q-green-d); }
-html.theme-quest .category-tab.cat-exercise-tab.active { border-bottom-color: #C2620F; }
 
-/* ---- 3. 悬停：只做位移，不再加外阴影 ---- */
-html.theme-quest .btn-primary:hover,
+/* ---- 3. 主色按钮：投影带一点主色，和按钮本身呼应 ---- */
+html.theme-quest .btn-primary,
+html.theme-quest .task-checkbox.task-complete-btn:not(.checked):not(.disabled),
+html.theme-quest .shop-buy-btn:not(.equipped):not(:disabled),
+html.theme-quest .reward-redeem-btn {
+  box-shadow: 0 4px 12px rgba(42, 120, 190, 0.3);
+}
+html.theme-quest .habit-checkin-btn:not(.btn-checked) { box-shadow: 0 4px 12px rgba(63, 174, 90, 0.3); }
+html.theme-quest .btn-danger { box-shadow: 0 4px 12px rgba(192, 50, 43, 0.28); }
+
+/* 禁用 / 已打卡 / 已完成 / 已装备：不要投影 */
+html.theme-quest .btn-primary:disabled,
+html.theme-quest .habit-checkin-btn.btn-checked,
+html.theme-quest .habit-checkin-btn.btn-checked.pending,
+html.theme-quest .task-checkbox.checked.task-complete-btn,
+html.theme-quest .task-checkbox.disabled.task-complete-btn,
+html.theme-quest .shop-buy-btn.equipped,
+html.theme-quest .shop-buy-btn:disabled {
+  box-shadow: none;
+}
+
+/* ---- 4. 悬停：投影略大 ---- */
 html.theme-quest .btn-secondary:hover,
-html.theme-quest .btn-danger:hover,
-html.theme-quest .habit-checkin-btn:hover:not(.btn-checked),
-html.theme-quest .task-checkbox.task-complete-btn:hover:not(.disabled),
 html.theme-quest .pet-action-btn:hover,
 html.theme-quest .quiz-option:hover,
 html.theme-quest .quiz-tf-btn:hover,
 html.theme-quest .chip:hover,
 html.theme-quest .category-chip:hover,
 html.theme-quest .category-tab:hover {
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: 0 6px 16px rgba(43, 58, 74, 0.14);
 }
+html.theme-quest .btn-primary:hover,
+html.theme-quest .task-checkbox.task-complete-btn:hover:not(.disabled),
+html.theme-quest .shop-buy-btn:hover:not(:disabled),
+html.theme-quest .reward-redeem-btn:hover {
+  box-shadow: 0 6px 16px rgba(42, 120, 190, 0.34);
+}
+html.theme-quest .habit-checkin-btn:hover:not(.btn-checked) { box-shadow: 0 6px 16px rgba(63, 174, 90, 0.34); }
+html.theme-quest .btn-danger:hover { box-shadow: 0 6px 16px rgba(192, 50, 43, 0.32); }
 
-/* ---- 4. 按下：底边收窄 + 整体下沉，底边位置保持不动 ---- */
+/* ---- 5. 按下：下沉 1px，投影收小 ---- */
 html.theme-quest .btn-primary:active,
 html.theme-quest .btn-secondary:active,
 html.theme-quest .btn-danger:active,
@@ -1480,25 +1473,8 @@ html.theme-quest .reward-redeem-btn:active,
 html.theme-quest .pet-action-btn:active,
 html.theme-quest .quiz-option:active,
 html.theme-quest .quiz-tf-btn:active {
-  transform: translateY(3px);
-  border-bottom-width: 1px;
-  box-shadow: none;
-}
-
-/* ---- 5. 移动端：底边统一 3px（原来移动端也是 3px 硬边） ---- */
-@media (max-width: 768px) {
-  html.theme-quest .btn-primary,
-  html.theme-quest .btn-secondary,
-  html.theme-quest .btn-danger,
-  html.theme-quest .habit-checkin-btn,
-  html.theme-quest .task-checkbox.task-complete-btn,
-  html.theme-quest .shop-buy-btn,
-  html.theme-quest .reward-redeem-btn,
-  html.theme-quest .pet-action-btn,
-  html.theme-quest .quiz-option,
-  html.theme-quest .quiz-tf-btn {
-    border-bottom-width: 3px;
-  }
+  transform: translateY(1px);
+  box-shadow: 0 2px 6px rgba(43, 58, 74, 0.16);
 }
 
 /* ============================================================
