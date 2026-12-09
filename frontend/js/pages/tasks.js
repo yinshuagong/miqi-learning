@@ -474,23 +474,32 @@
         }
       }
 
+      // 先记下按钮位置：renderTasks 会把旧元素整个换掉，之后再取坐标只会得到 0
+      const anchorRect = checkboxEl.getBoundingClientRect();
+
       // 重新渲染
       renderTasks();
       updateOverview();
 
       // 积分飞出动画
       if (pointsEarned > 0) {
-        flyPoints(checkboxEl, pointsEarned);
+        flyPoints(anchorRect, pointsEarned);
       }
 
-      // 提示成功
-      showToast('任务已提交，等待家长审核', 'success');
+      // 提示成功（写明本次得分，孩子才知道这次提交值多少；文案尽量短，移动端不换行）
+      showToast(
+        pointsEarned > 0 ? `已提交，+${pointsEarned} 分待审核` : '任务已提交，等待家长审核',
+        'success'
+      );
 
       // 更新导航栏积分
       if (totalPoints != null && window.auth) {
         auth.updateUser({ points: totalPoints });
         if (window.renderNav) renderNav({ container: '#nav-container' });
       }
+
+      // 得分反馈（批次3）：金币胶囊弹跳 + 小狐狸开心
+      celebrate();
     } catch (error) {
       // 恢复勾选框可点击
       checkboxEl.classList.remove('disabled');
@@ -530,13 +539,12 @@
   /**
    * 积分飞出动画
    */
-  function flyPoints(anchorEl, points) {
-    const rect = anchorEl.getBoundingClientRect();
+  function flyPoints(anchorRect, points) {
     const fly = document.createElement('div');
     fly.className = 'points-fly';
     fly.textContent = `+${points}`;
-    fly.style.left = `${rect.left + rect.width / 2}px`;
-    fly.style.top = `${rect.top}px`;
+    fly.style.left = `${anchorRect.left + anchorRect.width / 2}px`;
+    fly.style.top = `${anchorRect.top}px`;
     document.body.appendChild(fly);
     setTimeout(() => fly.remove(), 1000);
   }
@@ -545,18 +553,106 @@
      更新概览
      ============================================================ */
   function updateOverview() {
-    const total = state.tasks.length;
-    const done = state.tasks.filter((t) => (t.today_count || 0) >= (t.daily_limit || 3)).length;
-    const pending = state.tasks.filter((t) => (t.pending_count || 0) > 0 && (t.today_count || 0) < (t.daily_limit || 3)).length;
-    const pendingPoints = state.tasks.reduce((sum, t) => {
-      const remaining = Math.max(0, (t.daily_limit || 3) - (t.today_count || 0) - (t.pending_count || 0));
-      return sum + remaining * (t.points || 0);
-    }, 0);
-
+    const { total, done, pending, earnable } = getTodayStats();
     el.overviewTotal.textContent = total;
     el.overviewDone.textContent = done;
     el.overviewPending.textContent = pending;
-    el.overviewPoints.textContent = pendingPoints;
+    el.overviewPoints.textContent = earnable;
+    renderHero();
+  }
+
+  /**
+   * 今日任务统计（概览与 hero 共用，避免两处各算一遍）
+   * earnable：今天还能拿到的积分（已用掉的不算）
+   */
+  function getTodayStats() {
+    const total = state.tasks.length;
+    const done = state.tasks.filter((t) => (t.today_count || 0) >= (t.daily_limit || 3)).length;
+    const pending = state.tasks.filter((t) => (t.pending_count || 0) > 0 && (t.today_count || 0) < (t.daily_limit || 3)).length;
+    const earnable = state.tasks.reduce((sum, t) => {
+      const remaining = Math.max(0, (t.daily_limit || 3) - (t.today_count || 0) - (t.pending_count || 0));
+      return sum + remaining * (t.points || 0);
+    }, 0);
+    return { total, done, pending, earnable };
+  }
+
+  /* ============================================================
+     今日闯关 hero（批次3，仅儿童端）
+     ============================================================ */
+  function heroEls() {
+    const root = document.getElementById('tasksHero');
+    if (!root) return null;
+    return {
+      root,
+      ratio: document.getElementById('heroRatio'),
+      remain: document.getElementById('heroRemain'),
+      streak: document.getElementById('heroStreak'),
+      barWrap: document.getElementById('heroBarWrap'),
+      bar: document.getElementById('heroBar'),
+      done: document.getElementById('heroDone'),
+      pending: document.getElementById('heroPending'),
+      points: document.getElementById('heroPoints'),
+      pet: document.getElementById('heroPet'),
+    };
+  }
+
+  function renderHero() {
+    const h = heroEls();
+    if (!h) return;
+    if (state.isParent) {
+      h.root.hidden = true;
+      return;
+    }
+    h.root.hidden = false;
+
+    const { total, done, pending, earnable } = getTodayStats();
+
+    // 进度按「提交次数」算而不是按「完成的任务数」：
+    // 每日 3 次的任务提交一次后如果按任务数算，进度条完全不动，孩子会以为没提交成功。
+    const limitOf = (t) => t.daily_limit || 3;
+    const subs = state.tasks.reduce((sum, t) => sum + Math.min((t.today_count || 0) + (t.pending_count || 0), limitOf(t)), 0);
+    const subTotal = state.tasks.reduce((sum, t) => sum + limitOf(t), 0);
+    const left = Math.max(0, subTotal - subs);
+    const pct = subTotal === 0 ? 0 : Math.round((subs / subTotal) * 100);
+
+    h.ratio.textContent = `${subs}/${subTotal} 次`;
+    // 文案是固定模板 + 数字，不含用户输入，用 innerHTML 仅为保留 <b> 强调
+    h.remain.innerHTML = total === 0
+      ? '今天还没有任务'
+      : left > 0
+        ? `还差 <b>${left}</b> 次就全部完成`
+        : '今日全部完成，太棒了！';
+    h.bar.style.width = `${pct}%`;
+    h.barWrap.setAttribute('aria-valuenow', String(pct));
+    h.done.textContent = done;
+    h.pending.textContent = pending;
+    h.points.textContent = `+${earnable}`;
+
+    // 本周已打卡天数：统计各任务 week 里有 approved 的星期（后端 week 只有 weekday，没有 date）
+    const days = new Set();
+    state.tasks.forEach((t) => (Array.isArray(t.week) ? t.week : []).forEach((d) => {
+      if (d && d.approved > 0) days.add(d.date || d.weekday);
+    }));
+    if (days.size > 0) {
+      h.streak.hidden = false;
+      h.streak.textContent = `本周已打卡 ${days.size} 天`;
+    } else {
+      h.streak.hidden = true;
+    }
+  }
+
+  /** 拉一次宠物信息用于 hero 右上角的小狐狸；失败静默，不影响任务主流程 */
+  function loadHeroPet() {
+    const h = heroEls();
+    if (!h || state.isParent || !window.ui || typeof ui.loadHeroPet !== 'function') return;
+    ui.loadHeroPet(h.pet);
+  }
+
+  /** 得分反馈：金币胶囊弹跳 + 小狐狸开心两下（共用 ui.celebrate） */
+  function celebrate() {
+    const h = heroEls();
+    if (state.isParent || !window.ui || typeof ui.celebrate !== 'function') return;
+    ui.celebrate(h ? h.pet : null);
   }
 
   /* ============================================================
@@ -819,6 +915,8 @@
     renderNav({ container: '#nav-container' });
     // 家长看到「任务管理」，孩子看到「任务清单」（同一 URL）
     if (window.roleCopy) roleCopy.applyRoleCopy('tasks');
+    // 今日闯关 hero 右上角的小狐狸（仅儿童端，失败静默）
+    loadHeroPet();
 
     // 家长显示操作区
     if (state.isParent) {

@@ -12,6 +12,12 @@
     single_choice: '单选题',
     true_false: '判断题',
     fill_blank: '填空题',
+    // 数据库 schema 的 CHECK 还允许这四种历史题型；题库里若有存量数据，
+    // 不补名称就会在卡片上直接显示英文原值（multiple_choice 之类）。
+    matching: '连线题',
+    reading: '阅读题',
+    dictation: '听写题',
+    speaking: '口语题',
   };
 
   /** 科目名（id → 名称） */

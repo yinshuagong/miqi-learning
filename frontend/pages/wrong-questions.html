@@ -8,7 +8,7 @@
   <!-- 基础样式系统 -->
   <link rel="stylesheet" href="../css/base.css?v=b5edd4e154">
   <!-- 组件样式系统 -->
-  <link rel="stylesheet" href="../css/components.css?v=99146c6eb3">
+  <link rel="stylesheet" href="../css/components.css?v=cb1a93ab2d">
   <!-- 页面专属样式 -->
   <link rel="stylesheet" href="../css/wrong-questions.css?v=f97b9bd1d6">
     <!-- PWA: 添加到主屏幕后全屏打开 -->
@@ -19,8 +19,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
   <!-- 主题：按角色切换（儿童端闯关风 / 家长端扁平风），须在页面专属样式之后 -->
-  <link rel="stylesheet" href="../css/theme-quest.css?v=b74daf3cdf">
-  <link rel="stylesheet" href="../css/theme-flat.css?v=4c9e57fd47">
+  <link rel="stylesheet" href="../css/theme-quest.css?v=09ea9d9c5c">
+  <link rel="stylesheet" href="../css/theme-flat.css?v=f0112ace70">
   <!-- 主题脚本：同步执行，先于渲染注入 html class，避免主题闪烁 -->
   <script src="../js/utils/theme.js?v=0c905b76fc"></script>
 </head>
@@ -51,6 +51,28 @@
           <button type="button" class="btn-primary btn-sm" id="btnAdd" hidden>新增错题</button>
         </div>
       </header>
+
+      <!-- 错题复习 hero（批次3，仅儿童端；家长视角由 JS 保持 hidden） -->
+      <section class="page-hero" id="wqHero" aria-label="错题复习进度" hidden>
+        <div class="hero-top">
+          <div>
+            <div class="hero-title">错题复习 <span id="wqHeroRatio">0 道</span></div>
+            <div class="hero-sub" id="wqHeroRemain">还没有错题</div>
+          </div>
+          <span class="hero-streak" id="wqHeroStreak" hidden></span>
+        </div>
+        <div class="progress-bar hero-bar" id="wqHeroBarWrap" role="progressbar" aria-label="错题掌握率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="progress-bar-fill" id="wqHeroBar"></div>
+        </div>
+        <div class="hero-meta">
+          <div class="hero-stats">
+            <div><b id="wqHeroDue">0</b>待复习</div>
+            <div><b id="wqHeroUnmastered">0</b>未掌握</div>
+            <div><b id="wqHeroMastered">0</b>已掌握</div>
+          </div>
+          <div class="hero-pet" id="wqHeroPet" aria-hidden="true"></div>
+        </div>
+      </section>
 
       <section class="filter-bar card" aria-label="错题筛选">
         <div class="filter-group filter-child-group">
@@ -99,11 +121,11 @@
   <script src="../js/utils/api.js?v=5c450859e9"></script>
   <script src="../js/utils/auth.js?v=ac44e55b93"></script>
   <script src="../js/utils/roleCopy.js?v=6f298882b1"></script>
-  <script src="../js/utils/ui.js?v=29a7375092"></script>
+  <script src="../js/utils/ui.js?v=bb5f0352e2"></script>
   <script src="../js/components/nav.js?v=cd1e1630e8"></script>
   <script src="../js/components/pet-sprite.js?v=221bf5e3cd"></script>
   <!-- 页面脚本 -->
-  <script src="../js/pages/wrong-questions.js?v=19853e1ab4"></script>
+  <script src="../js/pages/wrong-questions.js?v=4b882cd85a"></script>
   <script>
     // PWA Service Worker（HTTPS 下生效；HTTP 访问自动跳过，不影响使用）
     if ('serviceWorker' in navigator && location.protocol === 'https:') {

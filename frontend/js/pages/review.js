@@ -108,7 +108,7 @@
       ? `儿童撤销${r.updated_at || r.created_at ? ` · ${fmtTime(r.updated_at || r.created_at)}` : ''}`
       : `${handler ? `${esc(handler)} 审核` : '历史记录'}${handledAt ? ` · ${fmtTime(handledAt)}` : ''}`;
     return `
-      <article class="card review-card">
+      <article class="card review-card${isPending ? ' is-pending' : ''}">
         <div class="review-card-main">
           ${isPending ? `<label class="review-select"><input class="review-check" type="checkbox" data-select-id="${esc(r.id)}" aria-label="选择 ${esc(r.name || kind.label)}" ${checked ? 'checked' : ''}></label>` : ''}
           <span class="review-icon" aria-hidden="true">${kind.icon}</span>
@@ -136,7 +136,7 @@
       actions = `<button class="btn-primary" type="button" data-act="done" data-kind="reward" data-id="${esc(rd.id)}">标记兑现</button>`;
     }
     return `
-      <article class="card review-card">
+      <article class="card review-card${rd.status === 'pending' ? ' is-pending' : ''}">
         <div class="review-card-main">
           <span class="review-icon" aria-hidden="true">${esc(rd.reward_icon || '🎁')}</span>
           <div class="review-content">

@@ -189,7 +189,7 @@
     }
     $('#rulesList').innerHTML = state.rules.map((rule) => {
       const source = sourceLabel(rule);
-      return `<article class="reminder-item">
+      return `<article class="reminder-item ${rule.enabled ? 'is-enabled' : 'is-disabled'}">
         <div class="reminder-item-header">
           <div>
             <h3 class="reminder-item-title">${esc(rule.title)}</h3>

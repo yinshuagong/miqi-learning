@@ -7,7 +7,7 @@
 // 2. 写缓存时用归一化后的 URL（剥离 search），避免同一文件存多份。
 // 3. 网络失败且无缓存时必须返回兜底响应，不能 resolve undefined（旧版会抛
 //    "Failed to convert value to 'Response'"）。
-const CACHE = 'miqi-v33';
+const CACHE = 'miqi-v40';
 
 /** 预缓存清单：必须与仓库实际存在的文件保持一致，任一 404 会导致 install 整体失败 */
 const CORE = [
@@ -44,6 +44,17 @@ const CORE = [
   '/js/components/nav.js',
   '/js/components/pet-sprite.js',
   '/js/components/sortable-list.js',
+
+  // 插画（F2 视觉升级新增，全部本地 SVG，无外部依赖）
+  '/img/clouds.svg',
+  '/img/hills.svg',
+  '/img/empty-cloud.svg',
+  '/img/error-cloud.svg',
+  '/img/subject-chinese.svg',
+  '/img/subject-math.svg',
+  '/img/subject-english.svg',
+  '/img/subject-science.svg',
+  '/img/subject-general.svg',
 ];
 
 /** 归一化：剥离查询串，让 `?v=20261205b` 与无版本号指向同一个缓存键 */

@@ -945,3 +945,416 @@ html.theme-quest {
   --font-sm: 15px;
   --font-md: 17px;
 }
+
+/* ============================================================
+   F1 · 视觉升级第一批（儿童端）
+   ------------------------------------------------------------
+   背景：上一轮改造（docs/前端改造实施方案.md A–E）只做了缺陷修复、
+        令牌化与清理，从未做视觉升级，儿童端因此偏素。
+
+   范围：只改视觉层（颜色 / 渐变 / 阴影 / 背景图形 / 字重），
+        不改尺寸、布局、DOM 结构与文案，UI 回归用例不受影响。
+   资源：全部用 CSS + data-URI SVG 实现，不新增图片文件、不引入字体，
+        PWA 离线与 nginx 缓存策略都不受影响。
+   回退：整段删除即可恢复原样。
+   ============================================================ */
+
+/* ---------- 1. 页面背景：云层 + 草坡，叠在原有天空渐变之上 ----------
+   原先只有两团径向柔光 + 一条线性渐变（见文件开头 body 规则），
+   页面大面积是纯色。现在加两层 SVG：顶部横向平铺的云、底部拉伸的草坡。 */
+html.theme-quest body {
+  background-image:
+    url("../img/clouds.svg"),
+    url("../img/hills.svg"),
+    radial-gradient(520px 300px at 88% 0%, rgba(255, 243, 201, 0.85) 0%, transparent 62%),
+    radial-gradient(420px 240px at 4% 8%, rgba(255, 255, 255, 0.9) 0%, transparent 60%),
+    linear-gradient(180deg, var(--q-sky) 0%, #EAF6FF 36%, var(--q-grass) 100%);
+  background-repeat: repeat-x, no-repeat, no-repeat, no-repeat, no-repeat;
+  background-position: top center, bottom center, 0 0, 0 0, 0 0;
+  background-size: 620px 176px, 100% 230px, auto, auto, auto;
+  background-attachment: scroll, scroll, fixed, fixed, fixed;
+}
+
+/* ---------- 2. 移动端顶栏：跟主题走，不再是通用深灰 ----------
+   原来移动端统一 #2D3A4B（见本文件与 components.css 的 768px 块），
+   孩子端第一屏最上面一条深灰蓝，和天空草地主题直接冲突。
+   换成深蓝渐变：白字在 #1B5E91 上对比度约 6.3:1，在 #2A78BE 上约 4.6:1，均达 AA。 */
+@media (max-width: 768px) {
+  html.theme-quest .navbar {
+    background-color: #1B5E91;
+    background-image: linear-gradient(180deg, #2A78BE 0%, #1B5E91 100%);
+    border-bottom: 2px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 3px 0 rgba(20, 62, 98, 0.3);
+  }
+
+  html.theme-quest body::before { background: #1B5E91; }
+
+  /* 底部 Tab 栏：加一条立体边与柔和投影，激活项加顶部指示条 */
+  html.theme-quest .navbar-nav {
+    border-top: 2px solid #FFFFFF;
+    box-shadow: 0 -4px 0 rgba(43, 58, 74, 0.06), 0 -10px 24px rgba(79, 168, 232, 0.12);
+  }
+
+  html.theme-quest .nav-item.active {
+    background: linear-gradient(180deg, #EAF6FF, #D6ECFF);
+    color: var(--q-blue-d);
+  }
+
+  html.theme-quest .nav-item.active::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 28px;
+    height: 4px;
+    border-radius: 0 0 4px 4px;
+    background: var(--q-blue);
+  }
+}
+
+/* ---------- 3. 卡片：加顶部高光，图标块改彩色 ----------
+   原来统一「白底 + 2px 白边 + 底部硬边」，层次只有一层。 */
+html.theme-quest .card,
+html.theme-quest .tasks-overview,
+html.theme-quest .habit-today-overview,
+html.theme-quest .filter-bar,
+html.theme-quest .tasks-date-filter,
+html.theme-quest .pet-stage,
+html.theme-quest .pet-side,
+html.theme-quest .unit-card,
+html.theme-quest .quiz-card,
+html.theme-quest .task-card,
+html.theme-quest .habit-card,
+html.theme-quest .shop-card,
+html.theme-quest .wardrobe-card,
+html.theme-quest .reward-card,
+html.theme-quest .points-summary > div {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 46%);
+  box-shadow: inset 0 2px 0 #FFFFFF, var(--q-lift), var(--q-glow);
+}
+
+html.theme-quest .task-icon,
+html.theme-quest .habit-icon {
+  background: linear-gradient(145deg, #EAF5FF 0%, #CFE6FF 100%);
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 3px 0 rgba(79, 168, 232, 0.28);
+}
+
+/* ---------- 4. 科目卡：恢复被主题吃掉的科目色 ----------
+   daily-practice.css 里 .subject-card[data-color] 的特异性是 (0,2,0)，
+   被本文件开头的 html.theme-quest .subject-card (0,2,1) 压成全白，
+   五个科目在儿童端长得一模一样。这里按科目补回底色与彩色图标块。 */
+html.theme-quest .subject-card { position: relative; overflow: hidden; }
+
+html.theme-quest .subject-card[data-color="blue"] {
+  background-color: #E4F2FF;
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0) 62%);
+}
+html.theme-quest .subject-card[data-color="green"] {
+  background-color: #DDF5E4;
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0) 62%);
+}
+html.theme-quest .subject-card[data-color="orange"] {
+  background-color: #FFE9D2;
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0) 62%);
+}
+html.theme-quest .subject-card[data-color="yellow"] {
+  background-color: #FFF1C4;
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0) 62%);
+}
+html.theme-quest .subject-card[data-color="purple"] {
+  background-color: #E9E2FF;
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0) 62%);
+}
+
+/* 图标 SVG 的 stroke 是 JS 里写死的颜色（#5DC7F5 等），
+   CSS 的 stroke 属性优先级高于表现属性，这里统一改成白色。 */
+html.theme-quest .subject-card .subject-icon-wrap {
+  color: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 4px 0 rgba(43, 58, 74, 0.12);
+}
+html.theme-quest .subject-card .subject-icon-wrap svg { stroke: #FFFFFF; }
+html.theme-quest .subject-card[data-color="blue"] .subject-icon-wrap { background: linear-gradient(145deg, #5FB9F0, #2A78BE); }
+html.theme-quest .subject-card[data-color="green"] .subject-icon-wrap { background: linear-gradient(145deg, #5FCB7A, #2C8544); }
+html.theme-quest .subject-card[data-color="orange"] .subject-icon-wrap { background: linear-gradient(145deg, #FFB061, #F08A2E); }
+html.theme-quest .subject-card[data-color="yellow"] .subject-icon-wrap { background: linear-gradient(145deg, #FFD766, #E0A200); }
+html.theme-quest .subject-card[data-color="purple"] .subject-icon-wrap { background: linear-gradient(145deg, #B3A4F7, #6B5BD6); }
+
+/* 右上角装饰圆：给卡片一个视觉锚点，纯装饰不拦截点击 */
+html.theme-quest .subject-card::after {
+  content: "";
+  position: absolute;
+  top: -30px;
+  right: -30px;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  pointer-events: none;
+}
+html.theme-quest .subject-card.skeleton-card::after { content: none; }
+
+/* F2 · 科目插画（本地 SVG，见 frontend/img/）
+   放在右下角做水印式装饰：::before 在内容之前绘制，文字与图标始终压在它上面。
+   插画用白色半透明形状，在五色底上都能读，且不抢文字。 */
+html.theme-quest .subject-card::before {
+  content: "";
+  position: absolute;
+  right: -4px;
+  bottom: -8px;
+  width: 92px;
+  height: 92px;
+  background: var(--subject-art, none) center / contain no-repeat;
+  pointer-events: none;
+}
+html.theme-quest .subject-card[data-color="blue"] { --subject-art: url("../img/subject-chinese.svg"); }
+html.theme-quest .subject-card[data-color="green"] { --subject-art: url("../img/subject-math.svg"); }
+html.theme-quest .subject-card[data-color="orange"] { --subject-art: url("../img/subject-english.svg"); }
+html.theme-quest .subject-card[data-color="yellow"] { --subject-art: url("../img/subject-science.svg"); }
+html.theme-quest .subject-card[data-color="purple"] { --subject-art: url("../img/subject-general.svg"); }
+html.theme-quest .subject-card.skeleton-card::before { content: none; }
+
+/* ---------- 5. 数字与标题：等宽数字 + 字距 ---------- */
+html.theme-quest .overview-num,
+html.theme-quest .stat-value,
+html.theme-quest .shop-price,
+html.theme-quest .reward-points,
+html.theme-quest .pet-points-pill,
+html.theme-quest .points-summary .num,
+html.theme-quest .summary-stat-num {
+  font-variant-numeric: tabular-nums;
+}
+
+html.theme-quest .ui-page-title { letter-spacing: 1px; }
+html.theme-quest .ui-section-title { letter-spacing: 0.5px; }
+
+/* ---------- 6. 概览数据块：顶部色条 + 更大数字 ---------- */
+html.theme-quest .overview-item {
+  position: relative;
+  overflow: hidden;
+  border: 2px solid #FFFFFF;
+}
+html.theme-quest .overview-item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--ov-bar, #4FA8E8);
+}
+html.theme-quest .overview-item:nth-child(1) { --ov-bar: #4FA8E8; }
+html.theme-quest .overview-item:nth-child(2) { --ov-bar: #F08A2E; }
+html.theme-quest .overview-item:nth-child(3) { --ov-bar: #3FAE5A; }
+html.theme-quest .overview-item:nth-child(4) { --ov-bar: #8E7CF0; }
+html.theme-quest .overview-num { font-size: 30px; }
+
+@media (max-width: 768px) {
+  html.theme-quest .overview-num { font-size: 24px; }
+}
+
+/* ---------- 7. 按钮与进度条：加高光，立体感更完整 ---------- */
+html.theme-quest .btn-primary {
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 4px 0 var(--q-blue-d);
+}
+html.theme-quest .btn-danger {
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 4px 0 var(--q-coral-d);
+}
+html.theme-quest .habit-checkin-btn:not(.btn-checked) {
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 4px 0 var(--q-green-d);
+}
+html.theme-quest .shop-buy-btn:not(.equipped):not(:disabled),
+html.theme-quest .reward-redeem-btn {
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 4px 0 var(--q-blue-d);
+}
+html.theme-quest .task-checkbox.task-complete-btn:not(.checked):not(.disabled) {
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 4px 0 var(--q-blue-d);
+}
+
+html.theme-quest .progress-bar-fill {
+  position: relative;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* ---------- 8. 金币胶囊与等级徽章：加高光 ---------- */
+html.theme-quest .navbar-points,
+html.theme-quest .pet-points-pill {
+  background: linear-gradient(180deg, #FFE07A, #FFC83D);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.6), 0 3px 0 var(--q-yellow-d);
+}
+
+html.theme-quest .pet-level {
+  background: linear-gradient(180deg, #B3A4F7, #6B5BD6);
+  box-shadow: 0 2px 0 #4E3FB8;
+}
+
+/* ---------- 9. 空状态 / 错误状态：换成插画面板 ----------
+   原来是 80px 灰图标（opacity .5）+ 虚线框，看起来像「出错」而不是「暂时没有」。
+   F2 起插画改为本地 SVG 文件（frontend/img/），不再用 data-URI。 */
+html.theme-quest .empty-state,
+html.theme-quest .error-state {
+  padding: 32px 24px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.68));
+  border: 2px solid #FFFFFF;
+  border-radius: 20px;
+  box-shadow: var(--q-lift);
+}
+html.theme-quest .empty-state-icon,
+html.theme-quest .error-state-icon { display: none; }
+html.theme-quest .empty-state::before,
+html.theme-quest .error-state::before {
+  content: "";
+  width: 150px;
+  height: 112px;
+  margin-bottom: 12px;
+  background: url("../img/empty-cloud.svg") center / contain no-repeat;
+}
+html.theme-quest .error-state::before { background-image: url("../img/error-cloud.svg"); }
+html.theme-quest .empty-state-text { font-weight: 700; color: var(--q-ink-2); }
+html.theme-quest .error-state-text { font-weight: 700; color: var(--q-ink-2); }
+
+/* ---------- 10. 宠物舞台与商城图标块 ---------- */
+html.theme-quest .pet-bg-circle {
+  background:
+    radial-gradient(circle at 50% 28%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 55%),
+    radial-gradient(circle at 50% 50%, #FFF6DC 0%, #EAF6FF 62%, #D6ECFF 100%);
+  box-shadow: 0 0 0 6px #FFFFFF, 0 8px 0 rgba(79, 168, 232, 0.18), 0 18px 30px rgba(79, 168, 232, 0.18);
+}
+html.theme-quest .pet-sprite-wrap svg { transform: scale(0.92); }
+
+html.theme-quest .shop-img,
+html.theme-quest .wardrobe-img {
+  background: linear-gradient(145deg, #FFF6DC, #FFE9B8);
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 3px 0 rgba(224, 162, 0, 0.25);
+}
+
+/* ---------- 11. F2 · 图标双色化（不改 SVG 路径） ----------
+   导航图标是 nav.js 里的线性描边 SVG（fill="none" stroke="currentColor"）。
+   CSS 的 fill 优先级高于表现属性，给激活态叠一层半透明填充，
+   就得到「描边 + 浅色面」的双色效果，不用换图标资源。 */
+html.theme-quest .nav-item.active .nav-icon svg,
+html.theme-quest .nav-more-link.active .nav-more-icon svg {
+  fill: currentColor;
+  fill-opacity: 0.2;
+}
+
+html.theme-quest .ui-page-title svg,
+html.theme-quest .tasks-title svg,
+html.theme-quest .habits-title svg,
+html.theme-quest .dp-title svg {
+  fill: rgba(255, 255, 255, 0.35);
+}
+
+/* ---------- 12. F3 · 页面 hero 与得分反馈 ----------
+   结构在 components.css（.page-hero），这里只上闯关风配色；
+   家长端不显示 hero（各页面 JS 保持 hidden）。 */
+html.theme-quest .page-hero {
+  background: linear-gradient(160deg, #FFFFFF 0%, #EAF6FF 62%, #D6ECFF 100%);
+  border-color: #FFFFFF;
+  box-shadow: inset 0 2px 0 #FFFFFF, var(--q-lift), var(--q-glow);
+}
+html.theme-quest .page-hero::after {
+  content: "";
+  position: absolute;
+  top: -34px;
+  right: -34px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+}
+html.theme-quest .hero-pet-lv {
+  background: linear-gradient(180deg, #B3A4F7, #6B5BD6);
+  box-shadow: 0 2px 0 #4E3FB8;
+}
+
+/* 得分反馈：提交任务 / 打卡成功后金币胶囊弹一下（ui.bumpCoins 触发） */
+html.theme-quest .navbar-points.coin-bump { animation: qCoinBump 0.45s ease; }
+@keyframes qCoinBump { 40% { transform: scale(1.18); } }
+
+/* ---------- 13. F4 · 宠物页 ----------
+   舞台加彩色光点、三条状态加图标前缀、价格与兑换图标做成"金币感"，
+   互动按钮加顶部高光。全部纯 CSS，不改 DOM。 */
+html.theme-quest .pet-display {
+  background-image:
+    radial-gradient(circle at 16% 20%, rgba(255, 200, 61, 0.6) 0 4px, transparent 5px),
+    radial-gradient(circle at 85% 16%, rgba(255, 122, 107, 0.5) 0 3px, transparent 4px),
+    radial-gradient(circle at 89% 60%, rgba(142, 124, 240, 0.45) 0 3px, transparent 4px),
+    radial-gradient(circle at 11% 58%, rgba(95, 185, 240, 0.55) 0 4px, transparent 5px);
+  background-repeat: no-repeat;
+}
+
+/* 经验 / 饱食度 / 心情：左侧加图标，三行更容易扫读 */
+html.theme-quest .pet-stats .stat-row { position: relative; padding-left: 24px; }
+html.theme-quest .pet-stats .stat-row::before {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+html.theme-quest .pet-stats .stat-row:nth-child(1)::before { content: "⭐"; }
+html.theme-quest .pet-stats .stat-row:nth-child(2)::before { content: "🍖"; }
+html.theme-quest .pet-stats .stat-row:nth-child(3)::before { content: "💗"; }
+
+/* 价格与兑换积分：做成金币胶囊，和导航栏积分呼应 */
+html.theme-quest .shop-price,
+html.theme-quest .reward-points {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border: 2px solid var(--q-yellow);
+  border-radius: var(--radius-pill);
+  background: var(--q-coin-bg);
+  color: var(--q-coin-ink);
+  font-weight: 800;
+}
+
+/* 兑换卡图标：裸 emoji 装进暖色块，和商城图标块统一 */
+html.theme-quest .reward-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 2px solid #FFFFFF;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #FFF6DC, #FFE9B8);
+  box-shadow: 0 3px 0 rgba(224, 162, 0, 0.25);
+  font-size: 26px;
+}
+
+html.theme-quest .pet-action-btn {
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.65), 0 4px 0 rgba(43, 58, 74, 0.08);
+}
+
+/* ---------- 14. F5 · 积分明细页 ----------
+   汇总卡做成金币感（和导航栏积分胶囊同一套黄），明细图标块与任务卡图标块统一。 */
+html.theme-quest .points-summary {
+  background: linear-gradient(160deg, #FFFDF4 0%, #FFF3D6 100%);
+  border: 2px solid #FFFFFF;
+  box-shadow: inset 0 2px 0 #FFFFFF, var(--q-lift), var(--q-glow);
+}
+html.theme-quest .points-summary .num { color: var(--q-coin-ink); font-weight: 900; }
+html.theme-quest .points-summary .num::before {
+  content: "⭐";
+  margin-right: 8px;
+  font-size: 0.62em;
+  vertical-align: 0.12em;
+}
+html.theme-quest .points-summary .lbl { color: #9A6200; font-weight: 700; }
+
+html.theme-quest .points-ledger {
+  border-color: #FFFFFF;
+  box-shadow: inset 0 2px 0 #FFFFFF, var(--q-lift);
+}
+html.theme-quest .ledger-date { background: #F4FAFF; }
+html.theme-quest .ledger-icon {
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 3px 0 rgba(43, 58, 74, 0.08);
+}
+html.theme-quest .ledger-amt { font-weight: 900; }

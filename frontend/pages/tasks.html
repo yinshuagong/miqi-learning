@@ -7,9 +7,9 @@
   <!-- 基础样式系统 -->
   <link rel="stylesheet" href="../css/base.css?v=b5edd4e154">
   <!-- 组件样式系统 -->
-  <link rel="stylesheet" href="../css/components.css?v=99146c6eb3">
+  <link rel="stylesheet" href="../css/components.css?v=cb1a93ab2d">
   <!-- 页面专属样式 -->
-  <link rel="stylesheet" href="../css/tasks.css?v=159a1c3184">
+  <link rel="stylesheet" href="../css/tasks.css?v=c0d735cbec">
     <!-- PWA: 添加到主屏幕后全屏打开 -->
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#ffffff">
@@ -19,8 +19,8 @@
 
   <!-- 主题：按角色切换（儿童端闯关风 / 家长端扁平风），须在页面专属样式之后 -->
   <link rel="stylesheet" href="../css/week-grid.css?v=28e925774f">
-  <link rel="stylesheet" href="../css/theme-quest.css?v=b74daf3cdf">
-  <link rel="stylesheet" href="../css/theme-flat.css?v=4c9e57fd47">
+  <link rel="stylesheet" href="../css/theme-quest.css?v=09ea9d9c5c">
+  <link rel="stylesheet" href="../css/theme-flat.css?v=f0112ace70">
   <!-- 主题脚本：同步执行，先于渲染注入 html class，避免主题闪烁 -->
   <script src="../js/utils/theme.js?v=0c905b76fc"></script>
 </head>
@@ -52,6 +52,28 @@
         </button>
       </div>
     </header>
+
+    <!-- 今日闯关 hero（批次3，仅儿童端；JS 会在家长视角下保持 hidden） -->
+    <section class="page-hero" id="tasksHero" aria-label="今日闯关进度" hidden>
+      <div class="hero-top">
+        <div>
+          <div class="hero-title">今日闯关 <span id="heroRatio">0/0</span></div>
+          <div class="hero-sub" id="heroRemain">今天还没有任务</div>
+        </div>
+        <span class="hero-streak" id="heroStreak" hidden></span>
+      </div>
+      <div class="progress-bar hero-bar" id="heroBarWrap" role="progressbar" aria-label="今日任务提交进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="progress-bar-fill" id="heroBar"></div>
+      </div>
+      <div class="hero-meta">
+        <div class="hero-stats">
+          <div><b id="heroDone">0</b>已完成</div>
+          <div><b id="heroPending">0</b>待审核</div>
+          <div><b id="heroPoints">+0</b>还可获得</div>
+        </div>
+        <div class="hero-pet" id="heroPet" aria-hidden="true"></div>
+      </div>
+    </section>
 
     <!-- 今日进度概览 -->
     <section class="tasks-overview card" id="tasksOverview" aria-label="今日任务概览">
@@ -114,14 +136,14 @@
   <script src="../js/utils/api.js?v=5c450859e9"></script>
   <script src="../js/utils/auth.js?v=ac44e55b93"></script>
   <script src="../js/utils/roleCopy.js?v=6f298882b1"></script>
-  <script src="../js/utils/ui.js?v=29a7375092"></script>
+  <script src="../js/utils/ui.js?v=bb5f0352e2"></script>
   <script src="../js/utils/helpers.js?v=917e2cb112"></script>
   <!-- 组件脚本 -->
   <script src="../js/components/nav.js?v=cd1e1630e8"></script>
   <script src="../js/components/pet-sprite.js?v=221bf5e3cd"></script>
   <script src="../js/components/sortable-list.js?v=05f73d0182"></script>
   <!-- 页面逻辑 -->
-  <script src="../js/pages/tasks.js?v=720e321870"></script>
+  <script src="../js/pages/tasks.js?v=a83aede18c"></script>
   <script>
     // PWA Service Worker（HTTPS 下生效；HTTP 访问自动跳过，不影响使用）
     if ('serviceWorker' in navigator && location.protocol === 'https:') {

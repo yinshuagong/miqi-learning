@@ -356,6 +356,100 @@ function showError(container, message = '加载失败', onRetry) {
   }
 }
 
+/**
+ * 金币胶囊弹跳（得分反馈的一环）
+ *
+ * 提交任务 / 打卡成功后调用。导航栏积分胶囊可能刚被 renderNav 重建，
+ * 所以这里现取现用，不缓存元素引用。
+ * 动画本身定义在 theme-quest.css（儿童端），家长端主题不定义即无动画。
+ */
+function bumpCoins() {
+  const el = document.querySelector('.navbar-points');
+  if (!el) return;
+  el.classList.remove('coin-bump');
+  void el.offsetWidth; // 强制重排，保证连续两次调用都能重新触发动画
+  el.classList.add('coin-bump');
+  setTimeout(() => el.classList.remove('coin-bump'), 500);
+}
+
+/* ============================================================
+   页面 hero 右上角的小狐狸（任务 / 习惯 / 每日一练 / 错题本共用）
+   ------------------------------------------------------------
+   四个页面都要「拉一次宠物 → 渲染 → 得分时开心两下」，
+   放这里一份，页面只调 loadHeroPet / cheer / celebrate。
+   宠物信息按容器缓存（WeakMap），页面刷新数据时不必重新拉。
+   ============================================================ */
+const _heroPetBase = new WeakMap();
+
+function _resolveEl(target) {
+  return typeof target === 'string' ? document.querySelector(target) : target;
+}
+
+/**
+ * 拉一次宠物信息并渲染到 hero 容器；失败静默（hero 少一只宠物不影响任何功能）
+ * @param {HTMLElement|string} target - hero 里的 .hero-pet 容器
+ * @returns {Promise<Object|null>} 宠物基础信息，失败为 null
+ */
+async function loadHeroPet(target) {
+  const el = _resolveEl(target);
+  if (!el || typeof window.mountPetSprite !== 'function' || !window.api) return null;
+  try {
+    const res = await api.get('/pet');
+    const pet = res.pet || res.data || res || {};
+    const equipped = Array.isArray(res.equipped_list) ? res.equipped_list : [];
+    const base = {
+      level: pet.level || 1,
+      colorScheme: pet.color_scheme || pet.color || 'orange',
+      accessories: equipped
+        .map((e) => (e && e.effect && e.effect.accessory) || null)
+        .filter(Boolean),
+    };
+    _heroPetBase.set(el, base);
+    setHeroPetState(el, 'idle');
+    return base;
+  } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * 切换 hero 小狐狸的状态（idle / happy / jumping / sleeping）
+ * mountPetSprite 会覆盖 innerHTML，所以等级角标要在渲染之后补
+ */
+function setHeroPetState(target, spriteState) {
+  const el = _resolveEl(target);
+  if (!el) return;
+  const base = _heroPetBase.get(el);
+  if (!base || typeof window.mountPetSprite !== 'function') return;
+  window.mountPetSprite(el, spriteState, {
+    size: 76,
+    colorScheme: base.colorScheme,
+    accessories: base.accessories,
+  });
+  const lv = document.createElement('span');
+  lv.className = 'hero-pet-lv';
+  lv.textContent = `Lv.${base.level}`;
+  el.appendChild(lv);
+}
+
+/** 小狐狸开心两下（不加金币弹跳，用于「标记掌握」这类不涉及积分的动作） */
+function cheer(target) {
+  const el = _resolveEl(target);
+  if (!el || !_heroPetBase.has(el)) return;
+  setHeroPetState(el, 'happy');
+  el.classList.add('is-happy');
+  setTimeout(() => {
+    el.classList.remove('is-happy');
+    setHeroPetState(el, 'idle');
+  }, 1300);
+}
+
+/** 得分反馈：金币胶囊弹跳 + 小狐狸开心两下 */
+function celebrate(target) {
+  bumpCoins();
+  cheer(target);
+}
+
 // 暴露到全局
 window.ui = {
   showToast,
@@ -366,4 +460,9 @@ window.ui = {
   showEmpty,
   showError,
   showLoadingState,
+  bumpCoins,
+  loadHeroPet,
+  setHeroPetState,
+  cheer,
+  celebrate,
 };

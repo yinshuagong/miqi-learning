@@ -10,7 +10,7 @@
   <!-- 基础样式系统 -->
   <link rel="stylesheet" href="css/base.css?v=b5edd4e154">
   <!-- 组件样式系统 -->
-  <link rel="stylesheet" href="css/components.css?v=99146c6eb3">
+  <link rel="stylesheet" href="css/components.css?v=cb1a93ab2d">
 
   <!-- 页面专属样式 -->
   <style>
@@ -19,8 +19,15 @@
        ============================================================ */
 
     body {
-      /* 渐变背景：奶油 -> 浅蓝 -> 浅绿 */
-      background: linear-gradient(135deg, #FFF9F0 0%, #E8F4FD 50%, #E8F8E8 100%);
+      /* 渐变背景：奶油 -> 浅蓝 -> 浅绿，叠顶部云层与底部草坡（本地 SVG，与儿童端同一套） */
+      background-color: #FFF9F0;
+      background-image:
+        url("img/clouds.svg"),
+        url("img/hills.svg"),
+        linear-gradient(135deg, #FFF9F0 0%, #E8F4FD 50%, #E8F8E8 100%);
+      background-repeat: repeat-x, no-repeat, no-repeat;
+      background-position: top center, bottom center, 0 0;
+      background-size: 620px 176px, 100% 200px, auto;
       min-height: 100vh;
       display: flex;
       align-items: center;
@@ -52,10 +59,80 @@
     /* 登录卡片容器 */
     .login-wrapper {
       width: 100%;
-      max-width: 420px;
+      max-width: 920px;
       position: relative;
       z-index: 1;
       animation: slideUp 0.6s ease;
+    }
+
+    /* 桌面端双栏：左品牌、右表单；移动端单栏，品牌区在上 */
+    .login-shell {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+      align-items: center;
+    }
+
+    @media (min-width: 900px) {
+      .login-shell {
+        grid-template-columns: minmax(0, 1fr) 420px;
+        gap: 48px;
+      }
+    }
+
+    /* 品牌区：吉祥物 + 标题 + 卖点 */
+    .login-brand {
+      text-align: center;
+      position: relative;
+    }
+
+    .login-points {
+      display: none;
+      margin: 22px auto 0;
+      padding: 0;
+      max-width: 320px;
+      list-style: none;
+      text-align: left;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--color-text-dark);
+    }
+
+    .login-points li {
+      position: relative;
+      padding-left: 26px;
+    }
+
+    .login-points li + li {
+      margin-top: 10px;
+    }
+
+    .login-points li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0.35em;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--color-primary-green);
+      box-shadow: inset 0 0 0 3px #FFFFFF, 0 2px 0 rgba(35, 132, 90, 0.35);
+    }
+
+    .login-points li::after {
+      content: '';
+      position: absolute;
+      left: 5px;
+      top: 0.55em;
+      width: 5px;
+      height: 8px;
+      border: solid #FFFFFF;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+
+    @media (min-width: 900px) {
+      .login-points { display: block; }
     }
 
     /* 登录卡片 */
@@ -79,20 +156,23 @@
       background: linear-gradient(90deg, var(--color-primary-blue), var(--color-primary-green), var(--color-accent-yellow));
     }
 
-    /* 标题区 */
-    .login-header {
-      text-align: center;
-      margin-bottom: 28px;
-      position: relative;
+    /* 品牌吉祥物：复用 pet-sprite.js 的九尾狐，自带眨眼 / 呼吸 / 尾巴动画。
+       登录页原先只有 36px 书本 + 28px 星星两个小图标，没有品牌识别。 */
+    .login-mascot {
+      display: grid;
+      place-items: center;
+      width: 112px;
+      height: 112px;
+      margin: 0 auto 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 32%, #FFFFFF 0%, #EAF6FF 72%);
+      box-shadow: 0 0 0 5px #FFFFFF, 0 6px 0 rgba(93, 199, 245, 0.2), 0 14px 26px rgba(93, 199, 245, 0.2);
     }
 
-    /* 标题图标（书本 + 星星） */
-    .login-icon-group {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      margin-bottom: 8px;
+    .login-mascot svg {
+      display: block;
+      width: 96px;
+      height: 96px;
     }
 
     /* 主标题 */
@@ -259,13 +339,53 @@
     }
 
     .role-option.active {
+      position: relative;
       border-color: var(--color-primary-blue);
       background-color: var(--color-bg-blue);
     }
 
+    /* 选中角标：让「我是…」当前选了哪个一眼可见，不只靠底色 */
+    .role-option.active::after {
+      content: '';
+      position: absolute;
+      top: -8px;
+      right: -8px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--color-primary-blue);
+      box-shadow: 0 0 0 3px #FFFFFF;
+    }
+
+    .role-option.active::before {
+      content: '';
+      position: absolute;
+      top: -1px;
+      right: 1px;
+      z-index: 1;
+      width: 6px;
+      height: 11px;
+      border: solid #FFFFFF;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+
+    /* 主按钮加顶部高光，与儿童端立体按钮的质感统一 */
+    .login-card .btn-primary {
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), var(--shadow-soft);
+    }
+
     .role-option-icon {
-      width: 36px;
-      height: 36px;
+      width: 40px;
+      height: 40px;
+      padding: 6px;
+      border-radius: 12px;
+      background: var(--color-bg-cream);
+    }
+
+    .role-option.active .role-option-icon {
+      background: #FFFFFF;
+      box-shadow: 0 2px 0 rgba(93, 199, 245, 0.25);
     }
 
     .role-option-label {
@@ -296,6 +416,17 @@
 
       .login-card {
         padding: 24px 20px;
+      }
+
+      .login-mascot {
+        width: 92px;
+        height: 92px;
+        margin-bottom: 6px;
+      }
+
+      .login-mascot svg {
+        width: 78px;
+        height: 78px;
       }
 
       .login-title {
@@ -335,24 +466,20 @@
 
   <!-- 登录卡片 -->
   <main class="login-wrapper">
-    <div class="login-card">
-      <!-- 标题区 -->
-      <div class="login-header">
-        <div class="login-icon-group">
-          <!-- 书本 SVG 图标 -->
-          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#5DC7F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" fill="#E8F4FD"/>
-            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" fill="#E8F8E8"/>
-          </svg>
-          <!-- 星星 SVG 图标 -->
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="#FFD54F">
-            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-          </svg>
-        </div>
+    <div class="login-shell">
+      <!-- 品牌区：桌面端在左、移动端在上。吉祥物由 pet-sprite.js 渲染，脚本失败时留空不影响表单 -->
+      <aside class="login-brand">
+        <div class="login-mascot" id="loginMascot" aria-hidden="true"></div>
         <h1 class="login-title">米奇学习大闯关</h1>
         <p class="login-subtitle">快乐学习，天天进步！</p>
-      </div>
+        <ul class="login-points">
+          <li>每日一练，语数英科常全覆盖</li>
+          <li>任务与习惯打卡，赚积分养小九</li>
+          <li>家长审核与学习报告，一目了然</li>
+        </ul>
+      </aside>
 
+      <div class="login-card">
       <!-- 表单切换标签 -->
       <div class="form-tabs" role="group" aria-label="登录或注册">
         <button type="button" class="form-tab active" id="tabLogin" aria-controls="loginPanel" aria-pressed="true" onclick="switchForm('login')">登录</button>
@@ -498,13 +625,26 @@
         </div>
       </div>
     </div>
+    </div>
   </main>
 
   <!-- 引入工具脚本 -->
   <script src="js/utils/helpers.js?v=917e2cb112"></script>
   <script src="js/utils/api.js?v=5c450859e9"></script>
   <script src="js/utils/auth.js?v=ac44e55b93"></script>
-  <script src="js/utils/ui.js?v=29a7375092"></script>
+  <script src="js/utils/ui.js?v=bb5f0352e2"></script>
+  <script src="js/components/pet-sprite.js?v=221bf5e3cd"></script>
+  <script>
+    // 品牌吉祥物：脚本缺失或渲染失败时静默跳过，不影响登录注册
+    (function () {
+      if (typeof window.mountPetSprite !== 'function') return;
+      try {
+        window.mountPetSprite('#loginMascot', 'idle', { size: 96, colorScheme: 'orange' });
+      } catch (e) {
+        console.warn('吉祥物渲染失败:', e);
+      }
+    })();
+  </script>
 
   <!-- 页面逻辑 -->
   <script>

@@ -495,36 +495,97 @@
       </div>`;
   }
 
-  // ---------- 渲染每周柱状图 ----------
+  // ---------- 渲染每周柱状图（批次3：div 柱 → SVG） ----------
+  // 坐标轴、网格、日均线、今日高亮与悬停数值都在这里生成；颜色走 .trend-* class，主题可覆盖。
+  // 参考线用「本周日均」而不是目标线：产品里只有「每日学习时长上限」设置，没有每日目标时长，
+  // 拿上限当目标会误导（上限通常远高于实际值）。
   function renderWeeklyChart() {
     const r = weeklyReport || {};
-    // 兼容多种返回结构：{daily: [...]} 或 {days: [...]} 或 {daily_reports: [...]} 或数组
+    // 兼容多种返回结构：{daily: [...]} 或 {days: [...]} 或 {weekly: [...]} 或 {daily_reports: [...]} 或数组
     const days = r.daily || r.days || r.weekly || r.daily_reports || (Array.isArray(r) ? r : []);
     const container = $('#weeklyChart');
+    if (!container) return;
 
     if (!days.length) {
       showEmpty(container, '暂无每周数据');
       return;
     }
 
-    // 找出最大值用于归一化
-    const values = days.map((d) => d.study_time ?? d.study_minutes ?? d.count ?? d.value ?? 0);
+    const values = days.map((d) => Number(d.study_time ?? d.study_minutes ?? d.count ?? d.value ?? 0) || 0);
     const maxVal = Math.max(...values, 1);
+    // 纵轴上限取整到 10 的倍数并留一格余量，刻度才是整数
+    const yMax = Math.max(10, Math.ceil((maxVal * 1.15) / 10) * 10);
+    const tickStep = yMax <= 20 ? 5 : 10;
+    const avg = Math.round(values.reduce((sum, v) => sum + v, 0) / values.length);
 
-    container.innerHTML = days.map((d) => {
-      const val = d.study_time ?? d.study_minutes ?? d.count ?? d.value ?? 0;
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    let todayIndex = days.findIndex((d) => String(d.date || d.day || d.report_date || '').slice(0, 10) === todayStr);
+    // 后端没给日期时按「最后一根是今天」处理（周报按日期升序返回）
+    if (todayIndex < 0) todayIndex = days.length - 1;
+
+    const W = 720;
+    const H = 240;
+    const padL = 40;
+    const padR = 14;
+    const padT = 20;
+    const padB = 30;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const y = (v) => padT + plotH - (v / yMax) * plotH;
+    const colW = plotW / days.length;
+    const barW = Math.min(40, colW * 0.5);
+
+    const labelOf = (d, i) => {
       const date = d.date || d.day || d.report_date || '';
-      const label = date ? formatDateChinese(date) : (d.label || '');
-      const heightPct = (val / maxVal) * 100;
-      return `
-        <div class="bar-item">
-          <div class="bar-fill" style="height:${heightPct}%;">
-            ${val > 0 ? `<span class="bar-value">${val}</span>` : ''}
-          </div>
-          <span class="bar-label">${escapeHtml(label)}</span>
-        </div>
-      `;
-    }).join('');
+      return date ? formatDateChinese(date) : (d.label || `第 ${i + 1} 天`);
+    };
+
+    let svg = '';
+    for (let v = 0; v <= yMax; v += tickStep) {
+      svg += `<line class="trend-grid" x1="${padL}" x2="${W - padR}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/>`;
+      svg += `<text class="trend-tick" x="${padL - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text>`;
+    }
+    svg += `<text class="trend-tick" x="${padL - 8}" y="${padT - 8}" text-anchor="end">分钟</text>`;
+
+    days.forEach((d, i) => {
+      const val = values[i];
+      const cx = padL + colW * i + colW / 2;
+      const isToday = i === todayIndex;
+      const barH = Math.max(2, (val / yMax) * plotH);
+      svg += `<rect class="trend-bar${isToday ? ' is-today' : ''}" data-index="${i}" x="${(cx - barW / 2).toFixed(1)}" y="${y(val).toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="5"/>`;
+      if (val > 0) {
+        svg += `<text class="trend-value${isToday ? ' is-today' : ''}" x="${cx.toFixed(1)}" y="${(y(val) - 8).toFixed(1)}" text-anchor="middle">${val}</text>`;
+      }
+      svg += `<text class="trend-label${isToday ? ' is-today' : ''}" x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle">${escapeHtml(labelOf(d, i))}</text>`;
+    });
+
+    svg += `<line class="trend-avg" x1="${padL}" x2="${W - padR}" y1="${y(avg).toFixed(1)}" y2="${y(avg).toFixed(1)}"/>`;
+    svg += `<line class="trend-axis" x1="${padL}" x2="${W - padR}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>`;
+
+    const legend = `
+      <div class="trend-legend">
+        <span><i class="trend-swatch-bar"></i>学习时长</span>
+        <span><i class="trend-swatch-today"></i>今天</span>
+        <span><i class="trend-swatch-avg"></i>日均 ${avg} 分钟</span>
+      </div>`;
+
+    container.innerHTML = `${legend}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="本周每日学习时长柱状图">${svg}</svg><div class="trend-tip"></div>`;
+
+    // 悬停数值：柱顶已有数值，提示只补充「高于 / 低于日均」
+    const tip = container.querySelector('.trend-tip');
+    container.querySelectorAll('.trend-bar').forEach((rect) => {
+      rect.addEventListener('mouseenter', () => {
+        const i = Number(rect.dataset.index);
+        tip.textContent = `${labelOf(days[i], i)}　${values[i]} 分钟　${values[i] >= avg ? '高于日均' : '低于日均'}`;
+        const box = rect.getBoundingClientRect();
+        const host = container.getBoundingClientRect();
+        tip.style.left = `${box.left - host.left + box.width / 2}px`;
+        tip.style.top = `${box.top - host.top - 6}px`;
+        tip.classList.add('show');
+      });
+      rect.addEventListener('mouseleave', () => tip.classList.remove('show'));
+    });
   }
 
   // ---------- 渲染科目错题统计 ----------
@@ -656,14 +717,18 @@
   }
 
   // ---------- 填充系统设置 ----------
-  function fillSettings() {
-    const r = dailyReport || {};
-    const settings = r.settings || {};
-    const studyLimit = settings.study_time_limit ?? settings.daily_study_limit ?? r.study_time_limit ?? '';
-    const dailyGoal = settings.daily_goal ?? settings.daily_question_goal ?? r.daily_goal ?? '';
-
-    $('#setStudyLimit').value = studyLimit !== '' ? studyLimit : '';
-    $('#setDailyGoal').value = dailyGoal !== '' ? dailyGoal : '';
+  // 设置存在 child_settings 表（GET /reports/settings）。
+  // 以前是从日报里猜字段，而后端根本没有 settings 路由，读和写都是坏的。
+  async function fillSettings() {
+    if (!currentChildId) return;
+    try {
+      const res = await api.get('/reports/settings', { child_id: currentChildId });
+      const s = (res && res.settings) || {};
+      $('#setStudyLimit').value = s.study_time_limit ?? '';
+      $('#setDailyGoal').value = s.daily_goal ?? '';
+    } catch (e) {
+      // 拿不到就留空，不影响其他区块
+    }
   }
 
   // ---------- 保存系统设置 ----------

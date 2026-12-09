@@ -472,12 +472,9 @@ html.theme-flat .review-tab {
    删除而不是改成 [aria-pressed="true"]——改过来会让选中态从实心蓝变成浅蓝，
    相当于偷偷改设计；选中态目前由 review.html 的内联规则负责。 */
 
-/* ---------- 图表：克制配色 ---------- */
-html.theme-flat .bar-fill {
-  background: var(--f-indigo-l);
-  border-radius: 4px 4px 0 0;
-}
-
+/* ---------- 图表：克制配色 ----------
+   周趋势图在批次3 已改成 SVG（.trend-*，颜色定义在 parent-dashboard.css），
+   原先给 div 柱用的 .bar-fill 规则随之删除。 */
 html.theme-flat .subject-bar-fill {
   background: var(--bar-color, var(--f-indigo));
   border-radius: 4px;
@@ -777,3 +774,163 @@ html.theme-flat .habit-week-cell.is-future .habit-week-day { color: var(--f-line
     font-size: 12px;
   }
 }
+
+/* ============================================================
+   F1 · 家长端信息层级（对应儿童端 F1 视觉升级）
+   ------------------------------------------------------------
+   定位：家长端保持「数据优先、不做游戏感」，这一批只解决
+        「一长列同质白卡，看不出主次」的问题——给图标上色块、
+        给数字加大加粗、给图表加基线与今日高亮、给区块标题加色条。
+   范围：只改视觉层（颜色 / 字号 / 边框 / 背景），不改布局结构、
+        不改 DOM 与文案，UI 回归用例不受影响。
+   回退：整段删除即可恢复原样。
+   ============================================================ */
+
+/* ---------- 1. 页面底色：顶部一条极淡的层次，避免整页死灰 ---------- */
+html.theme-flat body {
+  background-color: var(--f-page);
+  background-image: linear-gradient(180deg, #EDF1F7 0%, var(--f-page) 260px);
+  background-repeat: no-repeat;
+}
+
+/* ---------- 2. 区块标题：左侧细色条，标题与内容分界更清楚 ---------- */
+html.theme-flat .ui-section-title {
+  position: relative;
+  padding-left: 10px;
+}
+html.theme-flat .ui-section-title::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--f-indigo);
+}
+
+/* ---------- 3. 统计卡：图标装进浅色块，数字加大，标签弱化 ---------- */
+html.theme-flat .stat-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: var(--space-3);
+  border-radius: 10px;
+  background: var(--color-bg-blue);
+  font-size: 20px;
+  line-height: 1;
+}
+html.theme-flat .stat-card.green .stat-icon { background: var(--color-bg-green); }
+html.theme-flat .stat-card.orange .stat-icon { background: var(--f-amber-bg); }
+html.theme-flat .stat-card.purple .stat-icon { background: #F1EEFF; }
+
+html.theme-flat .stat-value {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+html.theme-flat .stat-label { color: var(--f-ink-3); }
+
+/* ---------- 4. 待审核区块：数量与条目更醒目 ---------- */
+html.theme-flat .priority-section {
+  border-left-color: var(--f-amber);
+  background: linear-gradient(180deg, #FFFDF9 0%, #FFFFFF 60%);
+}
+html.theme-flat .pending-count strong {
+  font-size: var(--font-lg);
+  color: var(--f-amber);
+}
+html.theme-flat .pending-item { position: relative; padding-left: 14px; }
+html.theme-flat .pending-item::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--f-amber);
+}
+
+/* ---------- 5. 空状态：灰图标改成浅色圆底，不再像报错 ---------- */
+html.theme-flat .empty-state-icon,
+html.theme-flat .error-state-icon {
+  width: 56px;
+  height: 56px;
+  padding: 14px;
+  border-radius: 50%;
+  background: var(--f-page);
+  color: var(--f-ink-3);
+  opacity: 1;
+}
+
+/* ---------- 6. 共用页家长视角：图标块上色，状态卡底色区分 ---------- */
+html.theme-flat .task-icon,
+html.theme-flat .habit-icon {
+  background: var(--color-bg-blue);
+  border: 1px solid #D5DDFB;
+}
+html.theme-flat .habit-icon.icon-life { background: var(--color-bg-green); border-color: #C3E5E0; }
+html.theme-flat .habit-icon.icon-exercise { background: var(--f-amber-bg); border-color: #F3D9B4; }
+
+html.theme-flat .task-card.is-pending,
+html.theme-flat .habit-card.is-pending { background: #FFFCF7; }
+
+/* ---------- 7. 行内操作按钮降权重，避免编辑/删除压过标题 ---------- */
+html.theme-flat .task-action-btn {
+  border-color: var(--f-line);
+  color: var(--f-ink-3);
+}
+html.theme-flat .task-action-btn:hover {
+  border-color: var(--f-indigo);
+  color: var(--f-indigo);
+  background: var(--color-bg-blue);
+}
+
+/* ---------- 8. 概览数字：加大 + 等宽 ---------- */
+html.theme-flat .overview-num { font-size: 26px; }
+
+@media (max-width: 768px) {
+  html.theme-flat .overview-num { font-size: 22px; }
+  html.theme-flat .stat-value { font-size: 28px; }
+  html.theme-flat .stat-icon { width: 36px; height: 36px; font-size: 18px; }
+}
+
+/* ---------- 9. 积分明细页：与统计卡同一套左侧色条 ---------- */
+html.theme-flat .points-summary { border-left: 3px solid var(--f-indigo); }
+html.theme-flat .points-summary .num { font-size: 36px; }
+html.theme-flat .points-summary .lbl { color: var(--f-ink-3); }
+html.theme-flat .ledger-icon { border: 1px solid var(--f-line); }
+
+@media (max-width: 768px) {
+  html.theme-flat .points-summary .num { font-size: 32px; }
+}
+
+/* ---------- 10. 行内危险操作：修「红底红字」 ----------
+   积分扣除记录里的「撤销」和题库卡片的「删除」：
+   页面样式（points-deduct.css / pet.css）把 color 设成红色，而主题的 .btn-danger
+   只改了背景没声明 color——两者叠加变成红底红字，按钮文字完全看不见。
+   行内操作统一成「白底 + 红字 + 红边」，也顺带降低视觉权重。 */
+html.theme-flat .deduct-record [data-revert],
+html.theme-flat .deduct-record .btn-danger,
+html.theme-flat .qm-actions .btn-danger {
+  color: var(--f-red);
+  background: var(--f-surface);
+  border: 1px solid var(--f-red);
+  font-weight: 600;
+}
+html.theme-flat .deduct-record [data-revert]:hover,
+html.theme-flat .deduct-record .btn-danger:hover,
+html.theme-flat .qm-actions .btn-danger:hover {
+  color: #A82821;
+  background: #FCECEB;
+  border-color: var(--f-red);
+}
+
+/* ---------- 11. 审核 / 提醒：左侧色条区分状态 ---------- */
+html.theme-flat .review-card.is-pending { border-left: 3px solid var(--f-amber); }
+html.theme-flat .reminder-item.is-enabled { border-left: 3px solid var(--f-teal); }
+html.theme-flat .reminder-item.is-disabled { border-left: 3px solid var(--f-line-strong); }

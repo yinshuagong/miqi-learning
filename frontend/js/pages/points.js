@@ -104,6 +104,9 @@
       state.children = Array.isArray(res) ? res : (res?.children || res?.data || []);
       if (state.children.length > 1) {
         el.childSelect.hidden = false;
+        // label 之前没跟着 select 隐藏，儿童端也会看到「查看孩子」，还会被读屏念出来
+        const label = document.getElementById('childSelectLabel');
+        if (label) label.hidden = false;
         el.childSelect.innerHTML = state.children.map((c) => `<option value="${c.id}">${esc(c.nickname || c.username)}</option>`).join('');
         el.childSelect.addEventListener('change', () => loadLedger(parseInt(el.childSelect.value, 10)));
         loadLedger(state.children[0].id);

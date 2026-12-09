@@ -112,6 +112,95 @@
     else if (stage === 'difficulty') el.stageDifficulty.classList.remove('hidden');
     else if (stage === 'quiz') el.stageQuiz.classList.remove('hidden');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    // 回到科目选择时刷新今日练习数据（刚答完一组，数字要跟着变）
+    if (stage === 'subject') loadTodayReport();
+  }
+
+  /* ============================================================
+     今日练习 hero（批次3）
+     数据来自 GET /reports/daily（儿童只能看自己），失败时 hero 保持 hidden。
+     产品里没有「每日目标题数」设置，所以进度条用正确率，不编造目标。
+     ============================================================ */
+  let todayReport = null;
+  // 家长设置的每日答题目标（GET /reports/settings）；没设置就是 null，hero 退回用正确率
+  let dailyGoal = null;
+
+  async function loadSettings() {
+    try {
+      const res = await api.get('/reports/settings');
+      const s = (res && res.settings) || {};
+      const goal = Number(s.daily_goal);
+      dailyGoal = Number.isInteger(goal) && goal > 0 ? goal : null;
+    } catch (e) {
+      dailyGoal = null;
+    }
+    renderHero();
+  }
+
+  function dpHeroEls() {
+    const root = document.getElementById('dpHero');
+    if (!root) return null;
+    return {
+      root,
+      ratio: document.getElementById('dpHeroRatio'),
+      remain: document.getElementById('dpHeroRemain'),
+      streak: document.getElementById('dpHeroStreak'),
+      barWrap: document.getElementById('dpHeroBarWrap'),
+      bar: document.getElementById('dpHeroBar'),
+      count: document.getElementById('dpHeroCount'),
+      rate: document.getElementById('dpHeroRate'),
+      points: document.getElementById('dpHeroPoints'),
+      pet: document.getElementById('dpHeroPet'),
+    };
+  }
+
+  function renderHero() {
+    const h = dpHeroEls();
+    if (!h || !todayReport) return;
+    if (window.auth && typeof auth.isParent === 'function' && auth.isParent()) {
+      h.root.hidden = true;
+      return;
+    }
+
+    const count = Number(todayReport.question_count || 0);
+    const rate = Math.max(0, Math.min(100, Number(todayReport.correct_rate || 0)));
+    const minutes = Number(todayReport.study_time || 0);
+    const points = Number(todayReport.points || 0);
+    const hasGoal = Number.isInteger(dailyGoal) && dailyGoal > 0;
+    // 有目标就按「已答 / 目标」算进度；没设置目标时退回用正确率，不编造目标
+    const pct = hasGoal ? Math.min(100, Math.round((count / dailyGoal) * 100)) : rate;
+
+    h.ratio.textContent = hasGoal ? `${count}/${dailyGoal} 题` : `${count} 题`;
+    // 固定模板 + 数字，不含用户输入；innerHTML 只为保留 <b> 强调
+    h.remain.innerHTML = count === 0
+      ? (hasGoal ? `今日目标 <b>${dailyGoal}</b> 题，选一个科目开始吧` : '今天还没开始练习，选一个科目吧')
+      : hasGoal
+        ? (count >= dailyGoal ? '今日目标已达成，太棒了！' : `还差 <b>${dailyGoal - count}</b> 题达成今日目标`)
+        : `正确率 <b>${rate}%</b>，继续加油`;
+    h.bar.style.width = `${pct}%`;
+    h.barWrap.setAttribute('aria-valuenow', String(pct));
+    h.barWrap.setAttribute('aria-label', hasGoal ? '今日答题目标进度' : '今日正确率');
+    h.count.textContent = count;
+    h.rate.textContent = `${rate}%`;
+    h.points.textContent = `+${points}`;
+    if (minutes > 0) {
+      h.streak.hidden = false;
+      h.streak.textContent = `学习 ${minutes} 分钟`;
+    } else {
+      h.streak.hidden = true;
+    }
+    h.root.hidden = false;
+  }
+
+  async function loadTodayReport() {
+    if (window.auth && typeof auth.isParent === 'function' && auth.isParent()) return;
+    try {
+      const res = await api.get('/reports/daily');
+      todayReport = (res && (res.report || (res.data && res.data.report))) || res || null;
+      renderHero();
+    } catch (e) {
+      /* 静默：拿不到报告就不显示 hero，不影响答题 */
+    }
   }
 
   /* ============================================================
@@ -711,6 +800,8 @@
    */
   function renderSummary() {
     showStage('quiz');
+    // 答完一组后刷新今日练习数据
+    loadTodayReport();
     el.stageQuiz.innerHTML = `
       <div class="quiz-summary">
         <div class="quiz-summary-pet pet-sprite-container" id="summaryPet"></div>
@@ -841,6 +932,13 @@
 
     // 渲染科目选择
     renderSubjects();
+
+    // 今日练习 hero（仅儿童端；失败静默）
+    loadTodayReport();
+    loadSettings();
+    if (window.ui && typeof ui.loadHeroPet === 'function') {
+      ui.loadHeroPet('#dpHeroPet');
+    }
 
     // 返回按钮事件
     el.backToSubject.addEventListener('click', () => {

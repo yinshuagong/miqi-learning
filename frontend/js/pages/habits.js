@@ -314,6 +314,73 @@
     el.habitPending.textContent = pending;
     el.habitDone.textContent = done;
     el.habitNextHint.textContent = todo > 0 ? `还有 ${todo} 个习惯可以打卡` : pending > 0 ? '打卡已提交，等家长审核吧' : '今天的打卡目标已完成';
+    renderHero();
+  }
+
+  /* ============================================================
+     今日打卡 hero（批次3，仅儿童端）
+     统计口径与任务页一致：进度按「提交次数」算，提交一次就前进一格。
+     ============================================================ */
+  function heroEls() {
+    const root = document.getElementById('habitHero');
+    if (!root) return null;
+    return {
+      root,
+      ratio: document.getElementById('habitHeroRatio'),
+      remain: document.getElementById('habitHeroRemain'),
+      streak: document.getElementById('habitHeroStreak'),
+      barWrap: document.getElementById('habitHeroBarWrap'),
+      bar: document.getElementById('habitHeroBar'),
+      done: document.getElementById('habitHeroDone'),
+      pending: document.getElementById('habitHeroPending'),
+      points: document.getElementById('habitHeroPoints'),
+      pet: document.getElementById('habitHeroPet'),
+    };
+  }
+
+  function renderHero() {
+    const h = heroEls();
+    if (!h) return;
+    if (state.isParent) {
+      h.root.hidden = true;
+      return;
+    }
+    h.root.hidden = false;
+
+    const limitOf = (x) => x.daily_limit || 3;
+    const total = state.habits.length;
+    const done = state.habits.filter((x) => (x.today_count || 0) >= limitOf(x)).length;
+    const pending = state.habits.filter((x) => (x.pending_count || 0) > 0 && (x.today_count || 0) < limitOf(x)).length;
+    const earnable = state.habits.reduce((sum, x) => {
+      const remaining = Math.max(0, limitOf(x) - (x.today_count || 0) - (x.pending_count || 0));
+      return sum + remaining * (x.points || 0);
+    }, 0);
+    const subs = state.habits.reduce((sum, x) => sum + Math.min((x.today_count || 0) + (x.pending_count || 0), limitOf(x)), 0);
+    const subTotal = state.habits.reduce((sum, x) => sum + limitOf(x), 0);
+    const left = Math.max(0, subTotal - subs);
+    const pct = subTotal === 0 ? 0 : Math.round((subs / subTotal) * 100);
+
+    h.ratio.textContent = `${subs}/${subTotal} 次`;
+    // 固定模板 + 数字，不含用户输入；innerHTML 只为保留 <b> 强调
+    h.remain.innerHTML = total === 0
+      ? '这个分类还没有习惯'
+      : left > 0
+        ? `还差 <b>${left}</b> 次就全部完成`
+        : '今日打卡全部完成，太棒了！';
+    h.bar.style.width = `${pct}%`;
+    h.barWrap.setAttribute('aria-valuenow', String(pct));
+    h.done.textContent = done;
+    h.pending.textContent = pending;
+    h.points.textContent = `+${earnable}`;
+
+    // 最长连续天数：取当前分类里 streak 最大的那个
+    const bestStreak = state.habits.reduce((max, x) => Math.max(max, x.streak || x.current_streak || 0), 0);
+    if (bestStreak > 0) {
+      h.streak.hidden = false;
+      h.streak.textContent = `最长连续 ${bestStreak} 天`;
+    } else {
+      h.streak.hidden = true;
+    }
   }
 
   /**
@@ -552,6 +619,9 @@
 
       // 提示成功（审核模式：打卡积分和徽章待家长审核通过后到账）
       showToast(res.message || '打卡成功，等待家长审核', 'success');
+
+      // 得分反馈（批次3）：金币胶囊弹跳 + hero 小狐狸开心两下
+      if (window.ui && typeof ui.celebrate === 'function') ui.celebrate('#habitHeroPet');
 
       // 刷新周统计和徽章
       loadWeekStats();
@@ -989,6 +1059,11 @@
     // 家长模式：显示添加习惯按钮；隐藏儿童统计/徽章区
     const isParent = auth.isParent();
     state.isParent = isParent;
+
+    // 今日打卡 hero 右上角的小狐狸（仅儿童端，失败静默）
+    if (!isParent && window.ui && typeof ui.loadHeroPet === 'function') {
+      ui.loadHeroPet('#habitHeroPet');
+    }
     const bar = document.getElementById('habitManageBar');
     if (bar) bar.style.display = isParent ? 'block' : 'none';
     if (isParent) {

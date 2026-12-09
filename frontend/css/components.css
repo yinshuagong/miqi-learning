@@ -1190,3 +1190,60 @@
 .sortable-active { cursor: grabbing; user-select: none; -webkit-user-select: none; }
 .tasks-list.is-saving .task-card,
 .habits-list.is-saving .habit-card { pointer-events: none; }
+
+/* ============================================================
+   14. 页面 hero（今日闯关 / 今日打卡 / 今日练习 / 错题复习）
+   ------------------------------------------------------------
+   批次3 新增。四个儿童端页面共用同一套结构，页面只负责填数据：
+     .page-hero > .hero-top（标题 + 副标题 + 右侧徽章）
+               > .hero-bar（进度条，复用 .progress-bar）
+               > .hero-meta（.hero-stats 三个数 + .hero-pet 小狐狸）
+   结构与中性色写在这里；闯关风配色由 theme-quest.css 覆盖。
+   家长视角由各页面 JS 保持 hidden，不显示这一块。
+   ============================================================ */
+.page-hero {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: var(--space-4);
+  padding: var(--space-4);
+  border: 2px solid var(--color-surface);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+}
+.hero-top { position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.hero-title { font-size: var(--font-lg); font-weight: 900; }
+.hero-title span { font-variant-numeric: tabular-nums; }
+.hero-sub { margin-top: 2px; font-size: var(--font-sm); font-weight: 700; color: var(--color-text-light); }
+.hero-sub b { color: var(--color-accent-red); }
+.hero-streak {
+  display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto;
+  padding: 3px 10px; border-radius: var(--radius-pill);
+  font-size: var(--font-xs); font-weight: 800; white-space: nowrap;
+  color: var(--color-accent-red); background: #FFE9E4;
+}
+.hero-bar { position: relative; z-index: 1; margin-top: var(--space-3); height: 14px; }
+.hero-meta { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-3); }
+.hero-stats { display: flex; gap: var(--space-4); }
+.hero-stats div { font-size: var(--font-xs); font-weight: 700; color: var(--color-text-light); }
+.hero-stats b { display: block; font-size: var(--font-xl); font-weight: 900; line-height: 1.2; color: var(--color-text-dark); font-variant-numeric: tabular-nums; }
+.hero-pet { position: relative; z-index: 1; flex: 0 0 auto; width: 76px; height: 76px; }
+.hero-pet svg { display: block; width: 100%; height: 100%; }
+.hero-pet-lv {
+  position: absolute; right: -2px; bottom: -2px; padding: 1px 7px;
+  border-radius: var(--radius-pill); font-size: 11px; font-weight: 800;
+  color: var(--color-white); background: var(--color-purple);
+}
+.hero-pet.is-happy { animation: heroPetJump 0.6s ease-in-out 2; }
+@keyframes heroPetJump { 50% { transform: translateY(-12px) rotate(3deg); } }
+
+@media (max-width: 768px) {
+  .page-hero { padding: 12px; margin-bottom: 8px; border-radius: 14px; }
+  .hero-title { font-size: 16px; }
+  .hero-sub { font-size: 12px; }
+  .hero-bar { height: 12px; margin-top: 8px; }
+  .hero-meta { margin-top: 8px; }
+  .hero-stats { gap: 12px; }
+  .hero-stats b { font-size: 18px; }
+  .hero-pet { width: 64px; height: 64px; }
+}

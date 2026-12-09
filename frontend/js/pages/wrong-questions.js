@@ -58,6 +58,9 @@
     // 家长才显示新增按钮
     if (auth.isParent()) {
       $('#btnAdd').hidden = false;
+    } else if (window.ui && typeof ui.loadHeroPet === 'function') {
+      // 错题复习 hero 右上角的小狐狸（仅儿童端，失败静默）
+      ui.loadHeroPet('#wqHeroPet');
     }
 
     bindEvents();
@@ -271,6 +274,68 @@
 
       dueBadge.hidden = dueCount <= 0;
       dueCountEl.textContent = dueCount;
+      renderHero();
+  }
+
+  // ---------- 错题复习 hero（批次3，仅儿童端） ----------
+  // 统计的是当前列表里的错题（跟着筛选走），家长视角整块隐藏。
+  function wqHeroEls() {
+    const root = document.getElementById('wqHero');
+    if (!root) return null;
+    return {
+      root,
+      ratio: document.getElementById('wqHeroRatio'),
+      remain: document.getElementById('wqHeroRemain'),
+      streak: document.getElementById('wqHeroStreak'),
+      barWrap: document.getElementById('wqHeroBarWrap'),
+      bar: document.getElementById('wqHeroBar'),
+      due: document.getElementById('wqHeroDue'),
+      unmastered: document.getElementById('wqHeroUnmastered'),
+      mastered: document.getElementById('wqHeroMastered'),
+    };
+  }
+
+  function renderHero() {
+    const h = wqHeroEls();
+    if (!h) return;
+    if (window.auth && typeof auth.isParent === 'function' && auth.isParent()) {
+      h.root.hidden = true;
+      return;
+    }
+    h.root.hidden = false;
+    // hero 右上角已经显示「N 道到期」，页头那颗到期徽章对儿童就是重复信息
+    if (dueBadge) dueBadge.hidden = true;
+
+    const isDue = (q) => {
+      if (q.is_mastered) return false;
+      if (q.is_due) return true;
+      const next = q.next_review_date || q.next_review;
+      return Boolean(next) && new Date(next) <= new Date();
+    };
+    const total = wrongQuestions.length;
+    const mastered = wrongQuestions.filter((q) => q.is_mastered).length;
+    const unmastered = total - mastered;
+    const due = wrongQuestions.filter(isDue).length;
+    const pct = total === 0 ? 0 : Math.round((mastered / total) * 100);
+
+    h.ratio.textContent = `${unmastered} 道未掌握`;
+    // 固定模板 + 数字，不含用户输入；innerHTML 只为保留 <b> 强调
+    h.remain.innerHTML = total === 0
+      ? '还没有错题，继续保持'
+      : unmastered === 0
+        ? '全部掌握，太棒了！'
+        : `已掌握 <b>${mastered}</b> / ${total} 道`;
+    h.bar.style.width = `${pct}%`;
+    h.barWrap.setAttribute('aria-valuenow', String(pct));
+    h.due.textContent = due;
+    h.unmastered.textContent = unmastered;
+    h.mastered.textContent = mastered;
+    if (due > 0) {
+      h.streak.hidden = false;
+      h.streak.textContent = `${due} 道到期`;
+    } else {
+      h.streak.hidden = true;
+    }
   }
 
   // ---------- 重新作答弹窗 ----------
@@ -369,6 +434,8 @@
           await api.put(`/wrong-questions/${id}/mastered`);
           hideLoading();
           showToast('已标记为掌握！', 'success');
+          // 掌握一道就少一道：让 hero 的小狐狸开心两下（不涉及积分，所以不用金币弹跳）
+          if (window.ui && typeof ui.cheer === 'function') ui.cheer('#wqHeroPet');
           loadList();
         } catch (error) {
           hideLoading();
