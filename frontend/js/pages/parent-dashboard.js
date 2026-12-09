@@ -292,6 +292,10 @@
             <button type="button" class="btn-secondary" id="btnResetBindCode">重新生成</button>
           </div>
         </div>
+        <div class="child-danger-zone">
+          <button type="button" class="btn-danger" id="btnDeleteChild">删除孩子账号</button>
+          <p class="field-hint">将同时删除该孩子的全部学习记录、积分和宠物数据，且不可恢复。</p>
+        </div>
       </div>`;
     if (window.ui && ui.showModal) {
       ui.showModal({
@@ -327,6 +331,31 @@
           } catch (e) {
             if (window.ui && ui.showToast) ui.showToast('重置失败: ' + (e.message || ''), 'error');
           }
+        });
+      }
+      // 删除孩子账号（二次确认）
+      const deleteBtn = document.getElementById('btnDeleteChild');
+      if (deleteBtn) {
+        deleteBtn.addEventListener('click', () => {
+          if (window.ui && ui.closeModal) ui.closeModal();
+          const childName = escapeHtml(child.nickname || child.username || '儿童');
+          if (!window.ui || !ui.showModal) return;
+          ui.showModal({
+            title: '删除孩子账号',
+            content: `<p style="text-align:center;color:var(--color-accent-red);">确定删除「${childName}」吗？<br>该孩子的全部学习记录、积分和宠物数据将一并删除，且不可恢复。</p>`,
+            confirmText: '确认删除',
+            danger: true,
+            onConfirm: async () => {
+              try {
+                await api.del(`/auth/children/${child.id}`);
+                if (window.ui && ui.showToast) ui.showToast('孩子账号已删除', 'success');
+                if (String(currentChildId) === String(child.id)) currentChildId = null;
+                loadChildren();
+              } catch (e) {
+                if (window.ui && ui.showToast) ui.showToast('删除失败: ' + (e.message || ''), 'error');
+              }
+            },
+          });
         });
       }
     }
