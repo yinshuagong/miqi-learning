@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>儿童端字号与按钮尺寸样张 - 米奇学习大闯关</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 22px 20px 32px;
+      background: #EEF2F6;
+      font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+      color: #33475B;
+    }
+    .head { max-width: 840px; margin: 0 auto 18px; }
+    .head h1 { margin: 0; font-size: 20px; }
+    .head p { margin: 8px 0 0; color: #5E6E78; font-size: 13px; line-height: 1.75; }
+    .head code { padding: 1px 5px; border-radius: 4px; background: #DDE6EE; font-size: 12px; }
+
+    .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .opts label {
+      display: inline-flex; align-items: center; gap: 6px;
+      min-height: 40px; padding: 0 12px;
+      border: 1px solid #CDD8E2; border-radius: 10px;
+      background: #fff; font-size: 13px; cursor: pointer;
+    }
+    .opts label:has(input:checked) { border-color: #2A7DB8; background: #E8F4FD; font-weight: 700; }
+
+    .stage { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
+    .phone {
+      width: 390px;
+      border: 1px solid #CDD8E2;
+      border-radius: 18px;
+      background: #fff;
+      overflow: hidden;
+      box-shadow: 0 6px 20px rgba(24, 45, 60, .06);
+    }
+    .phone-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px; border-bottom: 1px solid #E4EBF1;
+      background: #F7FAFC; font-size: 12px; font-weight: 700;
+    }
+    .phone-bar small { font-weight: 400; color: #7B8B98; }
+    .phone iframe { display: block; width: 390px; height: 405px; border: 0; }
+
+    .note { max-width: 840px; margin: 22px auto 0; color: #5E6E78; font-size: 12px; line-height: 1.9; }
+    .note b { color: #33475B; }
+    .note ol { margin: 6px 0 0; padding-left: 20px; }
+  </style>
+</head>
+<body>
+  <header class="head">
+    <h1>儿童端字号 / 小按钮尺寸样张</h1>
+    <p>
+      左框是现在的效果，右框是候选方案。两个框都是 390px 宽的真实页面渲染（iframe 里加载的是同一套 CSS 与真实卡片结构），
+      差别只有 <code>--font-*</code> 三个字号令牌和「撤销」按钮的高度——也就是方案里说的「角色尺寸令牌」先试给你看。
+    </p>
+    <div class="opts" role="radiogroup" aria-label="候选方案">
+      <label><input type="radio" name="opt" value="a" checked> A 只放大字号（11/13/15 → 13/15/17）</label>
+      <label><input type="radio" name="opt" value="b"> B 字号放大 +「撤销」按钮 24 → 36</label>
+      <label><input type="radio" name="opt" value="c"> C 只加大「撤销」按钮，字号不动</label>
+    </div>
+  </header>
+
+  <div class="stage">
+    <section class="phone">
+      <div class="phone-bar">现在 <small>xs 11 / sm 13 / md 15</small></div>
+      <iframe src="kids-frame.html?opt=now" title="现在的效果" loading="eager"></iframe>
+    </section>
+    <section class="phone">
+      <div class="phone-bar">候选 <small id="nextMeta">xs 13 / sm 15 / md 17</small></div>
+      <iframe id="nextFrame" src="kids-frame.html?opt=a" title="候选方案" loading="eager"></iframe>
+    </section>
+  </div>
+
+  <div class="note">
+    <b>看的时候注意三件事</b>
+    <ol>
+      <li>字号放大后一屏还能放几张卡——这是 12-05「卡片收紧」的直接冲突点。</li>
+      <li>「撤销」现在是 24px 视觉高度，点得到是因为有 <code>::after inset:-10px</code> 把热区撑到 44px；B 是把它做成看着也够大。</li>
+      <li>周格子里的星期标签跟着 <code>--font-xs</code> 一起变，从 9px 到 11px。</li>
+    </ol>
+  </div>
+
+  <script>
+    const META = {
+      a: 'xs 13 / sm 15 / md 17',
+      b: 'xs 13 / sm 15 / md 17 · 撤销 36',
+      c: 'xs 11 / sm 13 / md 15 · 撤销 36',
+    };
+    document.querySelectorAll('input[name="opt"]').forEach((input) => {
+      input.addEventListener('change', () => {
+        document.getElementById('nextFrame').src = 'kids-frame.html?opt=' + input.value;
+        document.getElementById('nextMeta').textContent = META[input.value];
+      });
+    });
+  </script>
+</body>
+</html>

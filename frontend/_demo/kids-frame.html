@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>儿童端字号样张 - 米奇学习大闯关</title>
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/components.css">
+  <link rel="stylesheet" href="../css/tasks.css">
+  <link rel="stylesheet" href="../css/habits.css">
+  <link rel="stylesheet" href="../css/week-grid.css">
+  <link rel="stylesheet" href="../css/theme-quest.css">
+  <style>
+    /* 样张自身的排版，不进项目样式 */
+    body { margin: 0; padding: 10px 12px 24px; background: #FBFCFE; }
+    /* 候选方案：只在样张里覆盖令牌，真实组件规则一行不动 */
+    html[data-opt="a"], html[data-opt="b"] { --font-xs: 13px; --font-sm: 15px; --font-md: 17px; }
+    html[data-opt="b"], html[data-opt="c"] { --cancel-min-h: 36px; --cancel-fs: 12px; --cancel-pad: 12px; }
+    .pending-cancel-btn { min-height: var(--cancel-min-h, 24px); padding: 0 var(--cancel-pad, 7px); font-size: var(--cancel-fs, 10px); }
+  </style>
+</head>
+<body>
+  <div id="slot"></div>
+
+  <script src="../js/utils/helpers.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const opt = params.get('opt') || 'now';
+    if (opt !== 'now') document.documentElement.dataset.opt = opt;
+
+    const week = [
+      { weekday: 2, approved: 1, pending: 0 },
+      { weekday: 3, approved: 1, pending: 0 },
+      { weekday: 4, approved: 0, pending: 1 },
+      { weekday: 5, approved: 0, pending: 0, is_today: true },
+      { weekday: 6, approved: 0, pending: 0, is_future: true },
+      { weekday: 0, approved: 0, pending: 0, is_future: true },
+      { weekday: 1, approved: 0, pending: 0, is_future: true },
+    ];
+    const handle = `<button type="button" class="sort-handle" aria-label="拖动排序">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="8" cy="5" r="1.6"/><circle cx="16" cy="5" r="1.6"/><circle cx="8" cy="12" r="1.6"/><circle cx="16" cy="12" r="1.6"/><circle cx="8" cy="19" r="1.6"/><circle cx="16" cy="19" r="1.6"/></svg>
+    </button>`;
+
+    document.getElementById('slot').innerHTML = `
+      <article class="task-card is-pending is-sortable">
+        ${handle}
+        <div class="task-icon" aria-hidden="true">📋</div>
+        <div class="task-content">
+          <div class="task-heading">
+            <h3 class="task-title">整理书包和书桌</h3>
+            <span class="task-status-badge pending">1/1 · 待审核1次</span>
+          </div>
+          <div class="task-meta">
+            <p class="task-points-info">+5分·每日1次</p>
+            <span class="task-schedule-badge daily">每天</span>
+          </div>
+          <p class="task-desc">把明天的书本按课表放进书包，桌面收拾干净。</p>
+          <div class="pending-records">
+            <div class="pending-record">
+              <span>12月8日 19:20 · 待审核</span>
+              <button type="button" class="pending-cancel-btn">撤销</button>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="task-checkbox task-complete-btn disabled" aria-label="整理书包和书桌：待审核 1次">
+          <span class="task-check-mark" aria-hidden="true">⏳</span>
+          <span class="task-complete-label">待审核 1次</span>
+        </button>
+        <div class="habit-week">${helpers.renderWeekRow(week)}</div>
+      </article>
+
+      <article class="habit-card is-pending is-sortable">
+        ${handle}
+        <div class="habit-icon" aria-hidden="true">🎹</div>
+        <div class="habit-content">
+          <div class="habit-heading">
+            <h3 class="habit-name">每天练琴 20 分钟</h3>
+            <span class="habit-status pending">待确认</span>
+          </div>
+          <p class="habit-limit-info">每日 1 次 · 每次 +5 积分</p>
+          <div class="habit-streak">🔥 连续 3 天</div>
+          <div class="pending-records">
+            <div class="pending-record">
+              <span>12月8日 20:10 · 待审核</span>
+              <button type="button" class="pending-cancel-btn">撤销</button>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="habit-checkin-btn pending" disabled><span>已提交</span></button>
+        <div class="habit-week">${helpers.renderWeekRow(week)}</div>
+      </article>
+    `;
+  </script>
+</body>
+</html>

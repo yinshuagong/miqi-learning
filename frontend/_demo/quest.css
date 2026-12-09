@@ -1,0 +1,177 @@
+/* ============================================================
+   闯关冒险风 - 设计系统（儿童端样张专用，未接入生产）
+   核心语言：立体按钮、关卡卡片、金币、星级、连胜火焰、地图进度
+   ============================================================ */
+
+:root{
+  --q-sky:#CFE9FF;
+  --q-grass:#E4F5D6;
+  --q-ink:#2B3A4A;
+  --q-ink-2:#6C7C8E;
+  --q-green:#3FAE5A;
+  --q-green-d:#2C8544;
+  --q-blue:#4FA8E8;
+  --q-blue-d:#2F7FC4;
+  --q-yellow:#FFC83D;
+  --q-yellow-d:#E0A200;
+  --q-coral:#FF7A6B;
+  --q-coral-d:#D95A4B;
+  --q-violet:#8E7CF0;
+  --q-violet-d:#6B5BD6;
+  --q-card:#FFFFFF;
+  --q-line:#E3EDF5;
+  --r-lg:20px; --r-md:16px; --r-sm:11px;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#F2F9FF}
+
+body{
+  font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;
+  color:var(--q-ink);line-height:1.55;min-height:100vh;
+  background:
+    radial-gradient(520px 300px at 85% 0%, #FFF3C9 0%, transparent 62%),
+    linear-gradient(180deg, var(--q-sky) 0%, #EAF6FF 34%, var(--q-grass) 100%);
+  background-attachment:fixed;
+}
+
+/* 天空装饰：云 + 星点 */
+.q-sky{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.q-cloud{position:absolute;background:#fff;border-radius:999px;opacity:.75}
+.q-cloud::before,.q-cloud::after{content:"";position:absolute;background:#fff;border-radius:50%}
+.q-cloud.c1{width:96px;height:30px;top:70px;left:6%}
+.q-cloud.c1::before{width:44px;height:44px;top:-20px;left:14px}
+.q-cloud.c1::after{width:34px;height:34px;top:-12px;left:48px}
+.q-cloud.c2{width:78px;height:24px;top:130px;right:8%;opacity:.6}
+.q-cloud.c2::before{width:36px;height:36px;top:-16px;left:12px}
+.q-cloud.c2::after{width:28px;height:28px;top:-10px;left:40px}
+.q-spark{position:absolute;width:8px;height:8px;background:var(--q-yellow);border-radius:50%;opacity:.7}
+
+.q-wrap{position:relative;z-index:1;max-width:460px;margin:0 auto;padding:14px 16px 44px}
+
+/* ---------- 顶部：冒险者信息 ---------- */
+.q-top{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.q-avatar{width:54px;height:54px;border-radius:50%;flex-shrink:0;
+  background:linear-gradient(145deg,var(--q-yellow),#FFE08A);
+  border:3px solid #fff;box-shadow:0 4px 0 var(--q-yellow-d);
+  display:flex;align-items:center;justify-content:center}
+.q-avatar svg{width:28px;height:28px}
+.q-me{flex:1;min-width:0}
+.q-name{font-size:17px;font-weight:800;letter-spacing:.5px}
+.q-lv{display:inline-flex;align-items:center;gap:5px;margin-top:3px;
+  background:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;color:var(--q-violet-d);
+  box-shadow:0 2px 0 rgba(43,58,74,.08)}
+.q-lv svg{width:13px;height:13px}
+.q-coinbox{display:flex;align-items:center;gap:6px;background:#fff;border-radius:999px;
+  padding:6px 12px 6px 7px;font-weight:800;font-size:15px;
+  box-shadow:0 3px 0 rgba(43,58,74,.1)}
+.q-coin{width:24px;height:24px;border-radius:50%;flex-shrink:0;
+  background:radial-gradient(circle at 35% 30%, #FFE48A, var(--q-yellow) 60%);
+  border:2px solid var(--q-yellow-d);display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:900;color:#8A5A00}
+
+/* ---------- 通用卡片 ---------- */
+.q-card{background:var(--q-card);border-radius:var(--r-lg);padding:14px;
+  border:2px solid #fff;box-shadow:0 5px 0 rgba(43,58,74,.08), 0 10px 22px rgba(79,168,232,.14)}
+
+/* ---------- 地图进度（今日闯关） ---------- */
+.q-map{margin-bottom:14px;background:linear-gradient(180deg,#FFFFFF,#F4FBFF)}
+.q-map-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.q-map-head h2{font-size:16px;font-weight:800;display:flex;align-items:center;gap:7px}
+.q-map-head h2 svg{width:20px;height:20px}
+.q-map-pct{font-size:13px;font-weight:800;color:var(--q-green-d);
+  background:#E6F8EA;border-radius:999px;padding:3px 11px}
+.q-nodes{display:flex;align-items:center;justify-content:space-between;position:relative;padding:4px 2px}
+.q-nodes::before{content:"";position:absolute;left:6px;right:6px;top:50%;height:6px;
+  transform:translateY(-50%);background:#E8F0F7;border-radius:999px}
+.q-node{position:relative;z-index:1;width:26px;height:26px;border-radius:50%;
+  background:#E8F0F7;border:3px solid #fff;display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:800;color:#A8B6C4}
+.q-node.done{background:linear-gradient(145deg,var(--q-green),#63C97D);color:#fff;
+  box-shadow:0 3px 0 var(--q-green-d)}
+.q-node.now{background:linear-gradient(145deg,var(--q-yellow),#FFDD7A);color:#7A4E00;
+  box-shadow:0 0 0 4px rgba(255,200,61,.35), 0 3px 0 var(--q-yellow-d);
+  animation:q-pulse 1.6s ease-in-out infinite}
+.q-node.done svg{width:13px;height:13px}
+@keyframes q-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+
+/* ---------- 数据块 ---------- */
+.q-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:16px}
+.q-stat{background:#fff;border-radius:var(--r-md);padding:10px 6px;text-align:center;
+  border:2px solid #fff;box-shadow:0 4px 0 rgba(43,58,74,.07)}
+.q-stat .ico{width:34px;height:34px;border-radius:11px;margin:0 auto 5px;
+  display:flex;align-items:center;justify-content:center;background:var(--cb,#E8F3FF)}
+.q-stat .ico svg{width:19px;height:19px}
+.q-stat .num{font-size:21px;font-weight:900;line-height:1.1;color:var(--c,var(--q-blue-d))}
+.q-stat .lab{font-size:11px;font-weight:700;color:var(--q-ink-2);margin-top:1px}
+
+/* ---------- 分区标题 ---------- */
+.q-sec{display:flex;align-items:center;justify-content:space-between;margin:0 2px 10px}
+.q-sec h3{font-size:16px;font-weight:800;display:flex;align-items:center;gap:7px}
+.q-sec h3 span{width:22px;height:22px;border-radius:7px;background:var(--q-yellow);
+  display:flex;align-items:center;justify-content:center;box-shadow:0 2px 0 var(--q-yellow-d)}
+.q-sec h3 span svg{width:13px;height:13px}
+.q-sec em{font-style:normal;font-size:12px;color:var(--q-ink-2)}
+
+/* ---------- 关卡卡片（任务） ---------- */
+.q-list{display:flex;flex-direction:column;gap:11px}
+.q-item{position:relative;background:#fff;border-radius:var(--r-md);padding:13px 13px 13px 15px;
+  display:flex;align-items:center;gap:12px;
+  border:2px solid #fff;box-shadow:0 5px 0 rgba(43,58,74,.08)}
+.q-item::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:6px;
+  border-radius:0 6px 6px 0;background:var(--c,var(--q-blue))}
+.q-no{position:absolute;top:-8px;left:14px;background:var(--c,var(--q-blue));color:#fff;
+  font-size:10px;font-weight:900;border-radius:999px;padding:1px 8px;letter-spacing:.5px;
+  box-shadow:0 2px 0 rgba(43,58,74,.14)}
+.q-ico{width:46px;height:46px;border-radius:14px;flex-shrink:0;background:var(--cb,#E8F3FF);
+  display:flex;align-items:center;justify-content:center}
+.q-ico svg{width:24px;height:24px}
+.q-main{flex:1;min-width:0}
+.q-title{font-size:15px;font-weight:800;margin-bottom:4px}
+.q-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.q-reward{display:inline-flex;align-items:center;gap:4px;background:#FFF6DC;color:#8A5A00;
+  border-radius:999px;padding:2px 8px 2px 5px;font-size:12px;font-weight:800}
+.q-reward i{width:14px;height:14px;border-radius:50%;background:var(--q-yellow);
+  border:1.5px solid var(--q-yellow-d);display:inline-block}
+.q-tag{font-size:11px;font-weight:700;color:var(--q-ink-2);background:#F0F5FA;
+  border-radius:999px;padding:2px 8px}
+.q-tag.ok{color:var(--q-green-d);background:#E6F8EA}
+
+/* 立体按钮 */
+.q-btn{border:none;border-radius:13px;padding:9px 15px;font-size:13px;font-weight:900;color:#fff;
+  background:linear-gradient(180deg,#5FB9F0,var(--q-blue));box-shadow:0 4px 0 var(--q-blue-d);
+  flex-shrink:0;cursor:pointer;transition:transform .08s, box-shadow .08s}
+.q-btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--q-blue-d)}
+.q-btn.green{background:linear-gradient(180deg,#5FCB7A,var(--q-green));box-shadow:0 4px 0 var(--q-green-d)}
+.q-btn.green:active{box-shadow:0 1px 0 var(--q-green-d)}
+.q-btn.ghost{background:#F0F5FA;color:#A8B6C4;box-shadow:0 4px 0 #DCE6EF}
+.q-btn.ghost:active{box-shadow:0 1px 0 #DCE6EF}
+
+/* 星级 */
+.q-stars{display:flex;gap:1px}
+.q-stars svg{width:13px;height:13px}
+
+/* ---------- 习惯卡 ---------- */
+.q-habit{background:#fff;border-radius:var(--r-md);padding:13px;
+  border:2px solid #fff;box-shadow:0 5px 0 rgba(43,58,74,.08);margin-bottom:11px}
+.q-habit-top{display:flex;align-items:center;gap:12px}
+.q-streak{display:flex;align-items:center;gap:4px;background:#FFE9E4;color:var(--q-coral-d);
+  border-radius:999px;padding:2px 9px;font-size:12px;font-weight:800}
+.q-streak svg{width:13px;height:13px}
+.q-week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:11px;
+  padding-top:11px;border-top:2px dashed #EDF3F8;text-align:center}
+.q-day{font-size:11px;font-weight:700;color:#A8B6C4}
+.q-day i{display:flex;width:32px;height:32px;margin:5px auto 0;border-radius:50%;
+  align-items:center;justify-content:center;background:#F0F5FA;font-style:normal}
+.q-day.on i{background:linear-gradient(145deg,var(--q-green),#63C97D);box-shadow:0 3px 0 var(--q-green-d)}
+.q-day.on i svg{width:15px;height:15px}
+.q-day.today i{background:#fff;border:2.5px dashed var(--q-yellow-d)}
+.q-day.today{color:var(--q-yellow-d)}
+
+/* ---------- 连胜横幅 ---------- */
+.q-banner{margin-top:16px;display:flex;align-items:center;gap:12px;
+  background:linear-gradient(135deg,var(--q-coral),#FF9D7A);color:#fff;
+  border-radius:var(--r-lg);padding:14px 16px;box-shadow:0 5px 0 var(--q-coral-d)}
+.q-banner .big{font-size:30px;font-weight:900;line-height:1}
+.q-banner p{font-size:13px;font-weight:700;opacity:.95}
+.q-banner .flame{width:38px;height:38px;flex-shrink:0}

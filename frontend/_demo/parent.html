@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>扁平风样张 · 家长总览</title>
+<style>
+:root{
+  --p-bg:#F1F5F9;
+  --p-card:#FFFFFF;
+  --p-line:#E2E8F0;
+  --p-ink:#1E293B;
+  --p-ink-2:#64748B;
+  --p-ink-3:#94A3B8;
+  --p-primary:#4F6BED;
+  --p-primary-bg:#EEF2FF;
+  --p-cyan:#22B8CF;
+  --p-green:#12B76A;
+  --p-amber:#F79009;
+  --p-red:#F04438;
+  --p-violet:#7A5AF8;
+  --r-lg:14px; --r-md:10px; --r-sm:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;
+  background:var(--p-bg);color:var(--p-ink);line-height:1.55;font-size:14px}
+
+/* 顶栏 */
+.p-nav{height:56px;background:#fff;border-bottom:1px solid var(--p-line);
+  display:flex;align-items:center;padding:0 24px;gap:20px;position:sticky;top:0;z-index:10}
+.p-logo{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px}
+.p-logo i{width:28px;height:28px;border-radius:8px;background:var(--p-primary);
+  display:flex;align-items:center;justify-content:center}
+.p-logo i svg{width:16px;height:16px}
+.p-menu{display:flex;gap:4px;margin-left:8px}
+.p-menu a{padding:7px 13px;border-radius:var(--r-sm);color:var(--p-ink-2);
+  text-decoration:none;font-size:13px;font-weight:500}
+.p-menu a.on{background:var(--p-primary-bg);color:var(--p-primary);font-weight:600}
+.p-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.p-child{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--p-line);
+  border-radius:999px;padding:4px 12px 4px 4px;font-size:13px;font-weight:600}
+.p-child i{width:24px;height:24px;border-radius:50%;background:var(--p-primary-bg);
+  color:var(--p-primary);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.p-btn{border:1px solid var(--p-line);background:#fff;border-radius:var(--r-sm);
+  padding:7px 13px;font-size:13px;font-weight:500;color:var(--p-ink);cursor:pointer}
+.p-btn.primary{background:var(--p-primary);border-color:var(--p-primary);color:#fff;font-weight:600}
+
+.p-main{max-width:1240px;margin:0 auto;padding:22px 24px 44px}
+.p-head{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+.p-head h1{font-size:22px;font-weight:700;letter-spacing:-.2px}
+.p-head p{font-size:13px;color:var(--p-ink-2);margin-top:3px}
+.p-head .p-actions{display:flex;gap:8px}
+
+.p-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.p-stat{background:#fff;border:1px solid var(--p-line);border-radius:var(--r-lg);padding:15px 16px;position:relative}
+.p-stat::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;
+  border-radius:0 3px 3px 0;background:var(--c)}
+.p-stat .lab{font-size:12px;color:var(--p-ink-2);font-weight:500}
+.p-stat .num{font-size:28px;font-weight:700;line-height:1.2;margin-top:4px;letter-spacing:-.5px}
+.p-stat .unit{font-size:13px;font-weight:500;color:var(--p-ink-3);margin-left:3px}
+.p-stat .delta{font-size:12px;margin-top:5px;color:var(--p-ink-3)}
+.p-stat .delta.up{color:var(--p-green)}
+.p-stat .delta.down{color:var(--p-red)}
+
+.p-row{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;margin-bottom:18px}
+.p-card{background:#fff;border:1px solid var(--p-line);border-radius:var(--r-lg);padding:17px 18px}
+.p-card h2{font-size:15px;font-weight:700;margin-bottom:3px}
+.p-card .sub{font-size:12px;color:var(--p-ink-3);margin-bottom:14px}
+
+/* 待审核 */
+.p-review{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #F1F5F9}
+.p-review:last-child{border-bottom:none}
+.p-av{width:34px;height:34px;border-radius:9px;background:var(--cb);color:var(--c);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;font-weight:700}
+.p-review .info{flex:1;min-width:0}
+.p-review .t{font-size:14px;font-weight:600}
+.p-review .m{font-size:12px;color:var(--p-ink-3);margin-top:1px}
+.p-chip{font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;background:var(--p-primary-bg);color:var(--p-primary)}
+.p-acts{display:flex;gap:6px}
+.p-mini{border:1px solid var(--p-line);background:#fff;border-radius:7px;padding:5px 11px;
+  font-size:12px;font-weight:600;cursor:pointer;color:var(--p-ink-2)}
+.p-mini.ok{background:var(--p-green);border-color:var(--p-green);color:#fff}
+.p-mini.no{color:var(--p-red);border-color:#FDA29B}
+
+/* 柱状图 */
+.p-bars{display:flex;align-items:flex-end;gap:12px;height:168px;padding-top:10px}
+.p-bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;height:100%;justify-content:flex-end}
+.p-bar .col{width:100%;max-width:38px;border-radius:6px 6px 3px 3px;background:var(--p-primary-bg);position:relative}
+.p-bar .col b{position:absolute;left:0;right:0;bottom:0;border-radius:6px 6px 3px 3px;background:var(--p-primary)}
+.p-bar.today .col b{background:var(--p-cyan)}
+.p-bar .v{font-size:11px;font-weight:600;color:var(--p-ink-2)}
+.p-bar .d{font-size:12px;color:var(--p-ink-3)}
+
+/* 条形列表 */
+.p-bars-h{display:flex;flex-direction:column;gap:12px}
+.p-h{display:flex;align-items:center;gap:10px}
+.p-h .n{width:62px;font-size:13px;font-weight:500}
+.p-h .track{flex:1;height:8px;background:#F1F5F9;border-radius:999px;overflow:hidden}
+.p-h .track b{display:block;height:100%;border-radius:999px;background:var(--c)}
+.p-h .v{width:34px;text-align:right;font-size:13px;font-weight:600}
+
+.p-list{display:flex;flex-direction:column}
+.p-li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #F1F5F9}
+.p-li:last-child{border-bottom:none}
+.p-rank{width:22px;height:22px;border-radius:6px;background:#F1F5F9;color:var(--p-ink-2);
+  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0}
+.p-rank.top{background:var(--p-amber);color:#fff}
+.p-li .t{flex:1;font-size:13px;font-weight:500}
+.p-li .v{font-size:13px;font-weight:600;color:var(--p-ink-2)}
+
+@media (max-width:980px){
+  .p-grid{grid-template-columns:repeat(2,1fr)}
+  .p-row{grid-template-columns:1fr}
+  .p-menu{display:none}
+}
+</style>
+</head>
+<body>
+
+<nav class="p-nav">
+  <div class="p-logo">
+    <i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg></i>
+    米奇学习大闯关
+  </div>
+  <div class="p-menu">
+    <a href="#" class="on">总览</a>
+    <a href="#">审核中心</a>
+    <a href="#">任务</a>
+    <a href="#">习惯</a>
+    <a href="#">题库</a>
+    <a href="#">积分</a>
+  </div>
+  <div class="p-right">
+    <div class="p-child"><i>米</i>米奇同学</div>
+    <button class="p-btn">操作记录</button>
+    <button class="p-btn">切换儿童模式</button>
+  </div>
+</nav>
+
+<main class="p-main">
+
+  <div class="p-head">
+    <div>
+      <h1>家长总览</h1>
+      <p>2026 年 12 月 5 日 · 先处理待审核事项，再看学习与习惯表现</p>
+    </div>
+    <div class="p-actions">
+      <button class="p-btn">导出报告</button>
+      <button class="p-btn primary">前往审核中心</button>
+    </div>
+  </div>
+
+  <div class="p-grid">
+    <div class="p-stat" style="--c:var(--p-primary)">
+      <div class="lab">待审核</div>
+      <div class="num">9<span class="unit">条</span></div>
+      <div class="delta">最早一条 2 小时前</div>
+    </div>
+    <div class="p-stat" style="--c:var(--p-cyan)">
+      <div class="lab">今日学习时长</div>
+      <div class="num">46<span class="unit">分钟</span></div>
+      <div class="delta up">较昨日 +12 分钟</div>
+    </div>
+    <div class="p-stat" style="--c:var(--p-green)">
+      <div class="lab">今日习惯完成</div>
+      <div class="num">5<span class="unit">/ 8</span></div>
+      <div class="delta up">完成率 63%</div>
+    </div>
+    <div class="p-stat" style="--c:var(--p-amber)">
+      <div class="lab">本周获得积分</div>
+      <div class="num">326<span class="unit">分</span></div>
+      <div class="delta down">较上周 -18 分</div>
+    </div>
+  </div>
+
+  <div class="p-row">
+    <div class="p-card">
+      <h2>待审核</h2>
+      <div class="sub">任务完成和习惯打卡通过后才会发放积分</div>
+
+      <div class="p-review">
+        <div class="p-av" style="--c:var(--p-primary);--cb:var(--p-primary-bg)">任务</div>
+        <div class="info">
+          <div class="t">数学口算 20 题</div>
+          <div class="m">米奇同学 · 今天 16:42 提交 · +15 分</div>
+        </div>
+        <button class="p-mini no">拒绝</button>
+        <button class="p-mini ok">通过</button>
+      </div>
+      <div class="p-review">
+        <div class="p-av" style="--c:var(--p-green);--cb:#E8F8EF">习惯</div>
+        <div class="info">
+          <div class="t">早晚刷牙</div>
+          <div class="m">米奇同学 · 今天 08:15 提交 · +5 分</div>
+        </div>
+        <button class="p-mini no">拒绝</button>
+        <button class="p-mini ok">通过</button>
+      </div>
+      <div class="p-review">
+        <div class="p-av" style="--c:var(--p-green);--cb:#E8F8EF">习惯</div>
+        <div class="info">
+          <div class="t">睡前阅读 20 分钟</div>
+          <div class="m">米奇同学 · 昨天 21:10 提交 · +10 分</div>
+        </div>
+        <button class="p-mini no">拒绝</button>
+        <button class="p-mini ok">通过</button>
+      </div>
+    </div>
+
+    <div class="p-card">
+      <h2>本周学习趋势</h2>
+      <div class="sub">每日学习时长（分钟）</div>
+      <div class="p-bars">
+        <div class="p-bar"><span class="v">32</span><div class="col" style="height:62%"><b style="height:100%"></b></div><span class="d">一</span></div>
+        <div class="p-bar"><span class="v">45</span><div class="col" style="height:88%"><b style="height:100%"></b></div><span class="d">二</span></div>
+        <div class="p-bar"><span class="v">28</span><div class="col" style="height:54%"><b style="height:100%"></b></div><span class="d">三</span></div>
+        <div class="p-bar"><span class="v">51</span><div class="col" style="height:100%"><b style="height:100%"></b></div><span class="d">四</span></div>
+        <div class="p-bar today"><span class="v">46</span><div class="col" style="height:90%"><b style="height:100%"></b></div><span class="d">今天</span></div>
+        <div class="p-bar"><span class="v">–</span><div class="col" style="height:8%"><b style="height:0"></b></div><span class="d">六</span></div>
+        <div class="p-bar"><span class="v">–</span><div class="col" style="height:8%"><b style="height:0"></b></div><span class="d">日</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="p-row">
+    <div class="p-card">
+      <h2>错题统计（按科目）</h2>
+      <div class="sub">近 30 天错题数量</div>
+      <div class="p-bars-h">
+        <div class="p-h"><span class="n">数学</span><div class="track"><b style="width:78%;--c:var(--p-primary)"></b></div><span class="v">23</span></div>
+        <div class="p-h"><span class="n">英语</span><div class="track"><b style="width:52%;--c:var(--p-cyan)"></b></div><span class="v">15</span></div>
+        <div class="p-h"><span class="n">语文</span><div class="track"><b style="width:31%;--c:var(--p-violet)"></b></div><span class="v">9</span></div>
+        <div class="p-h"><span class="n">科学</span><div class="track"><b style="width:17%;--c:var(--p-green)"></b></div><span class="v">5</span></div>
+      </div>
+    </div>
+
+    <div class="p-card">
+      <h2>薄弱知识点排行</h2>
+      <div class="sub">错题最集中的知识点，建议优先复习</div>
+      <div class="p-list">
+        <div class="p-li"><span class="p-rank top">1</span><span class="t">两位数乘两位数</span><span class="v">错 8 次</span></div>
+        <div class="p-li"><span class="p-rank top">2</span><span class="t">一般过去时</span><span class="v">错 6 次</span></div>
+        <div class="p-li"><span class="p-rank top">3</span><span class="t">分数的初步认识</span><span class="v">错 5 次</span></div>
+        <div class="p-li"><span class="p-rank">4</span><span class="t">长度单位换算</span><span class="v">错 3 次</span></div>
+        <div class="p-li"><span class="p-rank">5</span><span class="t">阅读理解·中心思想</span><span class="v">错 2 次</span></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+</body>
+</html>
