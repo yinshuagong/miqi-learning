@@ -283,6 +283,43 @@ export const getHabits = async (req, res, next) => {
     );
     const children = childrenResult.rows;
 
+    // 本周（周一至周日）的起止日期，用于家长端周格子展示
+    const weekRange = getCurrentWeekRange();
+    const habitIds = habits.map((h) => h.id);
+    const childIds = children.map((c) => c.id);
+
+    // 一次批量查询「所有孩子 × 所有习惯」本周的打卡情况，避免 N+1
+    let weekRows = [];
+    if (habitIds.length > 0 && childIds.length > 0) {
+      const weekResult = await pool.query(
+        `SELECT child_id,
+                habit_id,
+                checkin_date,
+                COUNT(*) FILTER (WHERE status = 'approved')::int AS approved_cnt,
+                COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_cnt
+         FROM habit_checkins
+         WHERE child_id = ANY($1::int[])
+           AND habit_id = ANY($2::int[])
+           AND checkin_date >= $3::date
+           AND checkin_date <= $4::date
+           AND status IN ('approved', 'pending')
+         GROUP BY child_id, habit_id, checkin_date`,
+        [childIds, habitIds, weekRange.start, weekRange.end]
+      );
+      weekRows = weekResult.rows;
+    }
+
+    // 建立 "childId:habitId" -> { 'YYYY-MM-DD': {approved, pending} } 索引
+    const weekIndex = new Map();
+    for (const row of weekRows) {
+      const key = `${row.child_id}:${row.habit_id}`;
+      if (!weekIndex.has(key)) weekIndex.set(key, new Map());
+      weekIndex.get(key).set(formatDateStr(row.checkin_date), {
+        approved: parseInt(row.approved_cnt, 10) || 0,
+        pending: parseInt(row.pending_cnt, 10) || 0,
+      });
+    }
+
     const habitsWithData = [];
 
     for (const habit of habits) {
@@ -294,18 +331,32 @@ export const getHabits = async (req, res, next) => {
           `SELECT id FROM habit_checkins
            WHERE habit_id = $1 AND child_id = $2 AND checkin_date = $3
              AND status IN ('pending', 'approved')`,
-          [habit.id, child.id, formatDateStr(new Date())]
+          [habit.id, child.id, weekRange.today]
         );
         const checkedToday = checkinResult.rows.length > 0;
 
         // 计算该儿童的连续打卡天数
         const streak = await calculateStreak(pool, child.id, habit.id);
 
+        // 本周 7 天打卡情况（每个孩子一列）
+        const statMap = weekIndex.get(`${child.id}:${habit.id}`) || new Map();
+
         childrenCheckins.push({
           child_id: child.id,
           nickname: child.nickname,
           checked_today: checkedToday,
           streak,
+          week: weekRange.days.map((day) => {
+            const stat = statMap.get(day.date);
+            return {
+              date: day.date,
+              weekday: day.weekday,
+              approved: stat ? stat.approved : 0,
+              pending: stat ? stat.pending : 0,
+              is_today: day.date === weekRange.today,
+              is_future: day.date > weekRange.today,
+            };
+          }),
         });
       }
 

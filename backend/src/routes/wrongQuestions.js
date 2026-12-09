@@ -119,6 +119,22 @@ router.get(
   wrongQuestionController.getWrongQuestions
 );
 
+// 获取错题统计（必须在 /:id 相关路由之前）
+const statsQueryValidation = [
+  query('child_id')
+    .optional()
+    .isInt({ min: 1 })
+    .withMessage('儿童 ID 必须为正整数'),
+];
+
+router.get(
+  '/stats',
+  authenticate,
+  statsQueryValidation,
+  validateRequest,
+  wrongQuestionController.getWrongQuestionStats
+);
+
 // 获取到期需要复习的错题
 router.get(
   '/due',

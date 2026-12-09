@@ -10,7 +10,7 @@
   <!-- 组件样式系统 -->
   <link rel="stylesheet" href="../css/components.css?v=cb1a93ab2d">
   <!-- 页面专属样式 -->
-  <link rel="stylesheet" href="../css/wrong-questions.css?v=f97b9bd1d6">
+  <link rel="stylesheet" href="../css/wrong-questions.css?v=1f41b9ee2c">
     <!-- PWA: 添加到主屏幕后全屏打开 -->
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#ffffff">
@@ -74,6 +74,17 @@
         </div>
       </section>
 
+      <!-- 错题统计：总数 / 未掌握 / 到期 / 已掌握 + 科目分布 -->
+      <section class="wq-stats card" id="wqStatsSection" aria-label="错题统计">
+        <div class="wq-stat-grid">
+          <div class="wq-stat"><b id="wqStatTotal">0</b><span>错题总数</span></div>
+          <div class="wq-stat wq-stat-warn"><b id="wqStatUnmastered">0</b><span>未掌握</span></div>
+          <div class="wq-stat wq-stat-due"><b id="wqStatDue">0</b><span>到期复习</span></div>
+          <div class="wq-stat wq-stat-good"><b id="wqStatMastered">0</b><span>已掌握</span></div>
+        </div>
+        <div class="wq-subject-bars" id="wqSubjectBars"></div>
+      </section>
+
       <section class="filter-bar card" aria-label="错题筛选">
         <div class="filter-group filter-child-group">
           <label class="filter-label" for="childFilter">孩子</label>
@@ -125,7 +136,7 @@
   <script src="../js/components/nav.js?v=cd1e1630e8"></script>
   <script src="../js/components/pet-sprite.js?v=221bf5e3cd"></script>
   <!-- 页面脚本 -->
-  <script src="../js/pages/wrong-questions.js?v=4b882cd85a"></script>
+  <script src="../js/pages/wrong-questions.js?v=ba4ef1e5f2"></script>
   <script>
     // PWA Service Worker（HTTPS 下生效；HTTP 访问自动跳过，不影响使用）
     if ('serviceWorker' in navigator && location.protocol === 'https:') {

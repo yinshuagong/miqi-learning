@@ -143,12 +143,61 @@
 
       renderList();
       updateDueBadge();
+      loadStats();
     } catch (error) {
       console.error('加载错题失败:', error);
       showError(listEl, error.message || '加载错题失败', loadList);
     } finally {
       hideLoading();
     }
+  }
+
+  // ---------- 错题统计卡片 + 科目分布 ----------
+  async function loadStats() {
+    try {
+      const params = {};
+      if (filters.child_id) params.child_id = filters.child_id;
+      const res = await api.get('/wrong-questions/stats', params);
+      const stats = (res && res.stats) || {};
+      const subjects = Array.isArray(res && res.subjects) ? res.subjects : [];
+
+      setStatValue('#wqStatTotal', stats.total);
+      setStatValue('#wqStatUnmastered', stats.unmastered);
+      setStatValue('#wqStatDue', stats.due);
+      setStatValue('#wqStatMastered', stats.mastered);
+
+      renderSubjectBars(subjects);
+    } catch (error) {
+      // 统计失败不影响错题列表主功能
+      console.warn('错题统计加载失败:', error);
+    }
+  }
+
+  function setStatValue(selector, value) {
+    const target = document.querySelector(selector);
+    if (target) target.textContent = String(Number(value) || 0);
+  }
+
+  function renderSubjectBars(subjects) {
+    const host = document.querySelector('#wqSubjectBars');
+    if (!host) return;
+    if (!subjects.length) {
+      host.innerHTML = '<p class="wq-stats-empty">还没有科目分布数据</p>';
+      return;
+    }
+    host.innerHTML = subjects.map((subject) => {
+      const percent = Math.max(0, Math.min(100, Number(subject.percent) || 0));
+      return `
+        <div class="wq-subject-row">
+          <div class="wq-subject-label">
+            <span>${escapeHtml(subject.icon || '')} ${escapeHtml(subject.name || '未分类')}</span>
+            <span>${Number(subject.unmastered) || 0} 道未掌握 / 共 ${Number(subject.total) || 0} 道</span>
+          </div>
+          <div class="wq-subject-track">
+            <span class="wq-subject-fill" style="width:${percent}%"></span>
+          </div>
+        </div>`;
+    }).join('');
   }
 
   // 仅前端二次筛选（避免每次切换 chip 都请求；后端参数已支持也可直接 loadList）

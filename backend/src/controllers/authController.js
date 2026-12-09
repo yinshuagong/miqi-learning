@@ -601,6 +601,75 @@ export const verifyPassword = async (req, res, next) => {
   }
 };
 
+// ============ 自助重置密码 ============
+
+/**
+ * POST /api/auth/reset-password
+ * 无短信/邮箱通道时的自助重置：
+ *   用户名 + 绑定儿童昵称 作为身份校验，校验通过后设置新密码。
+ *   - 家长账号：校验该家长名下有昵称匹配的绑定孩子
+ *   - 孩子账号：校验昵称与本人昵称一致
+ * 校验失败统一返回同一提示，避免账号枚举。
+ */
+export const resetPassword = async (req, res, next) => {
+  try {
+    const { username, child_nickname, new_password } = req.body;
+
+    const selectRes = await query(
+      'SELECT id, role, nickname, is_active FROM users WHERE username = $1',
+      [username]
+    );
+
+    const user = selectRes.rows[0];
+    const verifyFailed = () =>
+      new ValidationError(
+        '用户名或绑定儿童昵称不匹配，无法重置密码',
+        'RESET_VERIFY_FAILED'
+      );
+
+    if (!user || !user.is_active) {
+      throw verifyFailed();
+    }
+
+    const verifyName = String(child_nickname || '').trim();
+    let verified = false;
+
+    if (user.role === 'child') {
+      verified = (user.nickname || '').trim() === verifyName;
+    } else {
+      const relRes = await query(
+        `SELECT 1 FROM parent_children pc
+         INNER JOIN users c ON c.id = pc.child_id
+         WHERE pc.parent_id = $1
+           AND c.is_active = true
+           AND TRIM(c.nickname) = $2
+         LIMIT 1`,
+        [user.id, verifyName]
+      );
+      verified = relRes.rows.length > 0;
+    }
+
+    if (!verified) {
+      throw verifyFailed();
+    }
+
+    const passwordHash = await bcrypt.hash(new_password, BCRYPT_ROUNDS);
+    await query(
+      'UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2',
+      [passwordHash, user.id]
+    );
+
+    res.json({
+      success: true,
+      data: {
+        message: '密码已重置，请用新密码登录',
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // ============ 模式切换 ============
 
 /**
@@ -861,6 +930,7 @@ export default {
   getMyBindCode,
   resetMyBindCode,
   verifyPassword,
+  resetPassword,
   switchToChild,
   wxLogin,
   wxBind,

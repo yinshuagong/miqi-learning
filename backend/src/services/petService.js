@@ -17,6 +17,12 @@ import { pool } from '../config/database.js';
 const MAX_DAILY_INTERACTIONS = 3;
 
 /**
+ * 习惯打卡审核通过时给宠物增加的经验
+ * 与积分一样在家长审核通过后发放，不在孩子提交时提前发放
+ */
+export const HABIT_CHECKIN_PET_EXP = 10;
+
+/**
  * 饱食度衰减速率：每 2 小时衰减 1 点
  */
 const HUNGER_DECAY_HOURS_PER_POINT = 2;
@@ -206,6 +212,57 @@ export const addExp = async (petId, expGain, client = null) => {
   return result.rows[0];
 };
 
+/**
+ * 按儿童 ID 增减宠物经验并自动重算等级
+ *
+ * 与 addExp 的区别：这里只拿到 childId（审核记录里只有孩子 ID），
+ * 且宠物可能还没创建（孩子从未打开宠物页），因此先确保宠物存在。
+ * 必须传入审核所在的事务 client，保证经验与积分、审核状态同生共死。
+ *
+ * @param {number} childId - 儿童用户 ID
+ * @param {number} expGain - 经验增量，正数为增加、负数为扣回
+ * @param {import('pg').PoolClient} [client=null] - 可选的外部事务客户端
+ * @returns {Promise<{exp: number, level: number, gained: number}|null>}
+ *          gained 为实际生效的增量（扣回时受 0 下限影响可能小于请求值）
+ */
+export const addExpByChildId = async (childId, expGain, client = null) => {
+  const conn = client || pool;
+  const requested = Math.trunc(Number(expGain) || 0);
+  if (!requested) return null;
+
+  // 宠物不存在时补建，避免老数据/从未打开宠物页的孩子丢失经验
+  await conn.query(
+    'INSERT INTO pets (child_id) VALUES ($1) ON CONFLICT (child_id) DO NOTHING',
+    [childId]
+  );
+
+  const current = await conn.query(
+    'SELECT id, exp FROM pets WHERE child_id = $1 FOR UPDATE',
+    [childId]
+  );
+  if (current.rows.length === 0) return null;
+
+  const pet = current.rows[0];
+  const oldExp = Math.max(0, Math.floor(pet.exp || 0));
+  const newExp = Math.max(0, oldExp + requested);
+  const newLevel = calculateLevel(newExp);
+
+  const result = await conn.query(
+    `UPDATE pets
+     SET exp = $1, level = $2, updated_at = NOW()
+     WHERE id = $3
+     RETURNING exp, level`,
+    [newExp, newLevel, pet.id]
+  );
+
+  const row = result.rows[0] || {};
+  return {
+    exp: row.exp ?? newExp,
+    level: row.level ?? newLevel,
+    gained: newExp - oldExp,
+  };
+};
+
 export default {
   calculateLevel,
   getMaxInteractions,
@@ -214,4 +271,6 @@ export default {
   getOrCreatePet,
   getPetWithDecay,
   addExp,
+  addExpByChildId,
+  HABIT_CHECKIN_PET_EXP,
 };

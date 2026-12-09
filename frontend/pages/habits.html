@@ -9,7 +9,7 @@
   <!-- 组件样式系统 -->
   <link rel="stylesheet" href="../css/components.css?v=cb1a93ab2d">
   <!-- 页面专属样式 -->
-  <link rel="stylesheet" href="../css/habits.css?v=5639e1bbb3">
+  <link rel="stylesheet" href="../css/habits.css?v=0cfbce63fd">
     <!-- PWA: 添加到主屏幕后全屏打开 -->
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#ffffff">
@@ -75,6 +75,19 @@
       <p id="habitNextHint">先完成一个习惯吧</p>
     </section>
 
+    <!-- 每日签到（仅儿童端，家长视角由 JS 保持 hidden） -->
+    <section class="habit-checkin-card card" id="dailyCheckinCard" aria-label="每日签到" hidden>
+      <div class="checkin-head">
+        <div>
+          <h2 class="checkin-title">每日签到</h2>
+          <p class="checkin-sub" id="checkinStreak">连续签到 0 天</p>
+        </div>
+        <button type="button" class="btn-primary checkin-btn" id="checkinBtn">签到</button>
+      </div>
+      <div class="checkin-rewards" id="checkinRewards" role="list" aria-label="7 天签到奖励"></div>
+      <div class="checkin-calendar" id="checkinCalendar" aria-label="本月签到日历"></div>
+    </section>
+
     <!-- 分类Tab切换：学习/生活/运动 -->
     <div class="habits-category-tabs" id="categoryTabs" role="tablist" aria-label="习惯分类">
       <button type="button" class="category-tab cat-study-tab active" data-category="study" role="tab" aria-selected="true">
@@ -138,7 +151,7 @@
   <script src="../js/components/pet-sprite.js?v=221bf5e3cd"></script>
   <script src="../js/components/sortable-list.js?v=05f73d0182"></script>
   <!-- 页面逻辑 -->
-  <script src="../js/pages/habits.js?v=f27eed8c1e"></script>
+  <script src="../js/pages/habits.js?v=ff5b499ee3"></script>
   <script>
     // PWA Service Worker（HTTPS 下生效；HTTP 访问自动跳过，不影响使用）
     if ('serviceWorker' in navigator && location.protocol === 'https:') {

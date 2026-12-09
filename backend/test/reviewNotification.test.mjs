@@ -29,6 +29,15 @@ function makeClient({ failNotification = false, habitBadges = [] } = {}) {
 
   const fixtures = [
     {
+      // revertReview（习惯）：带 pet_exp_earned 快照，仅已通过记录
+      // 必须排在 approveHabit 夹具之前，且匹配串要避开 approveHabit 的 hc.habit_id
+      match: /SELECT hc\.id, hc\.child_id, hc\.points_earned, hc\.pet_exp_earned/i,
+      rows: [{
+        id: RECORD_ID, child_id: CHILD_ID, points_earned: 5, pet_exp_earned: 10,
+        status: 'approved', name: HABIT_NAME,
+      }],
+    },
+    {
       // revertReview 的查询：带 points_earned、无 child_name，且只可能是已通过的记录。
       // 必须排在 approve 的夹具之前，否则会被当成 pending 而拒绝撤销
       match: /SELECT tc\.id, tc\.child_id, tc\.points_earned/i,
@@ -71,6 +80,8 @@ function makeClient({ failNotification = false, habitBadges = [] } = {}) {
     { match: /FROM parent_children WHERE parent_id = \$1 AND child_id/i, rows: [{ id: 1 }] },
     { match: /SELECT points FROM users WHERE id = \$1 AND role/i, rows: [{ points: 100 }] },
     { match: /FROM badges/i, rows: habitBadges },
+    // 宠物经验联动：审核通过时读当前经验 90，加 10 后到 100（升级）
+    { match: /SELECT id, exp FROM pets WHERE child_id/i, rows: [{ id: 1, exp: 90 }] },
     // unlockHabitBadges 用 ON CONFLICT ... RETURNING id 判断是否为「新解锁」，
     // 返回空行会被当成已拥有，徽章不会计入
     { match: /INSERT INTO user_badges/i, rows: [{ id: 1 }] },
@@ -226,6 +237,18 @@ function inspectNotification(log) {
     assert.ok(content.includes('+25'), content);
     assert.ok(content.includes('坚持之星'), content);
   });
+  check('习惯审核通过：宠物经验 +10 并回传', () => {
+    assert.equal(r.payload?.data?.pet_exp_gained, 10);
+  });
+  check('习惯审核通过：通知里提示小狐狸加经验', () => {
+    assert.ok(notif[0].params[2].includes('小狐狸 +10 经验'), notif[0].params[2]);
+  });
+  check('习惯审核通过：经验写入与积分同一事务（COMMIT 之前）', () => {
+    const petIndex = r.log.findIndex((q) => /UPDATE pets/i.test(q.text));
+    const commitIndex = r.log.findIndex((q) => q.text === 'COMMIT');
+    assert.ok(petIndex > -1, '没有更新宠物经验');
+    assert.ok(petIndex < commitIndex, `宠物经验 ${petIndex} 在 COMMIT ${commitIndex} 之后`);
+  });
 }
 
 // ---------- 3. 任务：拒绝 ----------
@@ -288,6 +311,17 @@ function inspectNotification(log) {
   check('撤销审核：通知在事务内且在 COMMIT 之前', () => {
     assert.equal(notif[0].inTx, true);
     assert.ok(notifIndex < commitIndex);
+  });
+}
+
+// ---------- 5B. 撤销习惯打卡：按快照扣回宠物经验 ----------
+{
+  const r = await run('habit', 'revert');
+  check('撤销习惯打卡：回到待审核并按快照扣回宠物经验', () => {
+    assert.equal(r.errors.length, 0, `未预期异常：${r.errors[0]?.message}`);
+    assert.equal(r.payload?.data?.status, 'pending');
+    assert.equal(r.payload?.data?.points_reverted, 5);
+    assert.equal(r.payload?.data?.pet_exp_reverted, 10);
   });
 }
 

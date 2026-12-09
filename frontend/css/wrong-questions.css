@@ -76,3 +76,33 @@
   .wq-main { padding-top: var(--space-4); background: none; }
   .wq-card { box-shadow: none; break-inside: avoid; }
 }
+
+/* ============================================================
+   错题统计
+   ============================================================ */
+.wq-stats { padding: var(--space-4); margin-bottom: var(--space-4); }
+.wq-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+.wq-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--space-3) var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface-muted); }
+.wq-stat b { color: var(--color-primary-blue); font-size: var(--font-xl); font-variant-numeric: tabular-nums; }
+.wq-stat span { color: var(--color-text-light); font-size: var(--font-xs); }
+.wq-stat-warn b { color: var(--color-accent-red); }
+.wq-stat-due b { color: var(--color-accent-orange); }
+.wq-stat-good b { color: var(--color-primary-green); }
+.wq-subject-bars { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
+.wq-subject-row { display: flex; flex-direction: column; gap: 4px; }
+.wq-subject-label { display: flex; justify-content: space-between; gap: var(--space-2); color: var(--color-text-dark); font-size: var(--font-xs); font-weight: 700; }
+.wq-subject-label span:last-child { color: var(--color-text-light); font-weight: 400; }
+.wq-subject-track { height: 8px; overflow: hidden; border-radius: var(--radius-pill); background: var(--color-surface-muted); }
+.wq-subject-fill { display: block; height: 100%; border-radius: inherit; background: var(--color-primary-blue); }
+.wq-stats-empty { margin-top: var(--space-2); color: var(--color-text-light); font-size: var(--font-xs); text-align: center; }
+
+@media (max-width: 768px) {
+  .wq-stats { padding: var(--space-3); }
+  .wq-stat-grid { gap: var(--space-2); }
+  .wq-stat b { font-size: var(--font-lg); }
+  .wq-subject-label { flex-direction: column; gap: 2px; }
+}
+@media (max-width: 360px) {
+  .wq-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+

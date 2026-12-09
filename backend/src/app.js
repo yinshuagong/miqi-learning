@@ -13,6 +13,7 @@ import healthRouter from './routes/health.js';
 import authRouter from './routes/auth.js';
 import taskRouter from './routes/tasks.js';
 import habitRouter from './routes/habits.js';
+import checkinRouter from './routes/checkins.js';
 import wrongQuestionRouter from './routes/wrongQuestions.js';
 import reportRouter from './routes/reports.js';
 import petRouter from './routes/pet.js';
@@ -114,6 +115,9 @@ app.use('/api/tasks', taskRouter);
 
 // 习惯路由（习惯打卡、统计、徽章解锁）
 app.use('/api/habits', habitRouter);
+
+// 每日签到路由（今日签到 + 连续签到奖励 + 签到日历）
+app.use('/api/checkin', checkinRouter);
 
 // 错题路由（错题管理、复习提醒、订正、CSV 导出）
 app.use('/api/wrong-questions', wrongQuestionRouter);

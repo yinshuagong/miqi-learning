@@ -33,11 +33,16 @@ export const listBadges = async (req, res, next) => {
 
     // 可见徽章：系统预设(parent_id IS NULL) + 当前家长自定义的（管理模式）
     // 或：系统预设 + 指定儿童绑定的家长自定义的（带 child_id 时）
+    // 多家长共管同一个孩子时，管理模式也要能看到其他家长为该孩子创建的自定义徽章
     const badgesRes = await pool.query(
       `SELECT b.* FROM badges b
        WHERE b.parent_id IS NULL
           OR ($1::int IS NOT NULL AND b.parent_id IN (SELECT parent_id FROM parent_children WHERE child_id = $1))
-          OR ($1::int IS NULL AND b.parent_id = $2)
+          OR ($1::int IS NULL AND b.parent_id IN (
+               SELECT p2.parent_id FROM parent_children p1
+               INNER JOIN parent_children p2 ON p2.child_id = p1.child_id
+               WHERE p1.parent_id = $2
+             ))
        ORDER BY b.requirement_value ASC, b.id ASC`,
       [childId, userId]
     );
@@ -114,7 +119,12 @@ export const updateBadge = async (req, res, next) => {
     }
     const badgeId = parseInt(req.params.id, 10);
     const exists = await pool.query(
-      'SELECT id FROM badges WHERE id = $1 AND (parent_id = $2 OR parent_id IS NULL)',
+      `SELECT id FROM badges
+       WHERE id = $1 AND (parent_id IS NULL OR parent_id IN (
+         SELECT p2.parent_id FROM parent_children p1
+         INNER JOIN parent_children p2 ON p2.child_id = p1.child_id
+         WHERE p1.parent_id = $2
+       ))`,
       [badgeId, req.user.id]
     );
     if (exists.rows.length === 0) {
@@ -149,7 +159,12 @@ export const deleteBadge = async (req, res, next) => {
     }
     const badgeId = parseInt(req.params.id, 10);
     const result = await pool.query(
-      'DELETE FROM badges WHERE id = $1 AND (parent_id = $2 OR parent_id IS NULL) RETURNING id',
+      `DELETE FROM badges
+       WHERE id = $1 AND (parent_id IS NULL OR parent_id IN (
+         SELECT p2.parent_id FROM parent_children p1
+         INNER JOIN parent_children p2 ON p2.child_id = p1.child_id
+         WHERE p1.parent_id = $2
+       )) RETURNING id`,
       [badgeId, req.user.id]
     );
     if (result.rows.length === 0) {

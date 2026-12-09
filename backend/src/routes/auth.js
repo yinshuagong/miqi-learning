@@ -116,6 +116,28 @@ router.post('/my-bind-code/reset', authenticate, authController.resetMyBindCode)
 // POST /api/auth/verify-password — 密码验证（儿童模式切回家长用，传家长备份token）
 router.post('/verify-password', authenticate, authController.verifyPassword);
 
+// POST /api/auth/reset-password — 自助重置密码（用户名 + 绑定儿童昵称）
+router.post(
+  '/reset-password',
+  [
+    body('username')
+      .isLength({ min: 3, max: 50 })
+      .withMessage('用户名长度需在 3-50 个字符之间')
+      .trim(),
+    body('child_nickname')
+      .notEmpty()
+      .withMessage('绑定儿童昵称不能为空')
+      .isLength({ max: 50 })
+      .withMessage('绑定儿童昵称最多 50 个字符')
+      .trim(),
+    body('new_password')
+      .isLength({ min: 6 })
+      .withMessage('新密码至少 6 位'),
+  ],
+  validateRequest,
+  authController.resetPassword
+);
+
 // ============ 模式切换 ============
 // POST /api/auth/switch/:childId — 家长切换至儿童模式
 router.post('/switch/:childId', authenticate, requireParent(), authController.switchToChild);

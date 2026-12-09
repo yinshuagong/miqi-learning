@@ -15,6 +15,7 @@ import {
   runReminderHook,
 } from '../services/reminderService.js';
 import { unlockHabitBadges } from './habitController.js';
+import { addExpByChildId, HABIT_CHECKIN_PET_EXP } from '../services/petService.js';
 import { AppError, NotFoundError, ForbiddenError, ValidationError } from '../middleware/errorHandler.js';
 
 const assertReviewAccess = async (client, parentId, childId) => {
@@ -153,11 +154,14 @@ const approveHabit = async (client, recordId, reviewerId) => {
   const r = rec.rows[0];
   await assertReviewAccess(client, reviewerId, r.child_id);
   if (r.status !== 'pending') throw new ValidationError('该记录已审核过');
+  // 宠物经验与积分同一时机发放：审核通过才发，同时把发放值写进快照供撤销时扣回
+  const petExpEarned = HABIT_CHECKIN_PET_EXP;
   await client.query(
     `UPDATE habit_checkins
-     SET status = 'approved', points_earned = $2, reviewer_id = $3, reviewed_at = NOW(), updated_at = NOW()
+     SET status = 'approved', points_earned = $2, pet_exp_earned = $4,
+         reviewer_id = $3, reviewed_at = NOW(), updated_at = NOW()
      WHERE id = $1`,
-    [recordId, r.points, reviewerId]
+    [recordId, r.points, reviewerId, petExpEarned]
   );
   await runReminderHook(client, () => cancelSourceReminders(client, {
     childId: r.child_id,
@@ -168,6 +172,9 @@ const approveHabit = async (client, recordId, reviewerId) => {
   const badges = await unlockHabitBadges(client, r.child_id, r.habit_id);
   total = badges.total ?? total;
   const pointsEarned = r.points + badges.points_earned;
+  // 打卡成功也养宠物：同一事务内加经验，失败则与积分一起回滚
+  const pet = await addExpByChildId(r.child_id, petExpEarned, client);
+  const petExpGained = pet ? Math.max(0, pet.gained) : 0;
   await runReminderHook(client, () => createReviewResultReminder(client, {
     childId: r.child_id,
     kind: 'habit',
@@ -181,12 +188,13 @@ const approveHabit = async (client, recordId, reviewerId) => {
   // 习惯打卡可能连带解锁徽章，徽章是孩子最在意的反馈，一并写进同一条通知
   const badgeNames = (badges.new_badges || []).map((b) => b.name);
   const badgeText = badgeNames.length > 0 ? `，解锁徽章「${badgeNames.join('」「')}」` : '';
+  const petText = petExpGained > 0 ? `，小狐狸 +${petExpGained} 经验` : '';
   await runNotificationHook(client, () => notifyChildOnly(
     r.child_id, 'review',
-    `家长通过了你的「${r.name}」习惯打卡，+${pointsEarned} 积分${badgeText}`,
+    `家长通过了你的「${r.name}」习惯打卡，+${pointsEarned} 积分${badgeText}${petText}`,
     recordId, client
   ));
-  return { points: r.points, total, ...badges };
+  return { points: r.points, total, pet_exp_gained: petExpGained, ...badges };
 };
 
 const rejectRecord = async (client, table, kind, recordId, reviewerId) => {
@@ -360,6 +368,7 @@ export const approveReview = async (req, res, next) => {
         total_points: result.total,
         new_badges: result.new_badges || [],
         badge_points_earned: result.points_earned || 0,
+        pet_exp_gained: result.pet_exp_gained || 0,
         streak: result.streak,
       },
     });
@@ -423,7 +432,7 @@ export const revertReview = async (req, res, next) => {
       );
     } else {
       rec = await client.query(
-        `SELECT hc.id, hc.child_id, hc.points_earned, hc.status, h.name
+        `SELECT hc.id, hc.child_id, hc.points_earned, hc.pet_exp_earned, hc.status, h.name
          FROM habit_checkins hc JOIN habits h ON h.id = hc.habit_id
          WHERE hc.id = $1 FOR UPDATE`,
         [recordId]
@@ -479,13 +488,21 @@ export const revertReview = async (req, res, next) => {
       total = newBalance;
     }
 
+    // 撤销习惯打卡时按快照扣回宠物经验（任务不联动宠物经验，历史记录快照为 0 时不处理）
+    let petExpReverted = 0;
+    if (kind === 'habit' && (r.pet_exp_earned || 0) > 0) {
+      const pet = await addExpByChildId(r.child_id, -r.pet_exp_earned, client);
+      petExpReverted = pet ? Math.abs(pet.gained) : 0;
+    }
+
     // 通知孩子（撤销后儿童端收到通知）
     // 用 notifyChildOnly 而不是 notifyChild：撤销是家长自己发起的动作，
     // 再给家长插一行只会让操作者收到「家长撤销了…」并给自己加角标
     await runNotificationHook(client, async () => {
       const kindName = kind === 'task' ? '任务' : '习惯';
       const name = kind === 'task' ? r.title : r.name;
-      await notifyChildOnly(r.child_id, 'review', `家长撤销了「${name}」${kindName}的审核，积分已扣回`, recordId, client);
+      const revertText = petExpReverted > 0 ? '积分与宠物经验已扣回' : '积分已扣回';
+      await notifyChildOnly(r.child_id, 'review', `家长撤销了「${name}」${kindName}的审核，${revertText}`, recordId, client);
     });
 
     await client.query('COMMIT');
@@ -495,7 +512,7 @@ export const revertReview = async (req, res, next) => {
     await logAudit(actor.id, actor.nickname || actor.username, 'revert', `review_${kind}`, recordId,
       `撤销 ${kind === 'task' ? '任务' : '习惯'}记录 #${recordId} 的审核，扣回 ${points} 积分`);
 
-    res.json({ success: true, data: { id: recordId, status: 'pending', points_reverted: points, total_points: total } });
+    res.json({ success: true, data: { id: recordId, status: 'pending', points_reverted: points, pet_exp_reverted: petExpReverted, total_points: total } });
   } catch (err) {
     await client.query('ROLLBACK');
     next(err);

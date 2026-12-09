@@ -515,7 +515,7 @@
             >
           </div>
 
-          <!-- 忘记密码（当前版本不支持自助找回，给出明确路径而不是死路） -->
+          <!-- 忘记密码：用户名 + 绑定儿童昵称验证后自助重置 -->
           <div class="login-forgot">
             <button type="button" class="login-link-btn" onclick="showForgotHelp()">忘记密码？</button>
           </div>
@@ -695,24 +695,67 @@
     }
 
     /**
-     * 忘记密码：当前版本没有短信/邮箱验证，无法自助找回。
-     * 不给死路，直接给出可行的三条路径（孩子账号可由家长切换进入，无需密码）。
+     * 忘记密码：没有短信/邮箱通道，用「用户名 + 绑定儿童昵称」验证身份后重置。
+     * 孩子账号填写本人昵称；家长账号填写任一个已绑定孩子的昵称。
      */
     function showForgotHelp() {
       ui.showModal({
-        title: '忘记密码怎么办',
+        title: '找回密码',
         content: `
-          <p style="font-size:13px;color:#666;margin:0 0 10px;">当前版本暂不支持自助找回密码，可以按下面的方式处理：</p>
-          <ol class="forgot-steps">
-            <li><strong>先确认用户名</strong>：登录用的是「用户名」，不是昵称。</li>
-            <li><strong>孩子账号</strong>：请让已登录的家长在「家长总览 → 切换儿童模式」里直接进入孩子的账号，不需要孩子的密码。</li>
-            <li><strong>家长账号</strong>：请联系本应用的管理员重置密码，重置后用新密码登录即可。</li>
-          </ol>
-          <div class="forgot-note">建议把密码记录在家长自己的密码管理器里。孩子账号的密码由家长统一保管，避免孩子自行修改后遗忘。</div>
+          <p style="font-size:13px;color:#666;margin:0 0 12px;">通过「用户名 + 绑定儿童昵称」验证身份。孩子账号填写本人昵称，家长账号填写任一个已绑定孩子的昵称。</p>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="input-group">
+              <label class="input-label" for="resetUsername">用户名</label>
+              <input class="input-field" id="resetUsername" placeholder="登录用的用户名" maxlength="50" autocomplete="username">
+            </div>
+            <div class="input-group">
+              <label class="input-label" for="resetChildNickname">绑定儿童昵称</label>
+              <input class="input-field" id="resetChildNickname" placeholder="如：米奇同学" maxlength="50">
+            </div>
+            <div class="input-group">
+              <label class="input-label" for="resetNewPassword">新密码</label>
+              <input type="password" class="input-field" id="resetNewPassword" placeholder="至少 6 位" minlength="6" autocomplete="new-password">
+            </div>
+          </div>
+          <div class="forgot-note">如果昵称记不清，可以请已登录的家长在「家长总览」查看孩子昵称。</div>
         `,
-        confirmText: '我知道了',
-        showCancel: false,
+        confirmText: '重置密码',
+        onConfirm: submitPasswordReset,
       });
+    }
+
+    /**
+     * 提交密码重置
+     */
+    async function submitPasswordReset() {
+      const username = document.getElementById('resetUsername')?.value.trim() || '';
+      const childNickname = document.getElementById('resetChildNickname')?.value.trim() || '';
+      const newPassword = document.getElementById('resetNewPassword')?.value || '';
+
+      if (!username || !childNickname || !newPassword) {
+        showToast('请填写完整信息', 'error');
+        return;
+      }
+      if (newPassword.length < 6) {
+        showToast('新密码至少需要 6 位', 'error');
+        return;
+      }
+
+      showLoading('正在重置密码...');
+      try {
+        await api.post('/auth/reset-password', {
+          username,
+          child_nickname: childNickname,
+          new_password: newPassword,
+        });
+        hideLoading();
+        showToast('密码已重置，请用新密码登录', 'success');
+        document.getElementById('loginUsername').value = username;
+        document.getElementById('loginPassword').focus();
+      } catch (error) {
+        hideLoading();
+        showToast(error.message || '重置失败，请检查用户名和昵称', 'error');
+      }
     }
 
     /**

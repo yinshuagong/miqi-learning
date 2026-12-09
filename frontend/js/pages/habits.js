@@ -25,6 +25,8 @@
     checkinIngIds: new Set(),  // 正在打卡的习惯ID（防重复）
     cancellingIds: new Set(),  // 正在撤销的待审核记录（防重复）
     isParent: false,           // 当前用户是否为家长（家长显示管理操作）
+    checkin: null,             // 每日签到状态
+    checkingIn: false,         // 签到请求进行中
   };
   let sortableList = null;
 
@@ -69,6 +71,11 @@
     habitPending: document.getElementById('habitPending'),
     habitDone: document.getElementById('habitDone'),
     habitNextHint: document.getElementById('habitNextHint'),
+    dailyCheckinCard: document.getElementById('dailyCheckinCard'),
+    checkinStreak: document.getElementById('checkinStreak'),
+    checkinBtn: document.getElementById('checkinBtn'),
+    checkinRewards: document.getElementById('checkinRewards'),
+    checkinCalendar: document.getElementById('checkinCalendar'),
   };
 
   /* ============================================================
@@ -203,8 +210,24 @@
             </div>`).join('')}
         </div>` : '';
 
-      // 家长模式：管理操作（编辑/删除）；儿童模式：打卡按钮
+      // 家长模式：管理操作（编辑/删除）+ 每个孩子一列的本周打卡格子
       if (state.isParent) {
+        const children = Array.isArray(habit.children) ? habit.children : [];
+        const childWeeksHtml = children.length > 0
+          ? children.map((child) => {
+            const metaParts = [child.checked_today ? '今日已打卡' : '今日未打卡'];
+            if (child.streak > 0) metaParts.push(`连续 ${child.streak} 天`);
+            return `
+              <div class="habit-child-week">
+                <div class="habit-child-head">
+                  <span class="habit-child-name">${esc(child.nickname || '孩子')}</span>
+                  <span class="habit-child-meta">${esc(metaParts.join(' · '))}</span>
+                </div>
+                ${helpers.renderWeekRow(child.week)}
+              </div>`;
+          }).join('')
+          : '<p class="habit-child-empty">还没有绑定孩子</p>';
+
         return `
         <article class="habit-card" data-habit-id="${habitId}">
           <div class="habit-icon ${config.iconClass}" aria-hidden="true">${iconSvg}</div>
@@ -212,6 +235,7 @@
             <h3 class="habit-name">${esc(name)}</h3>
             <p class="habit-points-info">每次 +${habitPoints} 积分 · 每日上限 ${dailyLimit} 次</p>
             ${habit.description ? `<p class="habit-desc">${esc(habit.description)}</p>` : ''}
+            <div class="habit-children-weeks">${childWeeksHtml}</div>
           </div>
           <div class="habit-manage-actions">
             <button type="button" class="btn-mini-primary" data-action="edit" data-habit-id="${habitId}">编辑</button>
@@ -776,6 +800,104 @@
   }
 
   /* ============================================================
+     每日签到（仅儿童端）
+     ============================================================ */
+
+  async function loadCheckinStatus() {
+    if (state.isParent) return;
+    try {
+      state.checkin = await api.get('/checkin/status');
+      renderCheckin();
+    } catch (error) {
+      console.warn('签到状态加载失败:', error);
+      if (el.dailyCheckinCard) el.dailyCheckinCard.hidden = true;
+    }
+  }
+
+  function renderCheckin() {
+    const data = state.checkin;
+    if (!data || !el.dailyCheckinCard) return;
+
+    el.dailyCheckinCard.hidden = false;
+
+    const checked = !!data.checked_in_today;
+    el.checkinBtn.disabled = checked;
+    el.checkinBtn.classList.toggle('is-done', checked);
+    el.checkinBtn.textContent = checked
+      ? '今日已签到'
+      : `签到 +${data.next_reward_points}`;
+
+    el.checkinStreak.textContent = `连续签到 ${data.current_streak} 天`
+      + (checked ? ' · 今日已签到' : '');
+
+    // 7 天奖励条
+    const rewards = Array.isArray(data.rewards) ? data.rewards : [];
+    el.checkinRewards.innerHTML = rewards.map((points, index) => {
+      const day = index + 1;
+      const isNext = day === data.next_reward_day;
+      const cls = isNext ? ' is-next' : '';
+      const label = isNext ? (checked ? '明天' : '今天') : `第${day}天`;
+      return `
+        <div class="checkin-reward${cls}" role="listitem">
+          <span class="checkin-reward-day">${label}</span>
+          <span class="checkin-reward-points">+${points}</span>
+        </div>`;
+    }).join('');
+
+    // 本月签到日历
+    const yearMonth = data.month?.year_month || data.today?.slice(0, 7);
+    if (!yearMonth) {
+      el.checkinCalendar.innerHTML = '';
+      return;
+    }
+    const [year, month] = yearMonth.split('-').map(Number);
+    const checkedSet = new Set(data.month?.dates || []);
+    const startPad = new Date(year, month - 1, 1).getDay();
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const heads = ['日', '一', '二', '三', '四', '五', '六'];
+
+    let cells = heads.map((name) => `<span class="checkin-cal-head">${name}</span>`).join('');
+    for (let i = 0; i < startPad; i += 1) {
+      cells += '<span class="checkin-cal-cell is-empty"></span>';
+    }
+    for (let day = 1; day <= daysInMonth; day += 1) {
+      const dateStr = `${yearMonth}-${String(day).padStart(2, '0')}`;
+      const isChecked = checkedSet.has(dateStr);
+      const isToday = dateStr === data.today;
+      cells += `<span class="checkin-cal-cell${isChecked ? ' is-checked' : ''}${isToday ? ' is-today' : ''}" title="${dateStr}">${day}</span>`;
+    }
+    el.checkinCalendar.innerHTML = `<div class="checkin-cal-grid">${cells}</div>`;
+  }
+
+  async function doDailyCheckin() {
+    if (state.checkingIn) return;
+    if (state.checkin && state.checkin.checked_in_today) return;
+
+    state.checkingIn = true;
+    if (el.checkinBtn) {
+      el.checkinBtn.disabled = true;
+      el.checkinBtn.textContent = '签到中...';
+    }
+
+    try {
+      const data = await api.post('/checkin', {});
+      showToast(data.message || '签到成功', 'success');
+      if (window.ui && typeof ui.celebrate === 'function') ui.celebrate('#habitHeroPet');
+      await loadCheckinStatus();
+    } catch (error) {
+      showToast(error.message || '签到失败', 'error');
+      await loadCheckinStatus();
+    } finally {
+      state.checkingIn = false;
+      if (state.checkin) {
+        renderCheckin();
+      } else if (el.checkinBtn) {
+        el.checkinBtn.disabled = false;
+      }
+    }
+  }
+
+  /* ============================================================
      徽章展示
      ============================================================ */
 
@@ -1063,6 +1185,11 @@
     // 今日打卡 hero 右上角的小狐狸（仅儿童端，失败静默）
     if (!isParent && window.ui && typeof ui.loadHeroPet === 'function') {
       ui.loadHeroPet('#habitHeroPet');
+    }
+    // 每日签到（仅儿童端）
+    if (!isParent) {
+      el.checkinBtn?.addEventListener('click', doDailyCheckin);
+      loadCheckinStatus();
     }
     const bar = document.getElementById('habitManageBar');
     if (bar) bar.style.display = isParent ? 'block' : 'none';

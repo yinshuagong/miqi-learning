@@ -202,6 +202,112 @@ export const getWrongQuestions = async (req, res, next) => {
 };
 
 /**
+ * GET /api/wrong-questions/stats — 错题统计
+ *
+ * 权限：
+ *   - 儿童：统计自己的错题
+ *   - 家长：默认统计所有绑定儿童的错题，可用 child_id 只看某一个孩子
+ *
+ * 返回：总体数量（总数/未掌握/已掌握/到期） + 按科目的分布
+ */
+export const getWrongQuestionStats = async (req, res, next) => {
+  try {
+    const { role, id: userId } = req.user;
+    const { child_id } = req.query;
+
+    const conditions = [];
+    const params = [];
+
+    if (role === 'child') {
+      conditions.push('wq.child_id = $1');
+      params.push(userId);
+    } else if (child_id !== undefined) {
+      const cid = parseInt(child_id, 10);
+      if (Number.isNaN(cid) || cid <= 0) {
+        throw new ValidationError('child_id 必须为正整数', 'INVALID_CHILD_ID');
+      }
+      const bind = await pool.query(
+        'SELECT 1 FROM parent_children WHERE parent_id = $1 AND child_id = $2',
+        [userId, cid]
+      );
+      if (bind.rows.length === 0) {
+        throw new ForbiddenError('该儿童不在您的绑定列表中', 'CHILD_NOT_BOUND');
+      }
+      conditions.push('wq.child_id = $1');
+      params.push(cid);
+    } else {
+      conditions.push(
+        'wq.child_id IN (SELECT child_id FROM parent_children WHERE parent_id = $1)'
+      );
+      params.push(userId);
+    }
+
+    const where = conditions.join(' AND ');
+
+    const summaryRes = await pool.query(
+      `SELECT
+         COUNT(*)::int AS total,
+         COUNT(*) FILTER (WHERE wq.is_mastered)::int AS mastered,
+         COUNT(*) FILTER (WHERE NOT wq.is_mastered)::int AS unmastered,
+         COUNT(*) FILTER (WHERE NOT wq.is_mastered AND wq.next_review_date <= CURRENT_DATE)::int AS due
+       FROM wrong_questions wq
+       WHERE ${where}`,
+      params
+    );
+
+    const subjectRes = await pool.query(
+      `SELECT
+         q.subject_id,
+         COALESCE(s.name, '未分类') AS subject_name,
+         s.icon AS subject_icon,
+         COUNT(*)::int AS total,
+         COUNT(*) FILTER (WHERE wq.is_mastered)::int AS mastered,
+         COUNT(*) FILTER (WHERE NOT wq.is_mastered)::int AS unmastered
+       FROM wrong_questions wq
+       INNER JOIN questions q ON q.id = wq.question_id
+       LEFT JOIN subjects s ON s.id = q.subject_id
+       WHERE ${where}
+       GROUP BY q.subject_id, s.name, s.icon
+       ORDER BY total DESC, q.subject_id ASC`,
+      params
+    );
+
+    const summary = summaryRes.rows[0] || {};
+    const total = parseInt(summary.total, 10) || 0;
+    const mastered = parseInt(summary.mastered, 10) || 0;
+    const unmastered = parseInt(summary.unmastered, 10) || 0;
+    const due = parseInt(summary.due, 10) || 0;
+
+    return res.json({
+      success: true,
+      data: {
+        stats: {
+          total,
+          mastered,
+          unmastered,
+          due,
+          mastery_rate: total > 0 ? Math.round((mastered / total) * 100) : 0,
+        },
+        subjects: subjectRes.rows.map((row) => {
+          const subjectTotal = parseInt(row.total, 10) || 0;
+          return {
+            subject_id: row.subject_id,
+            name: row.subject_name,
+            icon: row.subject_icon || '',
+            total: subjectTotal,
+            mastered: parseInt(row.mastered, 10) || 0,
+            unmastered: parseInt(row.unmastered, 10) || 0,
+            percent: total > 0 ? Math.round((subjectTotal / total) * 100) : 0,
+          };
+        }),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
  * POST /api/wrong-questions — 家长手动新增错题
  *
  * 两种模式：
@@ -693,6 +799,7 @@ export const getDueReviewsController = async (req, res, next) => {
 
 export default {
   getWrongQuestions,
+  getWrongQuestionStats,
   createWrongQuestion,
   markMastered,
   deleteWrongQuestion,
