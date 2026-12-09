@@ -73,7 +73,7 @@
     habitNextHint: document.getElementById('habitNextHint'),
     dailyCheckinCard: document.getElementById('dailyCheckinCard'),
     checkinStreak: document.getElementById('checkinStreak'),
-    checkinBtn: document.getElementById('checkinBtn'),
+    checkinState: document.getElementById('checkinState'),
     checkinRewards: document.getElementById('checkinRewards'),
     checkinCalendar: document.getElementById('checkinCalendar'),
   };
@@ -128,6 +128,8 @@
 
       state.habits = habits;
       renderHabits();
+      // 习惯已展示出来后再自动签到，避免「只点签到不看习惯」
+      maybeAutoCheckin();
     } catch (error) {
       showHabitsError(error, loadHabits);
     }
@@ -821,11 +823,10 @@
     el.dailyCheckinCard.hidden = false;
 
     const checked = !!data.checked_in_today;
-    el.checkinBtn.disabled = checked;
-    el.checkinBtn.classList.toggle('is-done', checked);
-    el.checkinBtn.textContent = checked
-      ? '今日已签到'
-      : `签到 +${data.next_reward_points}`;
+    el.checkinState.textContent = checked
+      ? '今日已自动签到'
+      : '查看今日习惯后自动签到';
+    el.checkinState.classList.toggle('is-done', checked);
 
     el.checkinStreak.textContent = `连续签到 ${data.current_streak} 天`
       + (checked ? ' · 今日已签到' : '');
@@ -869,31 +870,35 @@
     el.checkinCalendar.innerHTML = `<div class="checkin-cal-grid">${cells}</div>`;
   }
 
+  /**
+   * 查看今日习惯后自动签到
+   * 只有习惯列表成功加载且确实有习惯时才触发，避免打开页面就空手拿积分。
+   */
+  async function maybeAutoCheckin() {
+    if (state.isParent || state.checkingIn) return;
+    if (!state.habits.length) return;
+    if (!state.checkin) await loadCheckinStatus();
+    if (!state.checkin || state.checkin.checked_in_today) return;
+    await doDailyCheckin();
+  }
+
   async function doDailyCheckin() {
     if (state.checkingIn) return;
     if (state.checkin && state.checkin.checked_in_today) return;
 
     state.checkingIn = true;
-    if (el.checkinBtn) {
-      el.checkinBtn.disabled = true;
-      el.checkinBtn.textContent = '签到中...';
-    }
+    if (el.checkinState) el.checkinState.textContent = '签到中...';
 
     try {
       const data = await api.post('/checkin', {});
       showToast(data.message || '签到成功', 'success');
       if (window.ui && typeof ui.celebrate === 'function') ui.celebrate('#habitHeroPet');
-      await loadCheckinStatus();
     } catch (error) {
-      showToast(error.message || '签到失败', 'error');
-      await loadCheckinStatus();
+      // 并发或重复签到时静默失败，重新拉取状态即可，不打断孩子查看习惯
+      console.warn('自动签到失败:', error);
     } finally {
       state.checkingIn = false;
-      if (state.checkin) {
-        renderCheckin();
-      } else if (el.checkinBtn) {
-        el.checkinBtn.disabled = false;
-      }
+      await loadCheckinStatus();
     }
   }
 
@@ -1186,9 +1191,8 @@
     if (!isParent && window.ui && typeof ui.loadHeroPet === 'function') {
       ui.loadHeroPet('#habitHeroPet');
     }
-    // 每日签到（仅儿童端）
+    // 每日签到（仅儿童端）：入口改为查看到今日习惯后自动签到
     if (!isParent) {
-      el.checkinBtn?.addEventListener('click', doDailyCheckin);
       loadCheckinStatus();
     }
     const bar = document.getElementById('habitManageBar');
