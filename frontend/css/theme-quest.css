@@ -1500,3 +1500,66 @@ html.theme-quest .quiz-tf-btn:active {
     border-bottom-width: 3px;
   }
 }
+
+/* ============================================================
+   F7 · 顶栏控件统一 / 数据卡去重 / 完成按钮减重
+   ============================================================ */
+
+/* ---------- 1. 移动端顶栏右侧控件：统一成「白底 + 深蓝字」 ----------
+   原来混着三种风格：金币胶囊（黄渐变 + 2px 描边 + 3px 硬边）、
+   「家长模式」（半透明底）、铃铛 / 退出（半透明圆）。
+   半透明控件压在深蓝渐变顶栏上糊成一片，看不出边界。
+   这里统一成白底深蓝字，只有金币胶囊保留黄色（扁平、无描边无硬边）。
+
+   只在移动端生效：桌面端顶栏是半透明白底，白色控件会直接消失。 */
+@media (max-width: 768px) {
+  html.theme-quest .navbar-points {
+    background: #FFD54A;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    color: #5A3B00;
+  }
+
+  html.theme-quest .navbar-mode-switch {
+    background: #FFFFFF;
+    border: none;
+    box-shadow: none;
+    color: var(--q-blue-d);
+    font-weight: 800;
+  }
+
+  html.theme-quest .navbar-notif,
+  html.theme-quest .navbar-logout {
+    background: #FFFFFF;
+    box-shadow: none;
+    color: var(--q-blue-d);
+  }
+
+  html.theme-quest .navbar-notif:hover,
+  html.theme-quest .navbar-logout:hover {
+    background: #EAF6FF;
+    color: var(--q-blue-d);
+  }
+}
+
+/* ---------- 2. 任务页「今日进度概览」：儿童端隐藏 ----------
+   批次3 加的 hero 已经给了 已完成 / 待审核 / 还可获得，四个卡片里有三个是同一组数字，
+   同一屏出现两遍。儿童端隐藏整行；家长端（theme-flat）不受影响，仍作为家长的汇总。 */
+html.theme-quest .tasks-overview { display: none; }
+
+/* ---------- 3. 完成按钮：去掉侧边描边，图标改白底蓝加号 ----------
+   原来 2px 浅蓝描边 + 4px 深蓝底边 + 顶部高光叠在一起，按钮显得又方又重；
+   图标是「白圈 + 白加号」，看着像个准星。改成无侧边描边 + 白底蓝加号。 */
+html.theme-quest .task-checkbox.task-complete-btn:not(.checked):not(.disabled) {
+  border-top-width: 0;
+  border-left-width: 0;
+  border-right-width: 0;
+  border-radius: 12px;
+}
+
+html.theme-quest .task-checkbox.task-complete-btn:not(.checked):not(.disabled):not(.partial) .task-check-mark {
+  background: #FFFFFF;
+  border-color: #FFFFFF;
+  color: var(--q-blue-d);
+}
