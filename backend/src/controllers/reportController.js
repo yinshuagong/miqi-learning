@@ -521,8 +521,115 @@ export const getRangeReport = async (req, res, next) => {
   }
 };
 
+// ---------- 学习设置（每日学习时长上限 / 每日答题目标） ----------
+// 存 child_settings 表；家长可读写自己绑定的孩子，孩子只能读自己的。
+
+/**
+ * 读取儿童学习设置
+ * 儿童：读自己的；家长：必须带 child_id，且需存在绑定关系
+ */
+const getSettings = async (req, res, next) => {
+  try {
+    const { role, id: userId } = req.user;
+    let childId = userId;
+
+    if (role !== 'child') {
+      const childIdParam = req.query.child_id;
+      if (childIdParam === undefined) {
+        throw new ValidationError('家长必须指定 child_id', 'CHILD_ID_REQUIRED');
+      }
+      childId = parseInt(childIdParam, 10);
+      if (Number.isNaN(childId) || childId <= 0) {
+        throw new ValidationError('child_id 必须为正整数', 'INVALID_CHILD_ID');
+      }
+      await assertParentOwnsChild(userId, childId);
+    }
+
+    const result = await pool.query(
+      'SELECT study_time_limit, daily_goal, updated_at FROM child_settings WHERE child_id = $1',
+      [childId]
+    );
+    const row = result.rows[0] || {};
+
+    return res.json({
+      success: true,
+      data: {
+        settings: {
+          child_id: childId,
+          study_time_limit: row.study_time_limit ?? null,
+          daily_goal: row.daily_goal ?? null,
+          updated_at: row.updated_at ?? null,
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * 保存儿童学习设置（仅家长，由路由层的 requireParent 保证）
+ * 只更新请求体里出现的字段；字段传 null 表示清空该项。
+ */
+const updateSettings = async (req, res, next) => {
+  try {
+    const { id: parentId } = req.user;
+    const body = req.body || {};
+    const childId = parseInt(body.child_id, 10);
+    if (Number.isNaN(childId) || childId <= 0) {
+      throw new ValidationError('child_id 必须为正整数', 'INVALID_CHILD_ID');
+    }
+    await assertParentOwnsChild(parentId, childId);
+
+    const hasLimit = body.study_time_limit !== undefined;
+    const hasGoal = body.daily_goal !== undefined;
+    if (!hasLimit && !hasGoal) {
+      throw new ValidationError('至少需要提供 study_time_limit 或 daily_goal', 'NOTHING_TO_UPDATE');
+    }
+
+    // null / 空串 = 清空；否则必须是范围内的整数
+    const normalize = (value, name, max) => {
+      if (value === null || value === '') return null;
+      const n = Number(value);
+      if (!Number.isInteger(n) || n < 1 || n > max) {
+        throw new ValidationError(`${name} 必须是 1-${max} 的整数，或传 null 清空`, 'INVALID_SETTING');
+      }
+      return n;
+    };
+    const limit = hasLimit ? normalize(body.study_time_limit, 'study_time_limit', 600) : null;
+    const goal = hasGoal ? normalize(body.daily_goal, 'daily_goal', 500) : null;
+
+    const result = await pool.query(
+      `INSERT INTO child_settings (child_id, study_time_limit, daily_goal)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (child_id) DO UPDATE
+         SET study_time_limit = CASE WHEN $4 THEN EXCLUDED.study_time_limit ELSE child_settings.study_time_limit END,
+             daily_goal = CASE WHEN $5 THEN EXCLUDED.daily_goal ELSE child_settings.daily_goal END,
+             updated_at = NOW()
+       RETURNING study_time_limit, daily_goal`,
+      [childId, limit, goal, hasLimit, hasGoal]
+    );
+    const row = result.rows[0];
+
+    return res.json({
+      success: true,
+      data: {
+        settings: {
+          child_id: childId,
+          study_time_limit: row.study_time_limit ?? null,
+          daily_goal: row.daily_goal ?? null,
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export default {
   getDailyReport,
   getWeeklyReport,
   getRangeReport,
+  getSettings,
+  updateSettings,
 };

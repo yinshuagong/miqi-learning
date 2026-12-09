@@ -537,3 +537,13 @@ CREATE INDEX IF NOT EXISTS idx_reminder_deliveries_instance
     ON reminder_deliveries (instance_id, attempt_no DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_reminder_deliveries_attempt
     ON reminder_deliveries (instance_id, delivery_key, attempt_no);
+
+-- 儿童学习设置（家长为孩子设置，孩子只读）
+-- 与迁移 022_child_settings.sql 保持一致
+CREATE TABLE IF NOT EXISTS child_settings (
+    child_id         INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    study_time_limit INT CHECK (study_time_limit IS NULL OR study_time_limit BETWEEN 1 AND 600),
+    daily_goal       INT CHECK (daily_goal IS NULL OR daily_goal BETWEEN 1 AND 500),
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
