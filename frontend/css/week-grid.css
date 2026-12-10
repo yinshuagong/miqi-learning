@@ -11,8 +11,8 @@
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
   border-top: 1px dashed var(--color-border);
 }
 
@@ -35,16 +35,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: var(--color-surface-muted);
   color: transparent;
 }
 
 .habit-week-mark svg {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
 }
 
 .habit-week-dot {
@@ -99,17 +99,17 @@
 }
 
 @media (max-width: 768px) {
-  .habit-week { gap: 2px; margin-top: 5px; padding-top: 5px; }
-  .habit-week-cell { gap: 2px; }
+  .habit-week { gap: 2px; margin-top: 4px; padding-top: 4px; }
+  .habit-week-cell { gap: 1px; }
   .habit-week-day { font-size: 9px; }
-  .habit-week-mark { width: 20px; height: 20px; }
-  .habit-week-mark svg { width: 10px; height: 10px; }
-  .habit-week-dot { width: 6px; height: 6px; }
+  .habit-week-mark { width: 18px; height: 18px; }
+  .habit-week-mark svg { width: 9px; height: 9px; }
+  .habit-week-dot { width: 5px; height: 5px; }
 }
 
 @media (max-width: 360px) {
   .habit-week { gap: 1px; }
-  .habit-week-mark { width: 18px; height: 18px; }
-  .habit-week-mark svg { width: 9px; height: 9px; }
-  .habit-week-dot { width: 5px; height: 5px; }
+  .habit-week-mark { width: 16px; height: 16px; }
+  .habit-week-mark svg { width: 8px; height: 8px; }
+  .habit-week-dot { width: 4px; height: 4px; }
 }

@@ -839,11 +839,11 @@ html.theme-quest .habit-week-cell.is-future .habit-week-mark {
 html.theme-quest .habit-week-cell.is-future .habit-week-day { color: #C5D2DE; }
 
 @media (max-width: 768px) {
-  html.theme-quest .habit-week { margin-top: 5px; padding-top: 5px; }
-  html.theme-quest .habit-week-cell { gap: 2px; }
+  html.theme-quest .habit-week { margin-top: 4px; padding-top: 4px; }
+  html.theme-quest .habit-week-cell { gap: 1px; }
   html.theme-quest .habit-week-day { font-size: 9px; }
-  html.theme-quest .habit-week-mark { width: 20px; height: 20px; }
-  html.theme-quest .habit-week-mark svg { width: 10px; height: 10px; }
+  html.theme-quest .habit-week-mark { width: 18px; height: 18px; }
+  html.theme-quest .habit-week-mark svg { width: 9px; height: 9px; }
   html.theme-quest .habit-week-cell.is-done .habit-week-mark { box-shadow: 0 2px 0 var(--q-green-d); }
   html.theme-quest .habit-week-cell.is-today .habit-week-mark { box-shadow: 0 0 0 2px rgba(255, 200, 61, 0.25); }
 }
@@ -889,29 +889,29 @@ html.theme-quest .habit-week-cell.is-future .habit-week-day { color: #C5D2DE; }
   /* 卡片收紧：图标、字号、间距、周格子 */
   html.theme-quest .task-card,
   html.theme-quest .habit-card {
-    padding: 8px 10px;
-    gap: 8px;
+    padding: 6px 8px;
+    gap: 6px;
     border-left-width: 4px;
-    border-radius: 13px;
+    border-radius: 10px;
   }
 
   html.theme-quest .task-icon,
   html.theme-quest .habit-icon {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    font-size: 18px;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    font-size: 15px;
     box-shadow: 0 2px 0 rgba(79, 168, 232, 0.25);
   }
 
   html.theme-quest .task-icon > svg,
-  html.theme-quest .habit-icon > svg { width: 20px; height: 20px; }
+  html.theme-quest .habit-icon > svg { width: 16px; height: 16px; }
 
   html.theme-quest .task-checkbox.task-complete-btn,
   html.theme-quest .habit-checkin-btn {
-    min-width: 72px;
-    padding: 0 10px;
-    border-radius: 9px;
+    min-width: 64px;
+    padding: 0 8px;
+    border-radius: 8px;
     font-size: 12px;
     box-shadow: 0 3px 0 var(--q-blue-d);
   }

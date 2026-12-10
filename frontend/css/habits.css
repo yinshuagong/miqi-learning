@@ -29,12 +29,12 @@
 .category-tab.active { color: var(--color-white); background: var(--color-primary-blue); }
 .category-tab.cat-life-tab.active { background: var(--color-primary-green); }
 .category-tab.cat-exercise-tab.active { background: var(--color-accent-orange); }
-.habits-list { display: flex; flex-direction: column; gap: var(--space-3); }
-.habit-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-left: var(--space-1) solid var(--color-primary-blue); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: var(--shadow-soft); }
+.habits-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.habit-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); padding: 10px 12px; border: 1px solid var(--color-border); border-left: var(--space-1) solid var(--color-primary-blue); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: var(--shadow-soft); }
 .habit-card.is-sortable { grid-template-columns: auto auto minmax(0, 1fr) auto; }
 .habit-card.is-pending { border-left-color: var(--color-accent-orange); }
 .habit-card.is-complete { border-left-color: var(--color-primary-green); background: var(--color-surface-muted); }
-.habit-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--radius-control); background: var(--color-bg-blue); font-size: var(--font-xl); }
+.habit-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-control); background: var(--color-bg-blue); font-size: var(--font-lg); }
 .habit-icon.icon-life { background: var(--color-bg-green); }
 .habit-icon.icon-exercise { background: #FFF3E8; }
 .habit-icon svg { stroke: currentColor; }
@@ -51,7 +51,7 @@
 .habit-streak { display: inline-flex; align-items: center; gap: var(--space-1); margin-top: var(--space-2); color: var(--color-accent-orange); font-size: var(--font-xs); font-weight: 700; }
 .habit-streak svg { fill: var(--color-accent-orange); }
 .habit-checked-text { display: block; margin-top: var(--space-2); color: var(--color-primary-green); font-size: var(--font-xs); font-weight: 700; }
-.habit-checkin-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 116px; min-height: var(--control-height-lg); padding: var(--space-2) var(--space-4); border-radius: var(--radius-button); color: var(--color-white); background: var(--color-primary-blue); font-size: var(--font-sm); font-weight: 800; }
+.habit-checkin-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 96px; min-height: 44px; padding: var(--space-2) var(--space-4); border-radius: var(--radius-button); color: var(--color-white); background: var(--color-primary-blue); font-size: var(--font-sm); font-weight: 800; }
 .habit-checkin-btn.btn-checked { border: 1px solid var(--color-border); color: var(--color-text-light); background: var(--color-surface-muted); }
 .habit-checkin-btn.btn-checked.pending { border-color: var(--color-accent-orange); color: #8F3510; background: #FFF3E8; }
 .habit-checkin-btn.btn-loading { opacity: .6; cursor: wait; }
@@ -117,21 +117,21 @@
   .category-tab svg { width: 16px; height: 16px; }
   .habits-main .ui-section { margin-top: 10px; }
   .habits-main .ui-section-title { margin-bottom: 6px; }
-  .habits-list { gap: 8px; }
-  .habit-card { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 8px 10px; border-left-width: 3px; border-radius: 12px; }
+  .habits-list { gap: 6px; }
+  .habit-card { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; padding: 6px 8px; border-left-width: 3px; border-radius: 10px; }
   .habit-card.is-sortable { grid-template-columns: 20px auto minmax(0, 1fr) auto; }
-  .habit-card .sort-handle { width: 20px; height: 40px; }
+  .habit-card .sort-handle { width: 20px; height: 32px; min-height: 32px; }
   .habit-card .sort-handle::after { inset: -4px -10px; }
-  .habit-icon { width: 36px; height: 36px; border-radius: 10px; font-size: 18px; }
+  .habit-icon { width: 30px; height: 30px; border-radius: 8px; font-size: 15px; }
   .habit-name { font-size: 13px; }
   .habit-heading { gap: 2px; }
   .habit-points-info,
   .habit-limit-info,
   .habit-desc { margin-top: 1px; font-size: 11px; }
-  .habit-status { min-height: 20px; padding: 1px 5px; font-size: 10px; }
+  .habit-status { min-height: 18px; padding: 1px 5px; font-size: 10px; }
   .habit-streak,
   .habit-checked-text { margin-top: 2px; font-size: 10px; }
-  .habit-checkin-btn { grid-column: auto; width: auto; min-width: 72px; min-height: 44px; padding: 0 10px; border-radius: 9px; font-size: 12px; }
+  .habit-checkin-btn { grid-column: auto; width: auto; min-width: 64px; min-height: 36px; padding: 0 8px; border-radius: 8px; font-size: 12px; }
   .habit-manage-actions { flex-wrap: nowrap; }
   .habit-manage-actions button { min-width: 0; }
   .habits-stats-card { padding: 12px; }
@@ -140,7 +140,7 @@
 }
 @media (max-width: 768px) {
   .habit-card { gap: 6px; }
-  .habit-checkin-btn.btn-checked:not(.pending) { min-width: 60px; padding: 0 8px; gap: 4px; }
+  .habit-checkin-btn.btn-checked:not(.pending) { min-width: 56px; padding: 0 6px; gap: 4px; }
   .habit-checkin-btn.btn-checked:not(.pending) svg { display: none; }
 }
 @media (max-width: 360px) {
