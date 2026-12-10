@@ -195,9 +195,9 @@
    紧凑化（不改文字与配色）
    ============================================================ */
 .pet-stage { padding: var(--space-3); }
-.pet-points-pill { min-height: 34px; padding: 4px 10px; }
-.interact-count { min-height: 30px; }
-.pet-bind-btn { min-height: 34px; }
+.pet-points-pill { min-height: 28px; padding: 2px 8px; font-size: var(--font-xs); }
+.interact-count { min-height: 26px; padding: 0 8px; }
+.pet-bind-btn { min-height: 30px; }
 .pet-display { padding: 4px 0 8px; }
 .pet-bg-circle,
 .pet-sprite-wrap { width: 128px; height: 128px; }

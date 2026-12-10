@@ -644,6 +644,23 @@ html.theme-quest .pet-action-btn:active {
   box-shadow: 0 1px 0 rgba(43, 58, 74, 0.1);
 }
 
+/* 喂食 / 互动：主题把按钮底色统一成了白色，这里按原设计恢复橙 / 蓝底 + 白字，避免白底白字 */
+html.theme-quest .pet-action-btn.feed-btn {
+  background: var(--color-accent-orange);
+  border-color: transparent;
+  color: #FFFFFF;
+}
+html.theme-quest .pet-action-btn.interact-btn {
+  background: var(--color-primary-blue);
+  border-color: transparent;
+  color: #FFFFFF;
+}
+html.theme-quest .pet-action-btn:disabled {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
+  color: var(--color-text-light);
+}
+
 html.theme-quest .reward-card,
 html.theme-quest .shop-card,
 html.theme-quest .wardrobe-card {
