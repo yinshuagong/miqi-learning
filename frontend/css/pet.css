@@ -190,3 +190,46 @@
   .redemption-item { grid-template-columns: auto minmax(0, 1fr); }
   .redemption-item > .status-badge { grid-column: 2; justify-self: start; }
 }
+
+/* ============================================================
+   紧凑化（不改文字与配色）
+   ============================================================ */
+.pet-stage { padding: var(--space-3); }
+.pet-points-pill { min-height: 34px; padding: 4px 10px; }
+.interact-count { min-height: 30px; }
+.pet-bind-btn { min-height: 34px; }
+.pet-display { padding: 4px 0 8px; }
+.pet-bg-circle,
+.pet-sprite-wrap { width: 128px; height: 128px; }
+.pet-name { font-size: var(--font-lg); }
+.pet-level { min-height: 22px; }
+.pet-stats { gap: var(--space-2); }
+.pet-stats .progress-bar { height: 6px; }
+.pet-actions { gap: var(--space-2); margin-top: var(--space-3); }
+.pet-action-btn { min-height: 44px; padding: 8px; }
+.action-icon { font-size: var(--font-lg); }
+
+.pet-side { padding: var(--space-3); }
+.pet-tabs { margin-bottom: var(--space-2); }
+.pet-tabs .tab { min-height: 34px; }
+.shop-grid,
+.wardrobe-grid,
+.reward-grid { gap: var(--space-2); }
+.shop-card,
+.wardrobe-card,
+.reward-card { padding: 8px; }
+.shop-img,
+.wardrobe-img { width: 40px; height: 40px; font-size: var(--font-lg); }
+.shop-desc,
+.reward-desc { min-height: 28px; }
+.shop-buy-btn,
+.reward-redeem-btn { min-height: 36px; }
+
+@media (max-width: 768px) {
+  .pet-stage,
+  .pet-side { padding: 8px 10px; }
+  .pet-display { margin-top: -4px; padding: 2px 0 6px; }
+  .pet-sprite-wrap,
+  .pet-bg-circle { width: 116px; height: 116px; }
+  .pet-tabs .tab { min-height: 32px; }
+}

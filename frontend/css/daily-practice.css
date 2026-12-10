@@ -308,3 +308,53 @@
   .subject-card { min-height: 112px; }
   .quiz-true-false { grid-template-columns: 1fr; }
 }
+
+/* ============================================================
+   紧凑化（不改文字与配色）
+   放在文件末尾：同优先级下覆盖上方的原始尺寸，桌面 / 768 / 360 各一档
+   ============================================================ */
+.dp-header { margin-bottom: var(--space-3); }
+.dp-stage-title,
+.dp-stage > .ui-section-title { margin-bottom: var(--space-2); }
+.dp-back-btn { min-height: 36px; margin-bottom: var(--space-2); }
+
+.subject-grid { gap: var(--space-2); }
+.subject-card { min-height: 112px; padding: 10px 12px; }
+.subject-icon-wrap { width: 36px; height: 36px; }
+.subject-icon-wrap svg { width: 20px; height: 20px; }
+.subject-name { font-size: var(--font-md); }
+.subject-desc { font-size: var(--font-xs); }
+
+.difficulty-card,
+.unit-card { min-height: 44px; padding: 8px 10px; }
+.unit-card { min-height: 64px; }
+.unit-card-name { font-size: var(--font-xs); }
+
+.quiz-progress-wrapper { padding: var(--space-3); margin-bottom: var(--space-3); }
+.quiz-card { padding: var(--space-4); }
+.quiz-question { margin-bottom: var(--space-3); font-size: var(--font-lg); line-height: 1.5; }
+.quiz-options,
+.quiz-true-false { gap: var(--space-2); }
+.quiz-option,
+.quiz-tf-btn { gap: var(--space-2); min-height: 44px; padding: 8px 10px; }
+.quiz-option-label { width: 26px; height: 26px; }
+.quiz-tf-btn { min-height: 76px; }
+.quiz-tf-btn svg { width: 24px; height: 24px; }
+.quiz-fill-input { min-height: 44px; }
+.quiz-actions { margin-top: var(--space-3); }
+.quiz-actions .btn-primary { min-height: 44px; }
+.quiz-result { margin-top: var(--space-3); padding: var(--space-3); }
+.quiz-summary { padding: var(--space-4) var(--space-3); }
+.quiz-summary-pet { width: 88px; height: 88px; }
+.quiz-summary-score { margin: var(--space-2) 0; font-size: var(--font-xl); }
+.summary-stat { padding: var(--space-2); }
+.quiz-summary-actions button { min-height: 44px; }
+
+@media (max-width: 768px) {
+  .subject-card { min-height: 100px; padding: 8px 10px; }
+  .quiz-card { padding: 10px; }
+  .quiz-option { padding: 8px 10px; }
+}
+@media (max-width: 360px) {
+  .subject-card { min-height: 88px; }
+}

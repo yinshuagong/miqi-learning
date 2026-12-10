@@ -106,3 +106,32 @@
   .wq-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+
+/* ============================================================
+   紧凑化（不改文字与配色）
+   ============================================================ */
+.filter-bar { gap: var(--space-2); padding: var(--space-3); margin-bottom: var(--space-3); }
+.filter-label { font-size: var(--font-xs); }
+#childFilter { min-height: 36px; }
+.wq-main .chip { min-height: 34px; padding: 4px 10px; font-size: var(--font-xs); }
+.due-toggle { min-height: 36px; }
+.due-toggle input { width: 18px; height: 18px; }
+
+.wrong-list { gap: var(--space-2); }
+.wq-card { padding: 10px 12px; }
+.wq-card-header { margin-bottom: var(--space-2); }
+.wq-question { margin-bottom: var(--space-2); line-height: 1.5; }
+.wq-card-footer { padding-top: var(--space-2); }
+.wq-actions button { min-height: 36px; padding: 4px 10px; font-size: var(--font-xs); }
+
+.wq-stats { padding: var(--space-3); margin-bottom: var(--space-3); }
+.wq-stat-grid { gap: var(--space-2); }
+.wq-stat { padding: 6px 4px; }
+.wq-stat b { font-size: var(--font-lg); }
+.wq-subject-bars { gap: 4px; margin-top: var(--space-2); }
+.wq-subject-track { height: 6px; }
+
+@media (max-width: 768px) {
+  .filter-bar { padding: 8px 10px; }
+  .wq-stats { padding: 8px 10px; }
+}
