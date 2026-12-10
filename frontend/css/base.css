@@ -563,7 +563,7 @@ select {
        底部留白从「48px 空白」改为「Tab 栏高 + 安全区 + 16px」，
        否则内容滚到底时最后一条会被 Tab 栏盖住。 */
     --nav-h: 40px;
-    --nav-gap: 2px;
+    --nav-gap: 8px;
     --tabbar-h: 58px;
     --page-bottom: calc(var(--tabbar-h) + var(--safe-bottom, 0px) + 16px);
   }
