@@ -715,6 +715,7 @@ test('第三次 Webhook 超时后正确标记失败并写入错误原因', async
     scheduled_at: new Date(),
   };
   const deliveryParams = [];
+  const retryUpdates = [];
   let failedUpdate;
   let fetchCalls = 0;
 
@@ -744,6 +745,7 @@ test('第三次 Webhook 超时后正确标记失败并写入错误原因', async
       return { rows: [], rowCount: 1 };
     }
     if (sql.includes("SET status = 'pending', next_attempt_at = NOW() +")) {
+      retryUpdates.push({ sql, params });
       instance.status = 'pending';
       return { rows: [], rowCount: 1 };
     }
@@ -775,6 +777,9 @@ test('第三次 Webhook 超时后正确标记失败并写入错误原因', async
   assert.match(failedUpdate.sql, /last_error = \$2/);
   assert.match(failedUpdate.sql, /attempts = \$3/);
   assert.deepEqual(failedUpdate.params, [61, 'Webhook 请求超时', 3]);
+  assert.equal(retryUpdates.length, 2);
+  assert.match(retryUpdates[0].sql, /attempts = \$4/);
+  assert.deepEqual(retryUpdates.map(({ params }) => [params[1], params[3]]), [[1, 1], [5, 2]]);
 });
 
 test('HA 已受理但结果落库失败时只重试落库，不重复请求 Webhook', async () => {

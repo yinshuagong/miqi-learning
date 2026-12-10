@@ -670,8 +670,8 @@ const finishInstance = async (instance, outcome) => {
         `UPDATE reminder_instances
          SET status = 'pending', next_attempt_at = NOW() + $2 * INTERVAL '1 minute',
              lease_until = NULL, last_error = $3, updated_at = NOW()
-         WHERE id = $1 AND status = 'processing' AND attempts = $2`,
-        [instance.id, retryMinutes, outcome.error || 'Webhook 投递失败']
+         WHERE id = $1 AND status = 'processing' AND attempts = $4`,
+        [instance.id, retryMinutes, outcome.error || 'Webhook 投递失败', instance.attempts]
       );
     } else {
       await client.query(
@@ -792,9 +792,12 @@ export const processDueInstances = async (limit = 20) => {
         ? { accepted: true, httpStatus: response.status, responseExcerpt: responseText, deliveryKey }
         : { accepted: false, httpStatus: response.status, error: `Webhook HTTP ${response.status}`, deliveryKey };
     } catch (err) {
+      const cause = err.cause?.code || err.cause?.message;
       outcome = {
         accepted: false,
-        error: err.name === 'AbortError' ? 'Webhook 请求超时' : `Webhook 请求失败: ${err.name}`,
+        error: err.name === 'AbortError'
+          ? 'Webhook 请求超时'
+          : `Webhook 请求失败: ${err.name}${cause ? ` (${cause})` : ''}`,
         deliveryKey,
       };
     } finally {
