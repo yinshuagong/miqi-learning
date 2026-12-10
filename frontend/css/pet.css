@@ -233,3 +233,26 @@
   .pet-bg-circle { width: 116px; height: 116px; }
   .pet-tabs .tab { min-height: 32px; }
 }
+
+/* ============================================================
+   商城 / 装扮 / 兑换：礼物卡进一步收紧（不改文字与配色）
+   ============================================================ */
+.shop-grid,
+.wardrobe-grid,
+.reward-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.shop-card,
+.wardrobe-card,
+.reward-card { gap: 2px; padding: 6px; }
+.shop-img,
+.wardrobe-img { width: 32px; height: 32px; margin-bottom: 0; font-size: var(--font-md); }
+.shop-name,
+.wardrobe-name,
+.reward-title { font-size: var(--font-xs); }
+.shop-desc,
+.reward-desc { min-height: 0; font-size: 10px; line-height: 1.25; }
+.shop-price,
+.reward-points { margin: 0; font-size: var(--font-xs); }
+.shop-buy-btn,
+.reward-redeem-btn { min-height: 30px; padding: 2px 4px; font-size: var(--font-xs); }
+.reward-icon { font-size: var(--font-lg); }
+.wardrobe-status { min-height: 22px; }
