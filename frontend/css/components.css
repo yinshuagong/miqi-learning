@@ -16,8 +16,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: calc(64px + var(--safe-top, 0px));
-  padding: var(--safe-top, 0px) 20px 0;
+  height: calc(52px + var(--safe-top, 0px));
+  padding: var(--safe-top, 0px) 12px 0;
   background-color: #ffffff;
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
   box-shadow: var(--shadow-soft);
@@ -28,11 +28,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 14px;
+  padding: 4px 10px;
   background: linear-gradient(135deg, var(--color-bg-blue), var(--color-bg-green));
   border-radius: var(--radius-button);
   font-weight: 700;
-  font-size: 1.125rem;
+  font-size: 1rem;
   color: var(--color-text-dark);
 }
 
@@ -50,9 +50,9 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-width: 64px;
-  min-height: var(--min-touch);
-  padding: 6px 12px;
+  min-width: 56px;
+  min-height: 38px;
+  padding: 4px 10px;
   border-radius: var(--radius-small);
   color: var(--color-text-light);
   font-size: 0.75rem;
@@ -63,8 +63,8 @@
 
 .nav-item svg,
 .nav-item .nav-icon {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
 }
 
 /* 导航项悬停 */
@@ -105,7 +105,7 @@
 
 .nav-more-panel {
   position: fixed;
-  top: calc(64px + var(--safe-top, 0px) + 8px);
+  top: calc(52px + var(--safe-top, 0px) + 8px);
   right: 20px;
   z-index: 1101;
   width: 280px;
@@ -155,7 +155,7 @@
 .navbar-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
 /* 用户名 */
@@ -170,11 +170,11 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 10px;
+  padding: 2px 8px;
   background: linear-gradient(135deg, var(--color-accent-yellow), var(--color-accent-orange));
   color: var(--color-white);
   border-radius: var(--radius-small);
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   font-weight: 700;
 }
 
@@ -183,8 +183,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background-color: var(--color-bg-blue);
   color: var(--color-text-light);
@@ -197,8 +197,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background-color: var(--color-bg-blue);
   color: var(--color-text-light);
@@ -1030,7 +1030,7 @@
     left: 10%;
     right: auto;
   }
-  .navbar-points { font-size: 13px; }
+  .navbar-points { font-size: 11px; }
   .stat-card,
   .dashboard-card { min-width: calc(50% - 10px); }
   .quiz-option,
@@ -1052,9 +1052,9 @@
 
   /* ============ 移动端底部 Tab 导航（替代顶部横向导航） ============ */
   .navbar {
-    /* 顶部高度 = 导航44px + 上下留白 + 系统状态栏(safe-area) */
-    height: calc(48px + var(--safe-top, 0px));
-    padding: calc(2px + var(--safe-top, 0px)) 8px 0;
+    /* 顶部高度 = 导航40px + 系统状态栏(safe-area)，内容整体上移并压缩 */
+    height: calc(40px + var(--safe-top, 0px));
+    padding: var(--safe-top, 0px) 6px 0;
     /* 深色顶部导航：状态栏区域同为深色，白色状态栏文字清晰可见（适配打包App强制白字） */
     background-color: #2D3A4B;
     color: #ffffff;
@@ -1067,23 +1067,26 @@
     display: none;
   }
   .navbar .navbar-right {
-    gap: 6px;
+    gap: 4px;
   }
   .navbar .navbar-logout {
-    width: 44px;
-    height: 44px;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
     background-color: rgba(255, 255, 255, 0.15);
     color: #ffffff;
   }
   .navbar .navbar-notif {
-    width: 44px;
-    height: 44px;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
     background-color: rgba(255, 255, 255, 0.15);
     color: #ffffff;
   }
   .navbar .navbar-mode-switch {
-    padding: 4px 10px;
-    font-size: 0.7rem;
+    padding: 3px 8px;
+    min-height: 30px;
+    font-size: 0.65rem;
     background-color: rgba(255, 255, 255, 0.15);
     color: #ffffff;
   }
@@ -1092,7 +1095,7 @@
   }
   /* Logo 只留狐狸图标，省宽度 */
   .navbar-logo {
-    padding: 4px 8px;
+    padding: 2px 6px;
   }
   .navbar-logo span:last-child {
     display: none;
