@@ -2,6 +2,8 @@
 
 > 部署目标：腾讯云轻量服务器（OpenCloudOS / RHEL 系），原生 Node.js + PostgreSQL + pm2 方案（不用 Docker，国内拉镜像慢）。
 > 部署日期：2026-08-06 · 服务器 IP：你的生产服务器IP
+>
+> **2026-12-18 注**：本文为首次部署留档（当时用 IP:3000 直连）。**当前发布与入口以 `docs/项目交接文档.md` §1.4 / §7 为准**：`https://ax365.top`（宝塔 Nginx 反代 3000）、`git pull` + `pm2 restart miqi` 发布、改 css/js 先 `npm run bump:assets`、新迁移必须指定文件名（不能裸跑 `npm run migrate`）。
 
 ## 1. 架构总览
 

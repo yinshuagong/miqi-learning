@@ -60,8 +60,8 @@
 | ------ | ----------------------------------------- |
 | 前端   | 原生 HTML / CSS / JavaScript（无框架）     |
 | 后端   | Node.js 20+ / Express（ES Modules）        |
-| 数据库 | PostgreSQL 16                              |
-| 部署   | Docker + Docker Compose + Nginx           |
+| 数据库 | PostgreSQL 15（本地 Docker `postgres:15`；生产 yum 安装 15.18） |
+| 部署   | 本仓库提供 Docker Compose（`miqi-*` 容器）；**生产实际**：pm2（`miqi`）+ 宝塔 Nginx（`https://ax365.top` → `127.0.0.1:3000`），见 `docs/项目交接文档.md` §1.4／§7 |
 
 ---
 
@@ -143,7 +143,7 @@ miqi/
 │   └── sw.js                       # PWA Service Worker
 ├── test/
 │   └── e2e/
-│       ├── ui-responsive-a11y.mjs  # UI 回归（67 条：响应式/无障碍/角色文案/断点）
+│       ├── ui-responsive-a11y.mjs  # UI 回归（70 条：响应式/无障碍/角色文案/断点/学习时长上限）
 │       ├── theme-shots.mjs         # 主题改动的像素对比工具
 │       └── helpers.mjs
 ├── scripts/
@@ -183,7 +183,7 @@ miqi/
 **验收命令**
 
 ```bash
-npm run check        # ESLint + 单元/集成测试（node --test）+ 后端脚本测试 + UI 回归 67 条
+npm run check        # ESLint + 单元/集成测试（node --test）+ 后端脚本测试 + UI 回归 70 条
 npm run test:unit    # 只跑 node --test 测试（真实 PostgreSQL 用例无库时自动跳过）
 npm run lint         # 只跑 ESLint
 npm run bump:assets   # 改完 css/js 必跑
@@ -204,7 +204,7 @@ node test/e2e/theme-shots.mjs verify     # 改造后逐字节比对
 ### 前置要求
 
 - Node.js >= 18（推荐 20+）
-- PostgreSQL >= 16
+- PostgreSQL >= 15（本地 Docker 用 `postgres:15`）
 - npm 或 yarn
 
 ### 步骤
@@ -313,6 +313,8 @@ docker compose down -v
 
 ## ☁️ 云服务器部署指南
 
+> 下面是通用的 Docker 云部署方案；**米奇生产实际不用 Docker**（pm2 + 宝塔 Nginx + 原生 PostgreSQL 15，`https://ax365.top`），发布走 `git pull`，以 `docs/项目交接文档.md` §1.4 / §7 为准。
+
 ### 1. 安装 Docker 和 Docker Compose
 
 ```bash
@@ -408,6 +410,10 @@ echo "0 3 1 * * certbot renew --quiet && docker compose -f /opt/miqi/docker-comp
 
 所有 API 均以 `/api` 为前缀，需登录的接口请在请求头携带 `Authorization: Bearer <token>`。
 
+> ⚠️ 下面是早期概览，**不是完整清单**：当前路由以 `backend/src/routes/` 为准，
+> 还有 `notifications`、`reports/settings`（GET/PUT）、`reminders`、`rewards`、`badges`、`points`、
+> `tasks/reorder`、`habits/reorder`、`reviews`（撤销/拒绝/批量）等接口。
+
 ### 认证 `/api/auth`
 
 | 方法   | 路径                        | 说明                           | 权限 |
@@ -490,6 +496,8 @@ echo "0 3 1 * * certbot renew --quiet && docker compose -f /opt/miqi/docker-comp
 
 ```bash
 # 导出完整数据库（结构 + 数据）
+# 容器名：本 README 的 Docker Compose 是 miqi-postgres；
+# 本机开发实际复用的容器常是 starbean-postgres（见 docs/新电脑环境迁移指南.md），按实际改容器名
 docker exec miqi-postgres pg_dump -U miqi miqi_learning > backup.sql
 
 # 导出为自定义压缩格式（体积更小，恢复更快）
@@ -645,7 +653,7 @@ CORS_ORIGIN=http://localhost:8080,http://localhost:3000
 4. **JWT 认证**：使用 JSON Web Token 进行身份认证，默认有效期 7 天
 5. **环境变量**：生产环境务必修改 `JWT_SECRET` 和数据库密码，不要使用默认值
 6. **数据库初始化**：`docker-entrypoint-initdb.d` 中的脚本仅在数据卷为空（首次启动）时执行，已有数据时不会重复执行
-7. **种子数据顺序**：种子文件按序号命名（01-07），PostgreSQL 按文件名字母序执行，请勿打乱顺序
+7. **种子数据顺序**：种子文件按序号命名（`01`→`01b`→`02`→`02b`→`03`…`08`，见 `backend/db/seeds/`），PostgreSQL 按文件名字母序执行，请勿打乱顺序；也可直接 `npm run seed`（单事务按序执行，失败整体回滚）
 8. **文件权限**：Nginx 以只读方式挂载前端目录，后端不暴露 `.env` 文件到镜像中
 
 ---
