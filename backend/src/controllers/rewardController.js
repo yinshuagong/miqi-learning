@@ -440,6 +440,19 @@ export const completeRedemption = async (req, res, next) => {
     }
     const r = exists.rows[0];
 
+    // 状态机收紧（此前不校验当前状态：已拒绝/已兑现都能被再改掉）：
+    //   pending / approved → cancelled（待审核可撤回，已通过可取消并退积分）
+    //   approved           → done（必须先审核通过扣分，才能标记兑现）
+    //   rejected / done / cancelled 为终态，不允许再变更
+    const STATUS_LABELS = { pending: '待审核', approved: '已通过', rejected: '已拒绝', done: '已兑现', cancelled: '已取消' };
+    const allowedFrom = status === 'done' ? ['approved'] : ['pending', 'approved'];
+    if (!allowedFrom.includes(r.status)) {
+      throw new ValidationError(
+        `该兑换记录当前状态为「${STATUS_LABELS[r.status] || r.status}」，不能标记为「${status === 'done' ? '已兑现' : '已取消'}」`,
+        'INVALID_STATUS_TRANSITION'
+      );
+    }
+
     // 取消（cancelled）：若该兑换已扣过积分则退回（新记录按 redemption_id；旧记录走 LIKE 兜底）
     let refunded = 0;
     if (status === 'cancelled') {

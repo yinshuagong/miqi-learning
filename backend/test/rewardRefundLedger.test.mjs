@@ -61,7 +61,8 @@ function makeClient({ recStatus = 'pending', redeemedAt = '2026-12-19T10:00:00+0
       if (/UPDATE users SET points/i.test(text)) return { rows: [], rowCount: 1 };
       if (/INSERT INTO point_ledger/i.test(text)) return { rows: [], rowCount: 1 };
       if (/UPDATE reward_redemptions/i.test(text)) {
-        return { rows: [{ id: RID, status: 'cancelled' }], rowCount: 1 };
+        // params: [status, redemptionId, reviewerId]
+        return { rows: [{ id: RID, status: params[0] }], rowCount: 1 };
       }
       if (/INSERT INTO notifications/i.test(text)) return { rows: [], rowCount: 1 };
       return { rows: [], rowCount: 0 };
@@ -181,6 +182,44 @@ const REQ = (body = {}) => ({ params: { id: String(RID) }, body, user: { id: 1, 
   check('cancel：旧式退回（redemption_id IS NULL）仍在重复退防护内', () => {
     assert.match(find.text, /pl2\.redemption_id = \$3/);
     assert.match(find.text, /pl2\.redemption_id IS NULL AND \(pl2\.description LIKE '兑换拒绝退回: ' \|\| \$2 OR pl2\.description LIKE '兑换取消退回: ' \|\| \$2\)/);
+  });
+}
+
+// ---------- 5b. completeRedemption 状态机收紧 ----------
+{
+  const r = await run(completeRedemption, REQ({ status: 'done' }), { recStatus: 'approved', deductionRows: [] });
+  check('complete：approved → done 允许，且不触发退回', () => {
+    assert.equal(r.errors.length, 0, r.errors[0]?.message);
+    assert.equal(r.payload.data.status, 'done');
+    assert.equal(r.payload.data.refunded, 0);
+    assert.equal(r.log.some((q) => /INSERT INTO point_ledger/i.test(q.text)), false);
+  });
+}
+
+{
+  const r = await run(completeRedemption, REQ({ status: 'done' }), { recStatus: 'pending' });
+  check('complete：pending → done 被拒（须先审核通过扣分）', () => {
+    assert.equal(r.errors[0]?.code, 'INVALID_STATUS_TRANSITION');
+    assert.match(r.errors[0].message, /待审核.*已兑现/);
+    assert.equal(r.log.some((q) => /UPDATE reward_redemptions/i.test(q.text)), false);
+  });
+}
+
+for (const from of ['rejected', 'done', 'cancelled']) {
+  const r = await run(completeRedemption, REQ({ status: 'cancelled' }), { recStatus: from });
+  check(`complete：${from} → cancelled 被拒（终态不可再改）`, () => {
+    assert.equal(r.errors[0]?.code, 'INVALID_STATUS_TRANSITION');
+    assert.equal(r.log.some((q) => /INSERT INTO point_ledger/i.test(q.text)), false);
+    assert.equal(r.log.some((q) => /UPDATE reward_redemptions/i.test(q.text)), false);
+  });
+}
+
+{
+  const r = await run(completeRedemption, REQ({ status: 'cancelled' }), { recStatus: 'pending', deductionRows: [] });
+  check('complete：pending → cancelled 允许（撤回申请、不退分）', () => {
+    assert.equal(r.errors.length, 0, r.errors[0]?.message);
+    assert.equal(r.payload.data.status, 'cancelled');
+    assert.equal(r.payload.data.refunded, 0);
   });
 }
 
