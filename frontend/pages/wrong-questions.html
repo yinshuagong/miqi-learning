@@ -96,9 +96,11 @@
           <span class="filter-label" id="subjectFilterLabel">科目</span>
           <div class="chip-list" id="subjectChips" role="group" aria-labelledby="subjectFilterLabel">
             <button type="button" class="chip active" data-subject="" aria-pressed="true">全部</button>
-            <button type="button" class="chip" data-subject="chinese" aria-pressed="false">语文</button>
-            <button type="button" class="chip" data-subject="math" aria-pressed="false">数学</button>
-            <button type="button" class="chip" data-subject="english" aria-pressed="false">英语</button>
+            <button type="button" class="chip" data-subject="1" aria-pressed="false">数学</button>
+            <button type="button" class="chip" data-subject="2" aria-pressed="false">语文</button>
+            <button type="button" class="chip" data-subject="3" aria-pressed="false">英语</button>
+            <button type="button" class="chip" data-subject="4" aria-pressed="false">科学</button>
+            <button type="button" class="chip" data-subject="5" aria-pressed="false">思维训练</button>
           </div>
         </div>
         <div class="filter-group">
@@ -130,13 +132,14 @@
   <!-- 脚本依赖 -->
   <script src="../js/utils/helpers.js?v=917e2cb112"></script>
   <script src="../js/utils/api.js?v=5c450859e9"></script>
+  <script src="../js/utils/subjects.js?v=72b5bf8fdd"></script>
   <script src="../js/utils/auth.js?v=ac44e55b93"></script>
   <script src="../js/utils/roleCopy.js?v=6f298882b1"></script>
   <script src="../js/utils/ui.js?v=bb5f0352e2"></script>
   <script src="../js/components/nav.js?v=c93a3cf3ce"></script>
   <script src="../js/components/pet-sprite.js?v=221bf5e3cd"></script>
   <!-- 页面脚本 -->
-  <script src="../js/pages/wrong-questions.js?v=ba4ef1e5f2"></script>
+  <script src="../js/pages/wrong-questions.js?v=8686d13867"></script>
   <script>
     // PWA Service Worker（HTTPS 下生效；HTTP 访问自动跳过，不影响使用）
     if ('serviceWorker' in navigator && location.protocol === 'https:') {

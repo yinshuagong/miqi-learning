@@ -62,6 +62,8 @@ const appGlobals = {
   MiqiTheme: 'readonly',
   // utils/roleCopy.js
   roleCopy: 'readonly',
+  // utils/subjects.js
+  subjectCatalog: 'readonly',
   // components/nav.js
   renderNav: 'readonly', NAV_ICONS: 'readonly',
   // components/pet-sprite.js

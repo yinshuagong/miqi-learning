@@ -18,6 +18,7 @@ import wrongQuestionRouter from './routes/wrongQuestions.js';
 import reportRouter from './routes/reports.js';
 import petRouter from './routes/pet.js';
 import questionRouter from './routes/questions.js';
+import subjectRouter from './routes/subjects.js';
 import rewardRouter from './routes/rewards.js';
 import reviewRouter from './routes/reviews.js';
 import auditLogRouter from './routes/auditLogs.js';
@@ -130,6 +131,9 @@ app.use('/api/pet', petRouter);
 
 // 题库路由（题目查询、答题提交、自动判分）
 app.use('/api/questions', questionRouter);
+
+// 科目路由（科目列表：前端科目中文名的唯一来源）
+app.use('/api/subjects', subjectRouter);
 
 // 奖励路由（家长自定义积分兑换奖励：创建/编辑/删除、儿童兑换、家长兑现）
 app.use('/api/rewards', rewardRouter);

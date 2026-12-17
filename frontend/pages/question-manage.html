@@ -35,7 +35,7 @@
 
     <section class="ui-filter-bar qm-filters" aria-label="题目筛选">
       <label class="qm-modal-field"><span class="qm-option-label">科目</span><select class="qm-filter-select" id="filterSubject">
-        <option value="">全部科目</option><option value="1">数学</option><option value="2">语文</option><option value="3">英语</option><option value="4">科学</option><option value="5">常识</option>
+        <option value="">全部科目</option><option value="1">数学</option><option value="2">语文</option><option value="3">英语</option><option value="4">科学</option><option value="5">思维训练</option>
       </select></label>
       <label class="qm-modal-field"><span class="qm-option-label">年级</span><select class="qm-filter-select" id="filterGrade">
         <option value="">全部年级</option><option value="1">一年级</option><option value="2">二年级</option><option value="3">三年级</option><option value="4">四年级</option><option value="5">五年级</option><option value="6">六年级</option>
@@ -50,10 +50,11 @@
 
   <script src="../js/utils/helpers.js?v=917e2cb112"></script>
   <script src="../js/utils/api.js?v=5c450859e9"></script>
+  <script src="../js/utils/subjects.js?v=72b5bf8fdd"></script>
   <script src="../js/utils/auth.js?v=ac44e55b93"></script>
   <script src="../js/utils/ui.js?v=bb5f0352e2"></script>
   <script src="../js/components/nav.js?v=c93a3cf3ce"></script>
-  <script src="../js/pages/question-manage.js?v=1872062755"></script>
+  <script src="../js/pages/question-manage.js?v=d65c9eaa34"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
       window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

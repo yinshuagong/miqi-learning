@@ -8,7 +8,7 @@ const SUBJECTS = [
   { id: 2, name: '语文', icon: '📖' },
   { id: 3, name: '英语', icon: '🔤' },
   { id: 4, name: '科学', icon: '🔬' },
-  { id: 5, name: '常识', icon: '🌍' },
+  { id: 5, name: '思维训练', icon: '🧠' },
 ];
 const TYPE_NAMES = {
   single_choice: '单选',
@@ -76,6 +76,7 @@ Page({
       const user = await auth.ensureLogin();
       if (!user) return;
       getApp().setUser(user);
+      await this.loadSubjects();
       const isChild = user.role !== 'parent';
       const grade = user.grade_level || 1;
       this.setData({
@@ -87,6 +88,22 @@ Page({
       if (!isChild) this.loadList();
     } catch (e) {
       ui.errMsg(e, '登录失败，请检查网络');
+    }
+  },
+
+  /** 从 /api/subjects 刷新科目标记（失败时沿用本地兜底名，与库内短名一致） */
+  async loadSubjects() {
+    try {
+      const res = await api.get('/subjects');
+      const list = (res && res.subjects) || [];
+      if (!list.length) return;
+      const iconById = {};
+      SUBJECTS.forEach((s) => { iconById[s.id] = s.icon; });
+      this.setData({
+        subjects: list.map((s) => ({ id: s.id, name: s.name, icon: iconById[s.id] || '📘' })),
+      });
+    } catch (e) {
+      // 接口失败不阻塞页面
     }
   },
 
@@ -329,7 +346,7 @@ Page({
       const list = (res.questions || []).map((q) => ({
         ...q,
         typeText: TYPE_NAMES[q.type] || q.type,
-        subject: (SUBJECTS.find((s) => s.id === q.subject_id) || {}).name || '-',
+        subject: ((this.data.subjects || SUBJECTS).find((s) => s.id === q.subject_id) || {}).name || '-',
         answerText: this.answerToText(q),
       }));
       this.setData({ list, listLoading: false });

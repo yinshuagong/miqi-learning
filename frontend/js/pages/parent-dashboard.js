@@ -29,12 +29,36 @@
   /** 当前孩子的每日学习时长上限（分钟），来自 GET /reports/settings；未设置为 null */
   let studyTimeLimit = null;
 
-  /** 科目中文名 + 颜色 */
+  /** 科目中文名 + 颜色（按 subjects.id 索引；名称初始化时以 GET /api/subjects 为准） */
   const SUBJECT_MAP = {
-    chinese: { name: '语文', color: 'var(--color-accent-red)' },
-    math:    { name: '数学', color: 'var(--color-primary-blue)' },
-    english: { name: '英语', color: 'var(--color-purple)' },
+    1: { name: '数学', color: 'var(--color-primary-blue)' },
+    2: { name: '语文', color: 'var(--color-accent-red)' },
+    3: { name: '英语', color: 'var(--color-purple)' },
+    4: { name: '科学', color: 'var(--color-primary-green)' },
+    5: { name: '思维训练', color: 'var(--color-accent-orange)' },
   };
+
+  /** 旧接口按科目代码返回时的兼容键（math/chinese/...） */
+  const SUBJECT_CODE_TO_ID = { math: 1, chinese: 2, english: 3, science: 4, thinking: 5 };
+
+  /** 取科目展示信息：key 可以是数字 id、字符串 id 或旧代码 */
+  function subjectInfo(key) {
+    const id = SUBJECT_CODE_TO_ID[key] || Number(key);
+    return SUBJECT_MAP[id] || { name: String(key || '未分类'), color: '#78909C' };
+  }
+
+  /** 用服务端科目表刷新名称（失败时沿用本地兜底，已与库内短名一致） */
+  function refreshSubjects() {
+    if (!window.subjectCatalog) return;
+    subjectCatalog.load().then((list) => {
+      list.forEach((s) => {
+        if (SUBJECT_MAP[s.id]) SUBJECT_MAP[s.id].name = s.name;
+        else SUBJECT_MAP[s.id] = { name: s.name, color: '#78909C' };
+      });
+      // 图表可能比接口先渲染完：拿到名称后重画一次
+      if (weeklyReport || dailyReport) renderSubjectChart();
+    }).catch(() => {});
+  }
 
   // ---------- DOM ----------
   const $ = (sel) => document.querySelector(sel);
@@ -57,6 +81,7 @@
     }
     renderNav();
     bindEvents();
+    refreshSubjects();
     loadChildren();
     loadPending();
   }
@@ -639,7 +664,8 @@
 
     let entries = Object.entries(subjectsObj);
     if (!entries.length && statsArr.length) {
-      entries = statsArr.map((s) => [String(s.subject_name || s.subject_id || ''), s.wrong_count || 0]);
+      // 报告接口返回 [{ subject_id, subject_name, wrong_count }]：用 id 作 key 才能命中颜色与接口名
+      entries = statsArr.map((s) => [String(s.subject_id ?? s.subject_name ?? ''), s.wrong_count || 0]);
     }
     if (!entries.length) {
       showEmpty(container, '暂无错题数据');
@@ -649,7 +675,7 @@
     const maxVal = Math.max(...entries.map(([, v]) => v), 1);
 
     container.innerHTML = entries.map(([key, val]) => {
-      const info = SUBJECT_MAP[key] || { name: key, color: '#78909C' };
+      const info = subjectInfo(key);
       const pct = (val / maxVal) * 100;
       return `
         <div class="subject-bar-row">
@@ -884,7 +910,7 @@
       rows.push(['']);
       rows.push(['科目错题统计', '数量']);
       Object.entries(subjects).forEach(([k, v]) => {
-        rows.push([SUBJECT_MAP[k] ? SUBJECT_MAP[k].name : k, v]);
+        rows.push([subjectInfo(k).name, v]);
       });
     }
 

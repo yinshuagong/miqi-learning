@@ -47,8 +47,8 @@
     },
     {
       id: 5,
-      name: '常识',
-      desc: '生活百科',
+      name: '思维训练',
+      desc: '思维与逻辑',
       color: 'purple',
       icon: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#B39DDB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>',
     },
@@ -945,6 +945,15 @@
 
     // 渲染科目选择
     renderSubjects();
+
+    // 科目中文名以服务端 subjects 表为准（失败时沿用上面与库一致的本地兜底名）
+    if (window.subjectCatalog) {
+      subjectCatalog.load().then((list) => {
+        const idMap = subjectCatalog.toIdMap(list);
+        SUBJECTS.forEach((s) => { if (idMap[s.id]) s.name = idMap[s.id].name; });
+        renderSubjects();
+      }).catch(() => {});
+    }
 
     // 今日练习 hero（仅儿童端；失败静默）
     loadTodayReport();

@@ -8,7 +8,7 @@ const SUBJECTS = [
   { id: 2, name: '语文', icon: '📖' },
   { id: 3, name: '英语', icon: '🔤' },
   { id: 4, name: '科学', icon: '🔬' },
-  { id: 5, name: '常识', icon: '🌍' },
+  { id: 5, name: '思维训练', icon: '🧠' },
 ];
 const TYPE_NAMES = {
   single_choice: '单选',
@@ -55,6 +55,7 @@ Page({
     }
     if (!user) return;
     getApp().setUser(user);
+    await this.loadSubjects();
     const isChild = user.role !== 'parent';
     this.setData({ isChild, ready: true });
     if (isChild) {
@@ -65,6 +66,22 @@ Page({
       const children = res.children || [];
       this.setData({ children, addChildId: children.length ? children[0].id : 0 });
       this.loadList();
+    }
+  },
+
+  /** 从 /api/subjects 刷新科目标记（失败时沿用本地兜底名，与库内短名一致） */
+  async loadSubjects() {
+    try {
+      const res = await api.get('/subjects');
+      const list = (res && res.subjects) || [];
+      if (!list.length) return;
+      const iconById = {};
+      SUBJECTS.forEach((s) => { iconById[s.id] = s.icon; });
+      this.setData({
+        subjects: list.map((s) => ({ id: s.id, name: s.name, icon: iconById[s.id] || '📘' })),
+      });
+    } catch (e) {
+      // 接口失败不阻塞页面
     }
   },
 
@@ -88,7 +105,7 @@ Page({
       ...w,
       typeText: TYPE_NAMES[w.question_type] || w.question_type,
       subjectName: w.subject_name || '其他',
-      subjectIcon: (SUBJECTS.find((s) => s.id === w.subject_id) || {}).icon || '📘',
+      subjectIcon: ((this.data.subjects || SUBJECTS).find((s) => s.id === w.subject_id) || {}).icon || '📘',
       questionText: (w.question_content && w.question_content.question) || '(题目内容缺失)',
       options: w.question_type === 'single_choice'
         ? ((w.question_content.options || w.question_content.choices || []).map((o, i) => ({

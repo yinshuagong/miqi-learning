@@ -18,7 +18,7 @@
   // ---------- 全局状态 ----------
   /** 当前筛选条件 */
   let filters = {
-    subject_id: '',     // 科目：'' | 'chinese' | 'math' | 'english'
+    subject_id: '',     // 科目：'' 或 subjects.id（数字字符串）
     is_mastered: '',    // 掌握状态：'' | 'mastered' | 'unmastered'
     due_only: false,    // 仅看到期
     child_id: '',       // 孩子：'' = 全部
@@ -27,12 +27,52 @@
   /** 缓存错题列表 */
   let wrongQuestions = [];
 
-  /** 科目中文名映射 */
-  const SUBJECT_NAMES = {
-    chinese: '语文',
-    math: '数学',
-    english: '英语',
+  /** 科目中文名（id → 名称）；初始化时以 GET /api/subjects 为准刷新 */
+  let SUBJECT_NAMES = {
+    1: '数学',
+    2: '语文',
+    3: '英语',
+    4: '科学',
+    5: '思维训练',
   };
+
+  /** 科目 id → 状态标签配色类名（CSS 里只有 chinese/math/english 三种专属配色，其余走默认） */
+  const SUBJECT_CODES = { 1: 'math', 2: 'chinese', 3: 'english', 4: 'science', 5: 'thinking' };
+
+  /** 当前科目列表 [{ id, name }]，供筛选 chips 与新增弹窗下拉使用 */
+  let subjectList = Object.keys(SUBJECT_NAMES).map((id) => ({ id: Number(id), name: SUBJECT_NAMES[id] }));
+
+  /** 新增错题弹窗的科目 <option>（value 为 subjects.id，后端要数字） */
+  function subjectOptionsHtml() {
+    return subjectList.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+  }
+
+  /** 按当前科目列表重画筛选 chips（筛选值用数字 id） */
+  function renderSubjectChips() {
+    const host = document.getElementById('subjectChips');
+    if (!host) return;
+    const active = (filters.subject_id === null || filters.subject_id === undefined) ? '' : String(filters.subject_id);
+    const chip = (value, label) => {
+      const isActive = String(value) === active;
+      return `<button type="button" class="chip${isActive ? ' active' : ''}" data-subject="${value}" aria-pressed="${isActive}">${escapeHtml(label)}</button>`;
+    };
+    host.innerHTML = chip('', '全部') + subjectList.map((s) => chip(s.id, s.name)).join('');
+  }
+
+  /** 从 /api/subjects 刷新科目名（失败时沿用与库一致的兜底短名） */
+  async function loadSubjects() {
+    if (!window.subjectCatalog) return;
+    try {
+      const list = await subjectCatalog.load();
+      if (!list.length) return;
+      subjectList = list.map((s) => ({ id: s.id, name: s.name }));
+      list.forEach((s) => { SUBJECT_NAMES[s.id] = s.name; });
+      renderSubjectChips();
+      if (wrongQuestions.length) renderList();
+    } catch (e) {
+      // 兜底名可用，无需处理
+    }
+  }
 
   // ---------- DOM 元素 ----------
   const $ = (sel) => document.querySelector(sel);
@@ -64,6 +104,7 @@
     }
 
     bindEvents();
+    loadSubjects();
     loadList();
   }
 
@@ -244,8 +285,11 @@
 
   // 渲染单张错题卡片
   function renderCard(item) {
-    const subject = item.subject || item.subject_id || '';
-    const subjectName = SUBJECT_NAMES[subject] || subject || '未分类';
+    const subjectKey = (item.subject_id !== undefined && item.subject_id !== null && item.subject_id !== '')
+      ? item.subject_id
+      : item.subject;
+    const subjectName = item.subject_name || SUBJECT_NAMES[subjectKey] || (typeof subjectKey === 'string' ? subjectKey : '') || '未分类';
+    const subjectClass = SUBJECT_CODES[subjectKey] || (typeof subjectKey === 'string' ? subjectKey : '');
     const knowledge = item.knowledge_point || item.knowledge || item.topic || '';
     const rawQuestion = item.question || item.content || item.question_content || '';
     const question = escapeHtml(
@@ -285,7 +329,7 @@
       <article class="wq-card ${isDue && !isMastered ? 'is-due' : ''} ${isMastered ? 'is-mastered' : ''}" data-id="${item.id}">
         <div class="wq-card-header">
           <div class="wq-card-tags">
-            <span class="tag-subject ${subject}">${escapeHtml(subjectName)}</span>
+            <span class="tag-subject ${escapeHtml(subjectClass)}">${escapeHtml(subjectName)}</span>
             ${knowledge ? `<span class="tag-knowledge">${escapeHtml(knowledge)}</span>` : ''}
           </div>
           <div class="wq-status-tags">${statusTags}</div>
@@ -533,9 +577,7 @@
           <div class="input-group">
             <label class="input-label">科目</label>
             <select class="input-field" id="addSubject">
-              <option value="chinese">语文</option>
-              <option value="math">数学</option>
-              <option value="english">英语</option>
+              ${subjectOptionsHtml()}
             </select>
           </div>
           <div class="input-group">
@@ -613,13 +655,20 @@
       return;
     }
 
+    const subjectValue = parseInt(document.getElementById('addSubject').value, 10);
+    const answerText = document.getElementById('addAnswer').value.trim();
+    const knowledge = document.getElementById('addKnowledge').value.trim();
+    // 字段对齐后端 POST /api/wrong-questions：
+    //   { child_id, subject_id, content: { question }, answer: [正确答案], explanation? }
+    // 原先发的是 question/subject/correct_answer/knowledge_point，后端一个都读不到（接口报 400）。
+    // 「知识点」后端暂无对应字段，先存入 explanation 保留用户输入。
     const body = {
-      child_id: childId,
-      question: question,
-      subject: document.getElementById('addSubject').value,
-      correct_answer: document.getElementById('addAnswer').value.trim(),
-      knowledge_point: document.getElementById('addKnowledge').value.trim(),
+      child_id: Number(childId),
+      subject_id: Number.isNaN(subjectValue) ? null : subjectValue,
+      content: { question },
+      answer: [answerText || '待补充'],
     };
+    if (knowledge) body.explanation = knowledge;
 
     try {
       showLoading('添加中...');

@@ -20,8 +20,36 @@
     speaking: '口语题',
   };
 
-  /** 科目名（id → 名称） */
-  const SUBJECT_NAMES = { 1: '数学', 2: '语文', 3: '英语', 4: '科学', 5: '常识' };
+  /** 科目名（id → 名称）；页面初始化时以 GET /api/subjects 为准刷新 */
+  const SUBJECT_NAMES = { 1: '数学', 2: '语文', 3: '英语', 4: '科学', 5: '思维训练' };
+
+  /** 当前科目列表（[{ id, name }]），供筛选下拉与添加弹窗使用 */
+  let subjectList = Object.keys(SUBJECT_NAMES).map((id) => ({ id: Number(id), name: SUBJECT_NAMES[id] }));
+
+  /** 生成科目 <option>（value 为 subjects.id） */
+  function subjectOptionsHtml() {
+    return subjectList.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+  }
+
+  /** 从 /api/subjects 刷新科目名与下拉选项（失败时保留上面的兜底短名） */
+  async function refreshSubjects() {
+    if (!window.subjectCatalog) return;
+    try {
+      const list = await subjectCatalog.load();
+      if (!list.length) return;
+      subjectList = list.map((s) => ({ id: s.id, name: s.name }));
+      list.forEach((s) => { SUBJECT_NAMES[s.id] = s.name; });
+      const filterSel = $('#filterSubject');
+      if (filterSel) {
+        const current = filterSel.value;
+        filterSel.innerHTML = '<option value="">全部科目</option>' + subjectOptionsHtml();
+        if (current) filterSel.value = current;
+      }
+      if (questions.length) renderQuestions();
+    } catch (e) {
+      // 兜底名已与库内一致，无需处理
+    }
+  }
 
   /** 当前题目列表 */
   let questions = [];
@@ -38,6 +66,7 @@
     }
     renderNav({ container: '#nav-container' });
     bindEvents();
+    refreshSubjects();
     loadTopics();
     loadQuestions();
   }
@@ -188,7 +217,7 @@
       <div class="qm-modal-scroll">
         <div class="qm-modal-grid">
           <div class="qm-modal-field"><label for="qSubject">科目</label><select class="input-field" id="qSubject">
-            <option value="1">数学</option><option value="2">语文</option><option value="3">英语</option><option value="4">科学</option><option value="5">常识</option>
+            ${subjectOptionsHtml()}
           </select></div>
           <div class="qm-modal-field"><label for="qGrade">年级</label><select class="input-field" id="qGrade">
             <option value="1">一年级</option><option value="2" selected>二年级</option><option value="3">三年级</option><option value="4">四年级</option><option value="5">五年级</option><option value="6">六年级</option>
@@ -242,7 +271,7 @@
 数学,2,basic,single_choice,"3+5=?",7,8,9,10,B,"凑十法"
 语文,1,basic,true_false,"春天会下雪",错误,"常识题"
 数学,2,challenge,fill_blank,"12-7=___",,,,,"5","退位减法"</code>
-          <p>科目：数学/语文/英语/科学/常识 · 年级：1-6 · 难度：basic/挑战<br>题型：single_choice（单选）/true_false（判断）/fill_blank（填空）<br>单选答案填 A/B/C/D；判断填正确/错误；填空填答案文本。不填的选项列留空。</p>
+          <p>科目：数学/语文/英语/科学/思维训练 · 年级：1-6 · 难度：basic/挑战<br>题型：single_choice（单选）/true_false（判断）/fill_blank（填空）<br>单选答案填 A/B/C/D；判断填正确/错误；填空填答案文本。不填的选项列留空。</p>
         </div>
         <label class="qm-modal-field" for="csvText">CSV 内容<textarea class="input-field qm-csv-text" id="csvText" rows="10" placeholder="粘贴 CSV 内容..."></textarea></label>
         <div id="csvPreview" class="qm-csv-preview" role="status" aria-live="polite"></div>
@@ -305,7 +334,12 @@
    * 行格式: 科目,年级,难度,题型,题干,选项A,选项B,选项C,选项D,答案,解析
    */
   function rowsToQuestions(rows) {
-    const SUBJECT_MAP = { 数学: 1, 语文: 2, 英语: 3, 科学: 4, 常识: 5 };
+    // 兼容旧称：常识 → 思维训练（id 5）；库内旧全名同样接受
+    const SUBJECT_MAP = {
+      数学: 1, 语文: 2, 英语: 3, 科学: 4, 思维训练: 5,
+      常识: 5, 科学启蒙: 4, 综合思维训练: 5,
+      小学数学: 1, 小学语文: 2, 小学英语: 3,
+    };
     const TYPE_MAP = { single_choice: 'single_choice', 单选: 'single_choice', 单选题: 'single_choice', true_false: 'true_false', 判断: 'true_false', 判断题: 'true_false', fill_blank: 'fill_blank', 填空: 'fill_blank', 填空题: 'fill_blank' };
     const questions = [];
     rows.forEach((row) => {
