@@ -79,7 +79,7 @@ const getParentChildren = async (parentId) => {
 /**
  * 聚合某儿童某一天的学习数据
  * 从 question_attempts / task_completions / habit_checkins 三张明细表实时统计
- * 不依赖 learning_reports 物化表（保证数据始终最新）
+ * 实时聚合：不依赖任何物化表（早年计划的 learning_reports 已随迁移 026 删除），保证数据始终最新
  *
  * @param {number} childId - 儿童 ID
  * @param {string} date    - YYYY-MM-DD 日期

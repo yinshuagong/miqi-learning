@@ -10,8 +10,9 @@
 --   5. 习惯打卡        (habits, habit_checkins)
 --   6. 宠物系统        (pets, pet_items, pet_purchases)
 --   7. 徽章系统        (badges, user_badges)
---   8. 学习报告        (learning_reports)
---   9. 系统设置        (system_settings)
+--
+-- 注：早期清单里的 learning_reports / system_settings 两张表零引用且从未写入，
+--     已在迁移 026_drop_dead_tables.sql 中删除。
 --
 -- 所有表均包含 created_at / updated_at 时间戳字段。
 -- 表名与字段名统一使用 snake_case 命名规范。
@@ -319,39 +320,6 @@ CREATE TABLE user_badges (
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW(),
     UNIQUE(child_id, badge_id)
-);
-
--- ----------------------------------------------------------------------------
--- 17. learning_reports - 学习报告
---     UNIQUE(child_id, report_date) 每天每儿童一份报告
--- ----------------------------------------------------------------------------
-CREATE TABLE learning_reports (
-    id                 SERIAL PRIMARY KEY,
-    child_id           INT REFERENCES users(id) ON DELETE CASCADE,
-    report_date        DATE NOT NULL,
-    study_minutes      INT DEFAULT 0,
-    questions_answered INT DEFAULT 0,
-    correct_count      INT DEFAULT 0,
-    points_earned      INT DEFAULT 0,
-    tasks_completed    INT DEFAULT 0,
-    habits_checked     INT DEFAULT 0,
-    created_at         TIMESTAMP DEFAULT NOW(),
-    updated_at         TIMESTAMP DEFAULT NOW(),
-    UNIQUE(child_id, report_date)
-);
-
--- ----------------------------------------------------------------------------
--- 18. system_settings - 系统设置
---     UNIQUE(parent_id, setting_key) 每个家长每个设置键唯一
--- ----------------------------------------------------------------------------
-CREATE TABLE system_settings (
-    id            SERIAL PRIMARY KEY,
-    parent_id     INT REFERENCES users(id) ON DELETE CASCADE,
-    setting_key   VARCHAR(100) NOT NULL,
-    setting_value TEXT,
-    created_at    TIMESTAMP DEFAULT NOW(),
-    updated_at    TIMESTAMP DEFAULT NOW(),
-    UNIQUE(parent_id, setting_key)
 );
 
 -- ============================================================================
