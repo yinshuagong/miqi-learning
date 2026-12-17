@@ -511,7 +511,7 @@
           <label style="font-size:13px;color:#666;">图标（点选或自定义）</label>
           <div id="habitIconPresets" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
             ${PRESET_ICONS.map((ic) => `
-              <button type="button" data-icon="${ic}" onclick="window.__pickHabitIcon('${ic}')"
+              <button type="button" data-icon="${ic}"
                 style="width:38px;height:38px;font-size:20px;border:2px solid #E0E0E0;border-radius:8px;background:#fff;cursor:pointer;${habit?.icon === ic ? 'border-color:#5DC7F5;background:#EAF6FE;' : ''}">${ic}</button>`).join('')}
           </div>
           <input type="text" class="input-field" id="habitIcon" value="${esc(habit?.icon || '⭐')}" maxlength="50" placeholder="⭐ 也可以自己输入">
@@ -538,6 +538,15 @@
       confirmText: isEdit ? '保存' : '添加',
       onConfirm: () => submitHabitForm(habit),
     });
+
+    // 图标点选走事件委托（原为内联 onclick，CSP 收紧后不再执行）
+    const iconPresets = document.getElementById('habitIconPresets');
+    if (iconPresets) {
+      iconPresets.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-icon]');
+        if (btn) window.__pickHabitIcon(btn.dataset.icon);
+      });
+    }
   }
 
   /**
@@ -1024,12 +1033,12 @@
    <div style="font-size:12px;color:#999;">${esc(b.description || '')} · ${esc(b.requirement_type)}≥${b.requirement_value} · +${b.points_reward}分</div>
  </div>
   ${b.custom
-    ? `<button class="btn-mini-primary" onclick="window.__editBadge(${b.id})">编辑</button>
-  <button class="btn-mini-danger" onclick="window.__delBadge(${b.id})">删除</button>`
+    ? `<button type="button" class="btn-mini-primary" data-badge-edit="${b.id}">编辑</button>
+  <button type="button" class="btn-mini-danger" data-badge-del="${b.id}">删除</button>`
     : '<span style="font-size:11px;color:#999;white-space:nowrap;">系统徽章</span>'}
   </div>`).join('');
       const formHtml = `
-        <div style="display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow-y:auto;padding-right:4px;">
+        <div id="badgeManageRoot" style="display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow-y:auto;padding-right:4px;">
           <div style="background:#f7f9fc;border-radius:8px;padding:10px;font-size:12px;color:#666;">
             系统徽章自动解锁；您创建的<b>自定义徽章</b>只对您的孩子生效，孩子打卡/做任务达到条件后自动解锁。
           </div>
@@ -1044,6 +1053,20 @@
         showCancel: false,
       });
       document.getElementById('badgeAddBtn')?.addEventListener('click', () => showBadgeEditModal(null));
+
+      // 编辑/删除按钮改用事件委托（原为内联 onclick，CSP 收紧后不再执行）
+      const manageRoot = document.getElementById('badgeManageRoot');
+      if (manageRoot) {
+        manageRoot.addEventListener('click', (e) => {
+          const editBtn = e.target.closest('[data-badge-edit]');
+          if (editBtn) {
+            window.__editBadge(Number(editBtn.dataset.badgeEdit));
+            return;
+          }
+          const delBtn = e.target.closest('[data-badge-del]');
+          if (delBtn) window.__delBadge(Number(delBtn.dataset.badgeDel));
+        });
+      }
     } catch (e) {
       showToast('徽章加载失败: ' + (e.message || ''), 'error');
     }
@@ -1061,7 +1084,7 @@
           <label style="font-size:12px;color:#666;">图标（点选或自定义）</label>
           <div id="bdgIconPresets" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;">
             ${BADGE_PRESET_ICONS.map((ic) => `
-              <button type="button" data-bicon="${ic}" onclick="window.__pickBadgeIcon('${ic}')"
+              <button type="button" data-bicon="${ic}"
                 style="width:34px;height:34px;font-size:18px;border:2px solid #E0E0E0;border-radius:8px;background:#fff;cursor:pointer;${badge?.icon === ic ? 'border-color:#5DC7F5;background:#EAF6FE;' : ''}">${ic}</button>`).join('')}
           </div>
           <input type="text" class="input-field" id="bdgIcon" value="${esc(badge?.icon || '')}" placeholder="也可以自己输入，如：🌟" maxlength="10">
@@ -1111,9 +1134,18 @@
         }
       },
     });
+
+    // 徽章图标点选走事件委托（原为内联 onclick，CSP 收紧后不再执行）
+    const badgeIcons = document.getElementById('bdgIconPresets');
+    if (badgeIcons) {
+      badgeIcons.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-bicon]');
+        if (btn) window.__pickBadgeIcon(btn.dataset.bicon);
+      });
+    }
   }
 
-  // 全局编辑/删除入口（弹窗内联 onclick 使用）
+  // 弹窗内事件委托回调（原由内联 onclick 调用，现由上方委托触发）
   window.__editBadge = (id) => {
     api.get('/badges', {}).then((res) => {
       const data = res?.data || res || {};

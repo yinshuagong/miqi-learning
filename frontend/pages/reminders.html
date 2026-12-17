@@ -159,10 +159,6 @@
   <script src="../js/utils/ui.js?v=bb5f0352e2"></script>
   <script src="../js/components/nav.js?v=c93a3cf3ce"></script>
   <script src="../js/pages/reminders.js?v=dbd71e0755"></script>
-  <script>
-    if ('serviceWorker' in navigator && location.protocol === 'https:') {
-      window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
-    }
-  </script>
+  <script src="../js/utils/pwa.js?v=2fd271bfad"></script>
 </body>
 </html>

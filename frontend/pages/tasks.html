@@ -144,13 +144,6 @@
   <script src="../js/components/sortable-list.js?v=05f73d0182"></script>
   <!-- 页面逻辑 -->
   <script src="../js/pages/tasks.js?v=a83aede18c"></script>
-  <script>
-    // PWA Service Worker（HTTPS 下生效；HTTP 访问自动跳过，不影响使用）
-    if ('serviceWorker' in navigator && location.protocol === 'https:') {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
-      });
-    }
-  </script>
+  <script src="../js/utils/pwa.js?v=2fd271bfad"></script>
 </body>
 </html>

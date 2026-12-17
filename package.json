@@ -1,11 +1,12 @@
 {
   "scripts": {
     "test:ui": "node test/e2e/ui-responsive-a11y.mjs",
+    "test:csp": "node test/e2e/csp-smoke.mjs",
     "test:unit": "node --test \"test/*.test.mjs\"",
-    "test:backend": "node backend/test/reviewNotification.test.mjs && node backend/test/featureGaps.test.mjs && node backend/test/authSecurity.test.mjs && node backend/test/subjects.test.mjs && node backend/test/rewardRefundLedger.test.mjs",
+    "test:backend": "node backend/test/reviewNotification.test.mjs && node backend/test/featureGaps.test.mjs && node backend/test/authSecurity.test.mjs && node backend/test/subjects.test.mjs && node backend/test/rewardRefundLedger.test.mjs && node backend/test/csp.test.mjs",
     "lint": "eslint frontend/js frontend/sw.js",
     "bump:assets": "node scripts/bump-asset-version.mjs",
-    "check": "npm run lint && npm run test:unit && npm run test:backend && npm run test:ui"
+    "check": "npm run lint && npm run test:unit && npm run test:backend && npm run test:ui && npm run test:csp"
   },
   "dependencies": {
     "playwright-core": "^1.62.1"

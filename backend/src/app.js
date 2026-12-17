@@ -40,14 +40,18 @@ const app = express();
 // ============ 全局中间件 ============
 
 // helmet：设置安全相关的 HTTP 头，防止常见 Web 漏洞
-// 注意：前端页面使用内联 <script>，需放行 CSP 的 script-src，否则登录等交互全部失效
+// CSP 收紧（2026-12-18，审查 P1 #6）：
+//   - 内联 <script> 已抽成文件（js/pages/login.js、js/utils/pwa.js），
+//     HTML 上的 onclick/onsubmit 已改为 addEventListener / 事件委托，
+//     所以 script-src 与 script-src-attr 都不再放行 'unsafe-inline'；
+//   - style-src 沿用 helmet 默认（含 'unsafe-inline'）：页面仍有内联 <style> 与 style="" 属性；
+//   - 回归保护：test/e2e/csp-smoke.mjs 会用真实 CSP 头加载页面并点击交互。
 app.use(
   helmet({
     contentSecurityPolicy: {
       directives: {
-        scriptSrc: ["'self'", "'unsafe-inline'"],
-        // 页面大量使用内联事件处理器 onclick/onsubmit，需放行 script-src-attr
-        scriptSrcAttr: ["'unsafe-inline'"],
+        scriptSrc: ["'self'"],
+        scriptSrcAttr: ["'none'"],
         // 关键：必须禁用 upgrade-insecure-requests！
         // 它会强制浏览器把所有 http:// 请求升级为 https://，
         // 局域网 IP（如 http://192.168.0.109:3000）访问时全部请求会 SSL 失败导致登录卡死
