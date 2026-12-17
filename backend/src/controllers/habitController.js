@@ -4,6 +4,7 @@
 
 import { pool } from '../config/database.js';
 import { awardPoints } from '../services/pointService.js';
+import { unlockBadges } from '../services/badgeService.js';
 import { logAudit } from '../services/auditService.js';
 import { notifyParents, runNotificationHook } from '../services/notificationService.js';
 import { cancelSourceReminders, createReviewReminder, runReminderHook } from '../services/reminderService.js';
@@ -86,41 +87,14 @@ const calculateStreak = async (conn, childId, habitId) => {
   return streak;
 };
 
+/**
+ * 习惯连续打卡徽章解锁（habit_streak）
+ * 具体解锁与发积分逻辑在 badgeService.unlockBadges，这里只负责算出该习惯的连续天数
+ */
 export const unlockHabitBadges = async (conn, childId, habitId, currentStreak = null) => {
   const streak = currentStreak ?? await calculateStreak(conn, childId, habitId);
-  const badgeResult = await conn.query(
-    `SELECT * FROM badges
-     WHERE requirement_type = 'habit_streak' AND requirement_value <= $1
-       AND (parent_id IS NULL
-            OR parent_id IN (SELECT parent_id FROM parent_children WHERE child_id = $2))
-     ORDER BY requirement_value, id`,
-    [streak, childId]
-  );
-
-  const newBadges = [];
-  let pointsEarned = 0;
-  let total = null;
-  for (const badge of badgeResult.rows) {
-    const inserted = await conn.query(
-      `INSERT INTO user_badges (child_id, badge_id)
-       VALUES ($1, $2)
-       ON CONFLICT (child_id, badge_id) DO NOTHING
-       RETURNING id`,
-      [childId, badge.id]
-    );
-    if (inserted.rows.length === 0) continue;
-
-    total = await awardPoints(childId, badge.points_reward, `解锁徽章: ${badge.name}`, conn, 'badge');
-    pointsEarned += badge.points_reward;
-    newBadges.push({
-      id: badge.id,
-      name: badge.name,
-      description: badge.description,
-      icon: badge.icon,
-      points_reward: badge.points_reward,
-    });
-  }
-  return { new_badges: newBadges, points_earned: pointsEarned, streak, total };
+  const result = await unlockBadges(conn, childId, [{ type: 'habit_streak', value: streak }]);
+  return { ...result, streak };
 };
 
 /**

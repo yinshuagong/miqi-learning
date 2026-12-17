@@ -15,6 +15,7 @@ import {
   runReminderHook,
 } from '../services/reminderService.js';
 import { unlockHabitBadges } from './habitController.js';
+import { unlockBadges } from '../services/badgeService.js';
 import { addExpByChildId, HABIT_CHECKIN_PET_EXP } from '../services/petService.js';
 import { AppError, NotFoundError, ForbiddenError, ValidationError } from '../middleware/errorHandler.js';
 
@@ -121,7 +122,11 @@ const approveTask = async (client, recordId, reviewerId) => {
     kind: 'review',
     sourceId: recordId,
   }));
-  const total = await awardPoints(r.child_id, r.points, `任务完成审核通过: ${r.title}`, client, 'task');
+  let total = await awardPoints(r.child_id, r.points, `任务完成审核通过: ${r.title}`, client, 'task');
+  // 累计完成任务达标解锁「完成任务」类徽章（与审核、积分同一事务）
+  const badges = await unlockBadges(client, r.child_id, [{ type: 'tasks_completed' }]);
+  total = badges.total ?? total;
+  const pointsEarned = r.points + badges.points_earned;
   await runReminderHook(client, () => createReviewResultReminder(client, {
     childId: r.child_id,
     kind: 'task',
@@ -129,16 +134,18 @@ const approveTask = async (client, recordId, reviewerId) => {
     childName: r.child_name || '孩子',
     sourceName: r.title,
     reviewStatus: 'approved',
-    pointsEarned: r.points,
+    pointsEarned,
     pointsBalance: total,
   }));
   // 通知孩子：审核通过是孩子唯一能感知到的正反馈，不通知就只能靠手动刷新页面
+  const badgeNames = (badges.new_badges || []).map((b) => b.name);
+  const badgeText = badgeNames.length > 0 ? `，解锁徽章「${badgeNames.join('」「')}」` : '';
   await runNotificationHook(client, () => notifyChildOnly(
     r.child_id, 'review',
-    `家长通过了你的「${r.title}」任务，+${r.points} 积分`,
+    `家长通过了你的「${r.title}」任务，+${pointsEarned} 积分${badgeText}`,
     recordId, client
   ));
-  return { points: r.points, total };
+  return { points: r.points, total, points_earned: badges.points_earned, new_badges: badges.new_badges };
 };
 
 const approveHabit = async (client, recordId, reviewerId) => {
@@ -169,12 +176,19 @@ const approveHabit = async (client, recordId, reviewerId) => {
     sourceId: recordId,
   }));
   let total = await awardPoints(r.child_id, r.points, `习惯打卡审核通过: ${r.name}`, client, 'habit');
-  const badges = await unlockHabitBadges(client, r.child_id, r.habit_id);
-  total = badges.total ?? total;
-  const pointsEarned = r.points + badges.points_earned;
+  const habitBadges = await unlockHabitBadges(client, r.child_id, r.habit_id);
   // 打卡成功也养宠物：同一事务内加经验，失败则与积分一起回滚
   const pet = await addExpByChildId(r.child_id, petExpEarned, client);
   const petExpGained = pet ? Math.max(0, pet.gained) : 0;
+  // 宠物升级达标解锁「宠物等级」类徽章
+  const petBadges = await unlockBadges(client, r.child_id, [{ type: 'pet_level' }]);
+  const badges = {
+    new_badges: [...habitBadges.new_badges, ...petBadges.new_badges],
+    points_earned: habitBadges.points_earned + petBadges.points_earned,
+    streak: habitBadges.streak,
+  };
+  total = petBadges.total ?? habitBadges.total ?? total;
+  const pointsEarned = r.points + badges.points_earned;
   await runReminderHook(client, () => createReviewResultReminder(client, {
     childId: r.child_id,
     kind: 'habit',

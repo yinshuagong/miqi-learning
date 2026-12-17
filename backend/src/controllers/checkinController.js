@@ -3,6 +3,7 @@
 
 import { pool } from '../config/database.js';
 import { awardPoints } from '../services/pointService.js';
+import { unlockBadges } from '../services/badgeService.js';
 import { addExpByChildId } from '../services/petService.js';
 import { formatBusinessDate } from '../utils/businessDate.js';
 import { ValidationError } from '../middleware/errorHandler.js';
@@ -121,7 +122,7 @@ export const doCheckin = async (req, res, next) => {
       [childId, today, cycleDay, points, DAILY_CHECKIN_PET_EXP]
     );
 
-    const totalPoints = await awardPoints(
+    let totalPoints = await awardPoints(
       childId,
       points,
       `每日签到（连续 ${streak} 天，第 ${cycleDay}/7 天）`,
@@ -131,16 +132,25 @@ export const doCheckin = async (req, res, next) => {
 
     const pet = await addExpByChildId(childId, DAILY_CHECKIN_PET_EXP, client);
 
+    // 签到同时给宠物加经验，升级达标可解锁「宠物等级」类徽章
+    const badges = await unlockBadges(client, childId, [{ type: 'pet_level' }]);
+    if (badges.total !== null) totalPoints = badges.total;
+    const badgeNames = (badges.new_badges || []).map((b) => b.name);
+    const badgeText = badgeNames.length > 0 ? `，解锁徽章「${badgeNames.join('」「')}」` : '';
+    const pointsEarned = points + badges.points_earned;
+
     await client.query('COMMIT');
 
     return res.json({
       success: true,
       data: {
-        message: `签到成功，连续 ${streak} 天，获得 ${points} 积分`,
+        message: `签到成功，连续 ${streak} 天，获得 ${pointsEarned} 积分${badgeText}`,
         date: today,
         streak,
         cycle_day: cycleDay,
-        points_earned: points,
+        points_earned: pointsEarned,
+        badge_points_earned: badges.points_earned,
+        new_badges: badges.new_badges,
         total_points: totalPoints,
         pet_exp_earned: pet?.gained ?? 0,
         pet_level: pet?.level ?? null,

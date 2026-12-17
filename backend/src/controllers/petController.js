@@ -4,6 +4,7 @@
 
 import { pool } from '../config/database.js';
 import { deductPoints, getPoints } from '../services/pointService.js';
+import { unlockBadges } from '../services/badgeService.js';
 import {
   getPetWithDecay,
   getMaxInteractions,
@@ -273,6 +274,9 @@ export const interactPet = async (req, res, next) => {
       [newMood, newExp, newLevel, newInteractions, pet.id]
     );
 
+    // 互动加经验，升级达标可解锁「宠物等级」类徽章
+    const badges = await unlockBadges(client, childId, [{ type: 'pet_level' }]);
+
     await client.query('COMMIT');
 
     console.debug(
@@ -286,6 +290,8 @@ export const interactPet = async (req, res, next) => {
         pet: updatedPet.rows[0],
         interactions_today: newInteractions,
         max_interactions: maxInteractions,
+        new_badges: badges.new_badges,
+        badge_points_earned: badges.points_earned,
       },
     });
   } catch (err) {

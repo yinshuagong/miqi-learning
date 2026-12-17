@@ -7,6 +7,7 @@ import { pool } from '../config/database.js';
 /** 本地时区日期格式化（不能用 toISOString，UTC 会错位一天） */
 const fmtLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 import { awardPoints } from '../services/pointService.js';
+import { unlockBadges } from '../services/badgeService.js';
 import {
   calculateNextReview,
   getDueReviews,
@@ -456,14 +457,19 @@ export const markMastered = async (req, res, next) => {
       [getMaxMasteryLevel(), wrongQuestionId]
     );
 
+    // 手动标记掌握同样计入「错题攻克」徽章
+    const badges = await unlockBadges(client, childId, [{ type: 'wrong_questions_mastered' }]);
+
     await client.query('COMMIT');
 
     return res.json({
       success: true,
       data: {
         message: '恭喜！该错题已标记为掌握',
-        points_earned: 0,
-        total_points: null,
+        points_earned: badges.points_earned,
+        badge_points_earned: badges.points_earned,
+        new_badges: badges.new_badges,
+        total_points: badges.total,
       },
     });
   } catch (err) {
@@ -621,6 +627,13 @@ export const reviewWrongQuestion = async (req, res, next) => {
       );
     }
 
+    // 攻克错题达到阈值时解锁「错题攻克」类徽章（与订正结果同一事务）
+    let badges = { new_badges: [], points_earned: 0, total: null };
+    if (isCorrect && isNowMastered) {
+      badges = await unlockBadges(client, childId, [{ type: 'wrong_questions_mastered' }]);
+      pointsEarned += badges.points_earned;
+    }
+
     await client.query('COMMIT');
 
     return res.json({
@@ -632,6 +645,8 @@ export const reviewWrongQuestion = async (req, res, next) => {
         next_review_date: nextReviewDate,
         is_mastered: isNowMastered,
         points_earned: pointsEarned,
+        badge_points_earned: badges.points_earned,
+        new_badges: badges.new_badges,
       },
     });
   } catch (err) {

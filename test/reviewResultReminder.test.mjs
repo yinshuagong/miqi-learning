@@ -95,7 +95,8 @@ test('习惯审核通过播报包含基础积分、徽章奖励和最终余额',
     }
     if (sql.includes('SELECT DISTINCT checkin_date')) return { rows: [{ checkin_date: new Date() }] };
     if (sql.includes('SELECT * FROM badges')) {
-      return { rows: [{ id: 3, name: '坚持三天', description: '', icon: '', points_reward: 20 }] };
+      // 只有习惯连续打卡类型返回夹具徽章；宠物等级类返回空，避免同一夹具被两类条件重复命中
+      return { rows: params[0] === 'habit_streak' ? [{ id: 3, name: '坚持三天', description: '', icon: '', points_reward: 20 }] : [] };
     }
     if (sql.includes('INSERT INTO user_badges')) return { rows: [{ id: 9 }], rowCount: 1 };
     if (sql.includes('SELECT * FROM reminder_rules')) return { rows: [reviewRule] };

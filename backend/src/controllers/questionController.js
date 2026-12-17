@@ -11,6 +11,7 @@
 
 import { pool } from '../config/database.js';
 import { awardPoints } from '../services/pointService.js';
+import { unlockBadges } from '../services/badgeService.js';
 import {
   NotFoundError,
   ValidationError,
@@ -386,7 +387,12 @@ export const submitAnswer = async (req, res, next) => {
       totalPoints = pointsRes.rows.length > 0 ? pointsRes.rows[0].points : 0;
     }
 
-    // 7. 提交事务
+    // 7. 累计答题数达标解锁「答题数量」类徽章（与答题记录同一事务，徽章奖励积分一并入账）
+    const badges = await unlockBadges(client, childId, [{ type: 'questions_answered' }]);
+    if (badges.total !== null) totalPoints = badges.total;
+    pointsEarned += badges.points_earned;
+
+    // 8. 提交事务
     await client.query('COMMIT');
 
     return res.json({
@@ -396,6 +402,8 @@ export const submitAnswer = async (req, res, next) => {
         correct_answer: question.answer,
         explanation: question.explanation,
         points_earned: pointsEarned,
+        badge_points_earned: badges.points_earned,
+        new_badges: badges.new_badges,
         total_points: totalPoints,
       },
     });

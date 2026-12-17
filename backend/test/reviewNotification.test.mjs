@@ -79,7 +79,8 @@ function makeClient({ failNotification = false, habitBadges = [] } = {}) {
     },
     { match: /FROM parent_children WHERE parent_id = \$1 AND child_id/i, rows: [{ id: 1 }] },
     { match: /SELECT points FROM users WHERE id = \$1 AND role/i, rows: [{ points: 100 }] },
-    { match: /FROM badges/i, rows: habitBadges },
+    // 徽章按条件类型区分：只有习惯连续打卡类型返回夹具徽章，宠物等级类返回空
+    { match: (text, params) => /FROM badges/i.test(text) && params[0] === 'habit_streak', rows: habitBadges },
     // 宠物经验联动：审核通过时读当前经验 90，加 10 后到 100（升级）
     { match: /SELECT id, exp FROM pets WHERE child_id/i, rows: [{ id: 1, exp: 90 }] },
     // unlockHabitBadges 用 ON CONFLICT ... RETURNING id 判断是否为「新解锁」，
@@ -119,7 +120,8 @@ function makeClient({ failNotification = false, habitBadges = [] } = {}) {
       if (isTxStatement) return { rows: [], rowCount: 0 };
 
       for (const f of fixtures) {
-        if (f.match.test(text)) return { rows: f.rows, rowCount: f.rows.length };
+        const hit = typeof f.match === 'function' ? f.match(text, params) : f.match.test(text);
+        if (hit) return { rows: f.rows, rowCount: f.rows.length };
       }
       return { rows: [], rowCount: 0 };
     },

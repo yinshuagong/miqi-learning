@@ -5,8 +5,7 @@
 import { pool } from '../config/database.js';
 import { NotFoundError, ForbiddenError, ValidationError } from '../middleware/errorHandler.js';
 import { familyParentIdsSubquery } from '../utils/familyAccess.js';
-
-const REQUIREMENT_TYPES = ['habit_streak', 'questions_answered', 'tasks_completed', 'wrong_questions_mastered', 'pet_level'];
+import { REQUIREMENT_TYPES } from '../services/badgeService.js';
 
 /**
  * GET /api/badges?child_id=X
