@@ -6,13 +6,16 @@ import jwt from 'jsonwebtoken';
 import { query } from '../config/database.js';
 import { AppError, ValidationError, AuthError, ForbiddenError, NotFoundError } from '../middleware/errorHandler.js';
 import { recordLogin } from '../services/auditService.js';
+import { passwordLimiter, clientIp, normalizeKey, sendLocked } from '../middleware/rateLimit.js';
 
 // bcrypt 加密轮数
 const BCRYPT_ROUNDS = 10;
 
 /**
  * 生成 JWT 令牌
- * @param {Object} user - 用户信息（至少包含 id、username、role、nickname）
+ * payload 带 tv（签发时的 users.token_version）：认证中间件会比对它与库里的
+ * token_version，密码重置后旧 token 立即失效（见 middleware/auth.js）。
+ * @param {Object} user - 用户信息（至少包含 id、username、role、nickname、token_version）
  * @returns {string} JWT 令牌
  */
 const generateToken = (user) => {
@@ -21,6 +24,7 @@ const generateToken = (user) => {
     username: user.username,
     role: user.role,
     nickname: user.nickname,
+    tv: user.token_version ?? 0,
   };
   const secret = process.env.JWT_SECRET;
   const expiresIn = process.env.JWT_EXPIRES_IN || '7d';
@@ -102,7 +106,7 @@ export const register = async (req, res, next) => {
       const insertRes = await query(
         `INSERT INTO users (username, password_hash, role, nickname, bind_code)
          VALUES ($1, $2, 'child', $3, $4)
-         RETURNING id, username, role, nickname, avatar_color, grade_level, points, is_active, bind_code, created_at, updated_at`,
+         RETURNING id, username, role, nickname, avatar_color, grade_level, points, is_active, bind_code, token_version, created_at, updated_at`,
         [username, passwordHash, nickname, bindCode]
       );
       user = insertRes.rows[0];
@@ -114,7 +118,7 @@ export const register = async (req, res, next) => {
       const insertRes = await query(
         `INSERT INTO users (username, password_hash, role, nickname)
          VALUES ($1, $2, 'parent', $3)
-         RETURNING id, username, role, nickname, avatar_color, grade_level, points, is_active, bind_code, created_at, updated_at`,
+         RETURNING id, username, role, nickname, avatar_color, grade_level, points, is_active, bind_code, token_version, created_at, updated_at`,
         [username, passwordHash, nickname]
       );
       user = insertRes.rows[0];
@@ -145,10 +149,16 @@ export const login = async (req, res, next) => {
   try {
     const { username, password } = req.body;
     const { ip, ua } = clientInfo(req);
+    const limitKey = normalizeKey(username);
+
+    // 频率限制：同一用户名 15 分钟内失败过多 / 同一 IP 失败过多 → 429
+    // 即使本次密码正确也先拒绝，否则限流可被「最后一次试对」绕过
+    const locked = passwordLimiter.check({ key: limitKey, ip });
+    if (locked) return sendLocked(res, locked);
 
     // 查询用户（仅限活跃账号）
     const selectRes = await query(
-      `SELECT id, username, password_hash, role, nickname, avatar_color, grade_level, points, is_active, created_at, updated_at
+      `SELECT id, username, password_hash, role, nickname, avatar_color, grade_level, points, is_active, token_version, created_at, updated_at
        FROM users
        WHERE username = $1 AND is_active = true`,
       [username]
@@ -156,6 +166,7 @@ export const login = async (req, res, next) => {
 
     // 用户不存在或被禁用 → 统一返回"用户名或密码错误"
     if (selectRes.rows.length === 0) {
+      passwordLimiter.fail({ key: limitKey, ip });
       await recordLogin({ userId: 0, actorName: username, success: false, ip, ua, detail: '账号密码登录失败: 用户名不存在或已停用' });
       throw new AuthError('用户名或密码错误', 'INVALID_CREDENTIALS');
     }
@@ -165,9 +176,13 @@ export const login = async (req, res, next) => {
     // 比对密码
     const isMatch = await bcrypt.compare(password, user.password_hash);
     if (!isMatch) {
+      passwordLimiter.fail({ key: limitKey, ip });
       await recordLogin({ userId: user.id, actorName: user.username, success: false, ip, ua, detail: '账号密码登录失败: 密码错误' });
       throw new AuthError('用户名或密码错误', 'INVALID_CREDENTIALS');
     }
+
+    // 登录成功：只清该用户名的失败计数（IP 桶不清，避免换号撞库后一键清零）
+    passwordLimiter.succeed(limitKey);
 
     // 签发 JWT
     const token = generateToken(user);
@@ -268,7 +283,7 @@ export const createChild = async (req, res, next) => {
     const insertRes = await query(
       `INSERT INTO users (username, password_hash, role, nickname, grade_level, avatar_color, bind_code)
        VALUES ($1, $2, 'child', $3, $4, $5, $6)
-       RETURNING id, username, role, nickname, avatar_color, grade_level, points, bind_code, is_active, created_at, updated_at`,
+       RETURNING id, username, role, nickname, avatar_color, grade_level, points, bind_code, is_active, token_version, created_at, updated_at`,
       [username, passwordHash, nickname, grade_level, avatar_color || '#5DC7F5', bindCode]
     );
 
@@ -570,6 +585,13 @@ export const verifyPassword = async (req, res, next) => {
       throw new ValidationError('请输入密码', 'PASSWORD_REQUIRED');
     }
 
+    // 频率限制：同账号 15 分钟内失败过多 → 429
+    // 与登录共用桶：儿童模式下孩子若反复试家长密码，家长登录也会被暂时锁住
+    const ip = clientIp(req);
+    const limitKey = normalizeKey(req.user.username);
+    const locked = passwordLimiter.check({ key: limitKey, ip });
+    if (locked) return sendLocked(res, locked);
+
     // 查当前 token 用户的密码哈希
     const selectRes = await query(
       'SELECT id, password_hash, role FROM users WHERE id = $1',
@@ -587,8 +609,11 @@ export const verifyPassword = async (req, res, next) => {
     if (!isMatch) {
       // 注意：不用 AuthError(401)——前端 api.js 对 401 会自动清会话跳登录页，
       // 会误伤孩子当前会话。用 400 业务校验失败即可。
+      passwordLimiter.fail({ key: limitKey, ip });
       throw new ValidationError('密码错误，请重试', 'INVALID_PASSWORD');
     }
+
+    passwordLimiter.succeed(limitKey);
 
     res.json({
       success: true,
@@ -615,17 +640,25 @@ export const resetPassword = async (req, res, next) => {
   try {
     const { username, child_nickname, new_password } = req.body;
 
+    // 频率限制：重置入口只凭「用户名 + 孩子昵称」，昵称页面可见，必须限流
+    const ip = clientIp(req);
+    const limitKey = normalizeKey(username);
+    const locked = passwordLimiter.check({ key: limitKey, ip });
+    if (locked) return sendLocked(res, locked);
+
     const selectRes = await query(
       'SELECT id, role, nickname, is_active FROM users WHERE username = $1',
       [username]
     );
 
     const user = selectRes.rows[0];
-    const verifyFailed = () =>
-      new ValidationError(
+    const verifyFailed = () => {
+      passwordLimiter.fail({ key: limitKey, ip });
+      return new ValidationError(
         '用户名或绑定儿童昵称不匹配，无法重置密码',
         'RESET_VERIFY_FAILED'
       );
+    };
 
     if (!user || !user.is_active) {
       throw verifyFailed();
@@ -654,10 +687,14 @@ export const resetPassword = async (req, res, next) => {
     }
 
     const passwordHash = await bcrypt.hash(new_password, BCRYPT_ROUNDS);
+    // token_version + 1：重置后此前签发的所有 JWT（含儿童模式备份 token）立即失效。
+    // 认证中间件会比对 payload.tv 与库里的 token_version，见 middleware/auth.js。
     await query(
-      'UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2',
+      'UPDATE users SET password_hash = $1, token_version = token_version + 1, updated_at = NOW() WHERE id = $2',
       [passwordHash, user.id]
     );
+
+    passwordLimiter.succeed(limitKey);
 
     res.json({
       success: true,
@@ -690,7 +727,7 @@ export const switchToChild = async (req, res, next) => {
 
     // 校验归属关系并取出儿童信息
     const selectRes = await query(
-      `SELECT u.id, u.username, u.role, u.nickname, u.avatar_color, u.grade_level, u.points, u.is_active, u.created_at, u.updated_at
+      `SELECT u.id, u.username, u.role, u.nickname, u.avatar_color, u.grade_level, u.points, u.is_active, u.token_version, u.created_at, u.updated_at
        FROM users u
        INNER JOIN parent_children pc ON pc.child_id = u.id
        WHERE pc.parent_id = $1 AND u.id = $2 AND u.role = 'child' AND u.is_active = true`,
@@ -781,7 +818,7 @@ export const wxLogin = async (req, res, next) => {
 
     // 查绑定关系及对应账号
     const bindRes = await query(
-      `SELECT u.id, u.username, u.password_hash, u.role, u.nickname, u.avatar_color, u.grade_level, u.points, u.is_active, u.created_at, u.updated_at
+      `SELECT u.id, u.username, u.password_hash, u.role, u.nickname, u.avatar_color, u.grade_level, u.points, u.is_active, u.token_version, u.created_at, u.updated_at
        FROM user_wechat w
        INNER JOIN users u ON u.id = w.user_id
        WHERE w.openid = $1`,
@@ -847,22 +884,29 @@ export const wxBind = async (req, res, next) => {
     const { openid, unionid } = ticketPayload;
 
     // 2. 验账号密码（与 login 同口径，防账号枚举）
+    // 频率限制与 login 共用：小程序绑定入口不能成为暴力猜密码的第二条通道
+    const limitKey = normalizeKey(username);
+    const locked = passwordLimiter.check({ key: limitKey, ip });
+    if (locked) return sendLocked(res, locked);
     const selectRes = await query(
-      `SELECT id, username, password_hash, role, nickname, avatar_color, grade_level, points, is_active, created_at, updated_at
+      `SELECT id, username, password_hash, role, nickname, avatar_color, grade_level, points, is_active, token_version, created_at, updated_at
        FROM users
        WHERE username = $1 AND is_active = true`,
       [username]
     );
     if (selectRes.rows.length === 0) {
+      passwordLimiter.fail({ key: limitKey, ip });
       await recordLogin({ userId: 0, actorName: username, success: false, ip, ua, detail: `微信绑定失败: 用户名不存在 openid=${maskOpenid(openid)}` });
       throw new AuthError('用户名或密码错误', 'INVALID_CREDENTIALS');
     }
     const user = selectRes.rows[0];
     const isMatch = await bcrypt.compare(password, user.password_hash);
     if (!isMatch) {
+      passwordLimiter.fail({ key: limitKey, ip });
       await recordLogin({ userId: user.id, actorName: user.username, success: false, ip, ua, detail: `微信绑定失败: 密码错误 openid=${maskOpenid(openid)}` });
       throw new AuthError('用户名或密码错误', 'INVALID_CREDENTIALS');
     }
+    passwordLimiter.succeed(limitKey);
 
     // 3. 该微信已绑定其他账号 → 拒绝
     const conflictRes = await query(

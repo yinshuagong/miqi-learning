@@ -33,6 +33,8 @@ CREATE TABLE users (
     grade_level     INT CHECK (grade_level BETWEEN 1 AND 6),
     points          INT DEFAULT 0,
     is_active       BOOLEAN DEFAULT true,
+    -- 登录态版本号：JWT payload 带 tv 与之比对；密码重置时 +1，旧 token 立即失效（迁移 025）
+    token_version   INT NOT NULL DEFAULT 0,
     created_at      TIMESTAMP DEFAULT NOW(),
     updated_at      TIMESTAMP DEFAULT NOW()
 );
