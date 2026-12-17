@@ -114,11 +114,14 @@ export const awardPoints = async (childId, points, description = '', client = nu
  * @param {number} childId - 儿童用户 ID
  * @param {number} points - 扣减的积分数（必须为正整数）
  * @param {import('pg').PoolClient} [client=null] - 可选的外部事务客户端
+ * @param {string} [description=''] - 流水描述
+ * @param {string} [sourceType='other'] - 流水来源类型
+ * @param {number|null} [redemptionId=null] - 兑换记录 ID（仅奖励兑换扣分，供拒绝/取消时精确退回）
  * @returns {Promise<number>} 扣减后的总积分
  * @throws {ValidationError} 积分数无效或余额不足
  * @throws {NotFoundError} 儿童用户不存在
  */
-export const deductPoints = async (childId, points, client = null, description = '', sourceType = 'other') => {
+export const deductPoints = async (childId, points, client = null, description = '', sourceType = 'other', redemptionId = null) => {
   // 参数校验：积分必须为正整数
   if (!Number.isInteger(points) || points <= 0) {
     throw new ValidationError('扣减积分必须为正整数', 'INVALID_POINTS');
@@ -159,11 +162,11 @@ export const deductPoints = async (childId, points, client = null, description =
       [newPoints, childId]
     );
 
-    // 写入积分流水（同一事务）
+    // 写入积分流水（同一事务）；redemption_id 仅奖励兑换扣分时有值
     await conn.query(
-      `INSERT INTO point_ledger (child_id, change_amount, balance_after, source_type, description)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [childId, -points, newPoints, sourceType, description.slice(0, 200)]
+      `INSERT INTO point_ledger (child_id, change_amount, balance_after, source_type, description, redemption_id)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [childId, -points, newPoints, sourceType, description.slice(0, 200), redemptionId]
     );
 
     if (selfManaged) {

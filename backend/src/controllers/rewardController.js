@@ -251,7 +251,7 @@ export const approveRedemption = async (req, res, next) => {
     if (currentPoints < r.points_spent) {
       throw new ValidationError(`孩子积分不足，当前 ${currentPoints}，需要 ${r.points_spent}`, 'INSUFFICIENT_POINTS');
     }
-    await deductPoints(r.child_id, r.points_spent, client, `兑换奖励: ${r.title}`, 'reward');
+    await deductPoints(r.child_id, r.points_spent, client, `兑换奖励: ${r.title}`, 'reward', redemptionId);
 
     await client.query(
       `UPDATE reward_redemptions
@@ -285,6 +285,54 @@ export const approveRedemption = async (req, res, next) => {
 };
 
 /**
+ * 找到该兑换记录对应的「扣分流水」（用于判断拒绝/取消时是否退回积分）
+ *
+ * - 新记录：审核通过扣分时写入 point_ledger.redemption_id = 兑换记录 id，直接精确匹配；
+ * - 旧记录（审核制改造前，提交即扣分）：redemption_id 为 NULL，只能按
+ *   `兑换奖励: 标题` 兜底匹配，且仅在 pl.redemption_id IS NULL 时才允许走兜底，
+ *   新记录不会被 LIKE 误命中；
+ * - 防重复退：已存在同兑换（redemption_id 相同）或旧式同标题的 revert 流水时不退。
+ */
+async function findRewardDeduction(client, { childId, title, redemptionId, allowLegacy }) {
+  const res = await client.query(
+    `SELECT pl.id FROM point_ledger pl
+     WHERE pl.child_id = $1
+       AND pl.source_type = 'reward' AND pl.change_amount < 0
+       AND (
+         pl.redemption_id = $3
+         OR ($4::boolean AND pl.redemption_id IS NULL AND pl.description LIKE '兑换奖励: ' || $2)
+       )
+       AND NOT EXISTS (
+         SELECT 1 FROM point_ledger pl2
+         WHERE pl2.child_id = pl.child_id
+           AND pl2.source_type = 'revert' AND pl2.change_amount > 0
+           AND (
+             pl2.redemption_id = $3
+             OR (
+               pl2.redemption_id IS NULL
+               AND (pl2.description LIKE '兑换拒绝退回: ' || $2 OR pl2.description LIKE '兑换取消退回: ' || $2)
+             )
+           )
+           AND pl2.created_at > pl.created_at
+       )
+     ORDER BY (pl.redemption_id = $3) DESC, pl.id DESC
+     LIMIT 1`,
+    [childId, title, redemptionId, allowLegacy === true]
+  );
+  return res.rows[0] || null;
+}
+
+/** 迁移 028 上线时刻：redeemed_at 早于此刻的兑换记录，扣分流水没有 redemption_id，需走 LIKE 兜底 */
+const LEGACY_REFUND_CUTOFF = new Date('2026-12-18T00:00:00+08:00');
+
+/** 是否属于「扣分流水可能没有 redemption_id」的历史兑换（时间缺失时按兼容处理） */
+function isLegacyRedemption(redeemedAt) {
+  if (!redeemedAt) return true;
+  const t = new Date(redeemedAt).getTime();
+  return Number.isNaN(t) ? true : t < LEGACY_REFUND_CUTOFF.getTime();
+}
+
+/**
  * 家长拒绝兑换申请（不扣积分）
  * POST /api/rewards/redemptions/:id/reject
  */
@@ -294,7 +342,7 @@ export const rejectRedemption = async (req, res, next) => {
     const redemptionId = parseInt(req.params.id, 10);
     await client.query('BEGIN');
     const rec = await client.query(
-      `SELECT rr.id, rr.child_id, rr.points_spent, rr.status, rr.reward_id, ri.title
+      `SELECT rr.id, rr.child_id, rr.points_spent, rr.status, rr.reward_id, rr.redeemed_at, ri.title
        FROM reward_redemptions rr
        INNER JOIN reward_items ri ON ri.id = rr.reward_id
        WHERE rr.id = $1 AND ri.parent_id IN ${familyParentIdsSubquery('$2')}
@@ -313,24 +361,16 @@ export const rejectRedemption = async (req, res, next) => {
       [redemptionId, req.user.id]
     );
 
-    // 检查该兑换是否已扣过积分（审核制改造前的旧记录：兑换时立即扣分）
-    // 只匹配"未被退回过"的扣分流水（存在晚于它的退回记录 = 已退过 → 排除）
-    const spent = await client.query(
-      `SELECT pl.id FROM point_ledger pl
-       WHERE pl.child_id = $1 AND pl.source_type = 'reward' AND pl.change_amount < 0
-         AND pl.description LIKE '兑换奖励: ' || $2
-         AND NOT EXISTS (
-           SELECT 1 FROM point_ledger pl2
-           WHERE pl2.child_id = pl.child_id AND pl2.source_type = 'revert'
-             AND pl2.description LIKE '兑换拒绝退回: ' || $2
-             AND pl2.created_at > pl.created_at
-         )
-       ORDER BY pl.id DESC LIMIT 1`,
-      [r.child_id, r.title]
-    );
+    // 检查该兑换是否已扣过积分（新记录按 redemption_id；审核制旧记录走 LIKE 兜底）
+    const spentRow = await findRewardDeduction(client, {
+      childId: r.child_id,
+      title: r.title,
+      redemptionId,
+      allowLegacy: isLegacyRedemption(r.redeemed_at),
+    });
     let refunded = 0;
-    if (spent.rows.length > 0) {
-      // 旧记录：扣过分 → 拒绝时退回积分
+    if (spentRow) {
+      // 扣过分 → 拒绝时退回积分
       const balanceRes = await client.query(
         'SELECT points FROM users WHERE id = $1 FOR UPDATE',
         [r.child_id]
@@ -342,9 +382,9 @@ export const rejectRedemption = async (req, res, next) => {
         [newBalance, r.child_id]
       );
       await client.query(
-        `INSERT INTO point_ledger (child_id, change_amount, balance_after, source_type, description)
-         VALUES ($1, $2, $3, 'revert', $4)`,
-        [r.child_id, r.points_spent, newBalance, `兑换拒绝退回: ${r.title}`]
+        `INSERT INTO point_ledger (child_id, change_amount, balance_after, source_type, description, redemption_id)
+         VALUES ($1, $2, $3, 'revert', $4, $5)`,
+        [r.child_id, r.points_spent, newBalance, `兑换拒绝退回: ${r.title}`, redemptionId]
       );
       refunded = r.points_spent;
     }
@@ -389,7 +429,7 @@ export const completeRedemption = async (req, res, next) => {
     await client.query('BEGIN');
     // 校验该兑换记录属于当前家长所在家庭的奖励（多家长共管，口径与列表一致）
     const exists = await client.query(
-      `SELECT rr.id, rr.child_id, rr.points_spent, rr.status, ri.title FROM reward_redemptions rr
+      `SELECT rr.id, rr.child_id, rr.points_spent, rr.status, rr.redeemed_at, ri.title FROM reward_redemptions rr
        INNER JOIN reward_items ri ON ri.id = rr.reward_id
        WHERE rr.id = $1 AND ri.parent_id IN ${familyParentIdsSubquery('$2')}
        FOR UPDATE OF rr`,
@@ -400,23 +440,16 @@ export const completeRedemption = async (req, res, next) => {
     }
     const r = exists.rows[0];
 
-    // 取消（cancelled）：若该记录已扣过积分（旧记录），退回（排除已退过的流水）
+    // 取消（cancelled）：若该兑换已扣过积分则退回（新记录按 redemption_id；旧记录走 LIKE 兜底）
     let refunded = 0;
     if (status === 'cancelled') {
-      const spent = await client.query(
-        `SELECT pl.id FROM point_ledger pl
-         WHERE pl.child_id = $1 AND pl.source_type = 'reward' AND pl.change_amount < 0
-           AND pl.description LIKE '兑换奖励: ' || $2
-           AND NOT EXISTS (
-             SELECT 1 FROM point_ledger pl2
-             WHERE pl2.child_id = pl.child_id AND pl2.source_type = 'revert'
-               AND pl2.description LIKE '兑换取消退回: ' || $2
-               AND pl2.created_at > pl.created_at
-           )
-         ORDER BY pl.id DESC LIMIT 1`,
-        [r.child_id, r.title]
-      );
-      if (spent.rows.length > 0) {
+      const spentRow = await findRewardDeduction(client, {
+        childId: r.child_id,
+        title: r.title,
+        redemptionId,
+        allowLegacy: isLegacyRedemption(r.redeemed_at),
+      });
+      if (spentRow) {
         const balanceRes = await client.query(
           'SELECT points FROM users WHERE id = $1 FOR UPDATE',
           [r.child_id]
@@ -428,9 +461,9 @@ export const completeRedemption = async (req, res, next) => {
           [newBalance, r.child_id]
         );
         await client.query(
-          `INSERT INTO point_ledger (child_id, change_amount, balance_after, source_type, description)
-           VALUES ($1, $2, $3, 'revert', $4)`,
-          [r.child_id, r.points_spent, newBalance, `兑换取消退回: ${r.title}`]
+          `INSERT INTO point_ledger (child_id, change_amount, balance_after, source_type, description, redemption_id)
+           VALUES ($1, $2, $3, 'revert', $4, $5)`,
+          [r.child_id, r.points_spent, newBalance, `兑换取消退回: ${r.title}`, redemptionId]
         );
         refunded = r.points_spent;
       }
