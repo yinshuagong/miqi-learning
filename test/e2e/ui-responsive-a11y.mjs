@@ -595,6 +595,71 @@ try {
     await page.close();
   }
 
+  // 每日学习时长上限：家长设置后孩子端 hero 要显示「已学/上限」，超限时提示；
+  // 家长总览统计卡与周趋势图要能看到上限（之前只存不用）
+  {
+    const { page, errors } = await createPage('child', 390, (path) => {
+      if (path.endsWith('/reports/settings')) return { settings: { study_time_limit: 15, daily_goal: 10 } };
+      return undefined;
+    });
+    await page.goto(base + '/pages/daily-practice.html', { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => {
+      const hero = document.getElementById('dpHero');
+      return hero && !hero.hidden && document.getElementById('dpHeroStreak')?.textContent.includes('/');
+    });
+    const streak = page.locator('#dpHeroStreak');
+    assert.equal((await streak.textContent()).trim(), '学习 20/15 分钟');
+    assert.ok((await streak.getAttribute('class')).includes('is-over'), '超限时徽章应加 is-over');
+    assert.ok((await page.locator('#dpHeroRemain').textContent()).includes('已超过学习时长上限 15 分钟'));
+    assert.deepEqual(errors, []);
+    pass('每日一练学习时长上限', '超限显示「学习 20/15 分钟」并提示休息');
+    await page.close();
+  }
+  {
+    const { page, errors } = await createPage('child', 390, (path) => {
+      if (path.endsWith('/reports/settings')) return { settings: { study_time_limit: 30 } };
+      return undefined;
+    });
+    await page.goto(base + '/pages/daily-practice.html', { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => document.getElementById('dpHeroStreak')?.textContent.includes('/'));
+    const streak = page.locator('#dpHeroStreak');
+    assert.equal((await streak.textContent()).trim(), '学习 20/30 分钟');
+    assert.ok(!(await streak.getAttribute('class')).includes('is-over'), '未超限不应标红');
+    assert.ok(!(await page.locator('#dpHeroRemain').textContent()).includes('已超过'), '未超限不应提示超限');
+    assert.deepEqual(errors, []);
+    pass('每日一练未超上限', '只显示进度，不出现超限提示');
+    await page.close();
+  }
+  {
+    const { page, errors } = await createPage('parent', 390, (path) => {
+      if (path.endsWith('/reports/settings')) return { settings: { study_time_limit: 15 } };
+      if (path.includes('/reports/weekly')) {
+        return {
+          report: {
+            points_summary: { total: 8, by_source: {} },
+            daily: [
+              { date: '2026-12-14', study_time: 30 },
+              { date: '2026-12-15', study_time: 12 },
+            ],
+          },
+        };
+      }
+      return undefined;
+    });
+    await page.goto(base + '/pages/parent-dashboard.html', { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => document.querySelector('#weeklyChart .trend-limit'));
+    const statText = await page.locator('#statsGrid').textContent();
+    assert.ok(statText.includes('每日上限 15 分钟'), '统计卡应展示每日上限');
+    assert.ok(statText.includes('已超上限'), '今日时长 20 > 15 应标已超上限');
+    assert.equal((await page.locator('#weeklyChart .trend-limit').count()), 1, '趋势图应有上限参考线');
+    assert.equal((await page.locator('#weeklyChart .trend-limit-label').textContent()).trim(), '上限 15');
+    assert.ok((await page.locator('#weeklyChart .trend-legend').textContent()).includes('上限 15 分钟'));
+    assert.equal((await page.locator('#setStudyLimit').inputValue()), '15', '设置表单应回填上限');
+    assert.deepEqual(errors, []);
+    pass('家长总览学习时长上限', '统计卡明细 + 周趋势上限线与图例');
+    await page.close();
+  }
+
   // 断点收敛：全项目只允许 360 / 768 / 1024 三档。
   // 改造前有 340/400/480/600/640/900/769 九种混用，同一台 620px 设备上
   // 导航已经切成底部 Tab 栏，pet 页却还是桌面双栏。

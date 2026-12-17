@@ -124,6 +124,8 @@
   let todayReport = null;
   // 家长设置的每日答题目标（GET /reports/settings）；没设置就是 null，hero 退回用正确率
   let dailyGoal = null;
+  // 家长设置的每日学习时长上限（分钟）；没设置就是 null，hero 只显示已学时长
+  let studyTimeLimit = null;
 
   async function loadSettings() {
     try {
@@ -131,8 +133,11 @@
       const s = (res && res.settings) || {};
       const goal = Number(s.daily_goal);
       dailyGoal = Number.isInteger(goal) && goal > 0 ? goal : null;
+      const limit = Number(s.study_time_limit);
+      studyTimeLimit = Number.isInteger(limit) && limit > 0 ? limit : null;
     } catch (e) {
       dailyGoal = null;
+      studyTimeLimit = null;
     }
     renderHero();
   }
@@ -169,6 +174,9 @@
     const hasGoal = Number.isInteger(dailyGoal) && dailyGoal > 0;
     // 有目标就按「已答 / 目标」算进度；没设置目标时退回用正确率，不编造目标
     const pct = hasGoal ? Math.min(100, Math.round((count / dailyGoal) * 100)) : rate;
+    // 家长设了每日学习时长上限：显示「已学/上限」，超限时给文字提醒（时长是估算值，不阻断练习）
+    const hasLimit = Number.isInteger(studyTimeLimit) && studyTimeLimit > 0;
+    const overLimit = hasLimit && minutes > studyTimeLimit;
 
     h.ratio.textContent = hasGoal ? `${count}/${dailyGoal} 题` : `${count} 题`;
     // 固定模板 + 数字，不含用户输入；innerHTML 只为保留 <b> 强调
@@ -177,15 +185,20 @@
       : hasGoal
         ? (count >= dailyGoal ? '今日目标已达成，太棒了！' : `还差 <b>${dailyGoal - count}</b> 题达成今日目标`)
         : `正确率 <b>${rate}%</b>，继续加油`;
+    if (overLimit) {
+      h.remain.innerHTML += ` · 已超过学习时长上限 <b>${studyTimeLimit}</b> 分钟，注意休息`;
+    }
     h.bar.style.width = `${pct}%`;
     h.barWrap.setAttribute('aria-valuenow', String(pct));
     h.barWrap.setAttribute('aria-label', hasGoal ? '今日答题目标进度' : '今日正确率');
     h.count.textContent = count;
     h.rate.textContent = `${rate}%`;
     h.points.textContent = `+${points}`;
-    if (minutes > 0) {
+    if (minutes > 0 || hasLimit) {
       h.streak.hidden = false;
-      h.streak.textContent = `学习 ${minutes} 分钟`;
+      h.streak.textContent = hasLimit ? `学习 ${minutes}/${studyTimeLimit} 分钟` : `学习 ${minutes} 分钟`;
+      h.streak.classList.toggle('is-over', overLimit);
+      h.streak.title = overLimit ? `已超过家长设置的每日学习时长上限（${studyTimeLimit} 分钟）` : '';
     } else {
       h.streak.hidden = true;
     }

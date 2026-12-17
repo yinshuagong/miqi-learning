@@ -26,6 +26,8 @@
   let dailyReport = null;
   /** 每周报告数据 */
   let weeklyReport = null;
+  /** 当前孩子的每日学习时长上限（分钟），来自 GET /reports/settings；未设置为 null */
+  let studyTimeLimit = null;
 
   /** 科目中文名 + 颜色 */
   const SUBJECT_MAP = {
@@ -246,6 +248,7 @@
       row.addEventListener('click', (e) => {
         if (e.target.closest('[data-edit-id]')) return; // 编辑按钮不切换
         currentChildId = row.dataset.switchId;
+        studyTimeLimit = null; // 先清掉上一个孩子的上限，等 fillSettings 拉新值
         if (window.ui && ui.closeModal) ui.closeModal();
         renderChildCards();
         loadAllData();
@@ -465,8 +468,11 @@
     if (habitPts) detailParts.push(`习惯${habitPts}`);
     if (otherPts) detailParts.push(`其他${otherPts}`);
 
+    const studyLimitDetail = studyTimeLimit
+      ? `<div class="stat-detail">每日上限 ${studyTimeLimit} 分钟${Number(studyTime) > studyTimeLimit ? ' · 已超上限' : ''}</div>`
+      : '';
     const cards = [
-      { icon: '⏱️', value: studyTime, unit: '分钟', label: '今日学习时长', color: 'blue' },
+      { icon: '⏱️', value: studyTime, unit: '分钟', label: '今日学习时长', color: 'blue', detail: studyLimitDetail },
       { icon: '✏️', value: questionCount, unit: '题', label: '今日答题数', color: 'green' },
       { icon: '✅', value: correctRate, unit: '%', label: '正确率', color: 'orange' },
       {
@@ -526,8 +532,7 @@
 
   // ---------- 渲染每周柱状图（批次3：div 柱 → SVG） ----------
   // 坐标轴、网格、日均线、今日高亮与悬停数值都在这里生成；颜色走 .trend-* class，主题可覆盖。
-  // 参考线用「本周日均」而不是目标线：产品里只有「每日学习时长上限」设置，没有每日目标时长，
-  // 拿上限当目标会误导（上限通常远高于实际值）。
+  // 日均线只是统计参考；家长设了「每日学习时长上限」时再画一条虚线上限线，方便看出哪几天超了。
   function renderWeeklyChart() {
     const r = weeklyReport || {};
     // 兼容多种返回结构：{daily: [...]} 或 {days: [...]} 或 {weekly: [...]} 或 {daily_reports: [...]} 或数组
@@ -542,8 +547,8 @@
 
     const values = days.map((d) => Number(d.study_time ?? d.study_minutes ?? d.count ?? d.value ?? 0) || 0);
     const maxVal = Math.max(...values, 1);
-    // 纵轴上限取整到 10 的倍数并留一格余量，刻度才是整数
-    const yMax = Math.max(10, Math.ceil((maxVal * 1.15) / 10) * 10);
+    // 纵轴上限取整到 10 的倍数并留一格余量，刻度才是整数；设了学习时长上限时保证上限线也在图内
+    const yMax = Math.max(10, Math.ceil((Math.max(maxVal * 1.15, (studyTimeLimit || 0) * 1.1)) / 10) * 10);
     const tickStep = yMax <= 20 ? 5 : 10;
     const avg = Math.round(values.reduce((sum, v) => sum + v, 0) / values.length);
 
@@ -590,6 +595,12 @@
     });
 
     svg += `<line class="trend-avg" x1="${padL}" x2="${W - padR}" y1="${y(avg).toFixed(1)}" y2="${y(avg).toFixed(1)}"/>`;
+    // 家长设了每日学习时长上限：画一条上限参考线（虚线），方便看出哪几天超了
+    if (studyTimeLimit) {
+      const ly = y(studyTimeLimit).toFixed(1);
+      svg += `<line class="trend-limit" x1="${padL}" x2="${W - padR}" y1="${ly}" y2="${ly}"/>`;
+      svg += `<text class="trend-limit-label" x="${W - padR}" y="${(Number(ly) - 5).toFixed(1)}" text-anchor="end">上限 ${studyTimeLimit}</text>`;
+    }
     svg += `<line class="trend-axis" x1="${padL}" x2="${W - padR}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>`;
 
     const legend = `
@@ -597,6 +608,7 @@
         <span><i class="trend-swatch-bar"></i>学习时长</span>
         <span><i class="trend-swatch-today"></i>今天</span>
         <span><i class="trend-swatch-avg"></i>日均 ${avg} 分钟</span>
+        ${studyTimeLimit ? `<span><i class="trend-swatch-limit"></i>上限 ${studyTimeLimit} 分钟</span>` : ''}
       </div>`;
 
     container.innerHTML = `${legend}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="本周每日学习时长柱状图">${svg}</svg><div class="trend-tip"></div>`;
@@ -750,14 +762,23 @@
   // 以前是从日报里猜字段，而后端根本没有 settings 路由，读和写都是坏的。
   async function fillSettings() {
     if (!currentChildId) return;
+    const childId = currentChildId;
+    studyTimeLimit = null;
     try {
-      const res = await api.get('/reports/settings', { child_id: currentChildId });
+      const res = await api.get('/reports/settings', { child_id: childId });
+      if (String(currentChildId) !== String(childId)) return; // 期间切了孩子，丢弃旧响应
       const s = (res && res.settings) || {};
       $('#setStudyLimit').value = s.study_time_limit ?? '';
       $('#setDailyGoal').value = s.daily_goal ?? '';
+      const limit = Number(s.study_time_limit);
+      studyTimeLimit = Number.isFinite(limit) && limit > 0 ? limit : null;
     } catch (e) {
       // 拿不到就留空，不影响其他区块
+      if (String(currentChildId) !== String(childId)) return;
     }
+    // 设置比日报/周报晚到：拿到后重画统计卡的上限明细和周趋势图的上限线
+    renderStatsCards();
+    renderWeeklyChart();
   }
 
   // ---------- 保存系统设置 ----------
@@ -779,6 +800,12 @@
     try {
       showLoading('保存中...');
       await api.put('/reports/settings', body);
+      if (studyLimit !== '') {
+        const limit = Number(studyLimit);
+        studyTimeLimit = Number.isFinite(limit) && limit > 0 ? limit : null;
+        renderStatsCards();
+        renderWeeklyChart();
+      }
       $('#settingsStatus').textContent = '设置已保存';
       hideLoading();
       showToast('设置已保存', 'success');

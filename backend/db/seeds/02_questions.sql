@@ -2,7 +2,7 @@
 -- 02_questions.sql - 题库种子数据
 -- 「米奇学习大闯关」题库示例题目
 -- 覆盖 5 个科目，每个科目每年级至少 2 道基础题 + 部分挑战题
--- 题型：single_choice / true_false / fill_blank / matching / reading
+-- 题型：single_choice / true_false / fill_blank（与每日一练可答题型一致；阅读题把短文并入题干）
 -- 积分：basic=10, challenge=20
 -- content 与 answer 使用 JSONB 格式
 -- ============================================================================
@@ -157,9 +157,9 @@ VALUES (2, NULL, 2, 'basic', 'true_false',
         '「鸟」和「乌」是不同的字，「鸟」多一点。', 10);
 
 INSERT INTO questions (subject_id, topic_id, grade_level, difficulty, type, content, answer, explanation, points)
-VALUES (2, NULL, 2, 'challenge', 'matching',
-        '{"question":"把词语和意思连起来","left":["美丽","勇敢","聪明"],"right":["好看","胆大","机智"]}'::jsonb,
-        '{"美丽":"好看","勇敢":"胆大","聪明":"机智"}'::jsonb,
+VALUES (2, NULL, 2, 'challenge', 'single_choice',
+        '{"question":"「美丽」的意思是什么？","options":["好看","胆大","机智"]}'::jsonb,
+        '"好看"'::jsonb,
         '词义对应：美丽-好看、勇敢-胆大、聪明-机智。', 20);
 
 -- 三年级
@@ -176,8 +176,8 @@ VALUES (2, NULL, 3, 'basic', 'fill_blank',
         '李白《静夜思》：床前明月光，疑是地上霜。', 10);
 
 INSERT INTO questions (subject_id, topic_id, grade_level, difficulty, type, content, answer, explanation, points)
-VALUES (2, NULL, 3, 'challenge', 'reading',
-        '{"passage":"春天来了，小草从土里探出头来，树木长出新叶子，花儿也开了。小鸟在枝头唱歌，到处一片生机勃勃。","question":"文中没有提到哪种事物？","options":["小草","小鸟","蝴蝶","花儿"]}'::jsonb,
+VALUES (2, NULL, 3, 'challenge', 'single_choice',
+        '{"question":"读一读：春天来了，小草从土里探出头来，树木长出新叶子，花儿也开了。小鸟在枝头唱歌，到处一片生机勃勃。\n文中没有提到哪种事物？","options":["小草","小鸟","蝴蝶","花儿"]}'::jsonb,
         '"蝴蝶"'::jsonb,
         '文中提到小草、树木、花儿、小鸟，没有提到蝴蝶。', 20);
 
@@ -195,8 +195,8 @@ VALUES (2, NULL, 4, 'basic', 'true_false',
         '出自李绅《悯农》，描写烈日下农民锄禾的辛劳。', 10);
 
 INSERT INTO questions (subject_id, topic_id, grade_level, difficulty, type, content, answer, explanation, points)
-VALUES (2, NULL, 4, 'challenge', 'reading',
-        '{"passage":"小马要过河，牛伯伯说水很浅，松鼠说水很深。小马不知该听谁的，回家问妈妈。妈妈说：你自己试试就知道了。小马一试，水不深也不浅。","question":"这个故事告诉我们什么道理？","options":["要听大人的话","要亲自去尝试","河水很危险","动物会说话"]}'::jsonb,
+VALUES (2, NULL, 4, 'challenge', 'single_choice',
+        '{"question":"读一读：小马要过河，牛伯伯说水很浅，松鼠说水很深。小马不知该听谁的，回家问妈妈。妈妈说：你自己试试就知道了。小马一试，水不深也不浅。\n这个故事告诉我们什么道理？","options":["要听大人的话","要亲自去尝试","河水很危险","动物会说话"]}'::jsonb,
         '"要亲自去尝试"'::jsonb,
         '故事寓意：凡事要亲自实践才能得出结论。', 20);
 
@@ -237,9 +237,9 @@ VALUES (3, NULL, 1, 'basic', 'single_choice',
         '天空通常是蓝色的（Blue）。', 10);
 
 INSERT INTO questions (subject_id, topic_id, grade_level, difficulty, type, content, answer, explanation, points)
-VALUES (3, NULL, 1, 'basic', 'matching',
-        '{"question":"Match the words","left":["cat","dog","bird"],"right":["猫","狗","鸟"]}'::jsonb,
-        '{"cat":"猫","dog":"狗","bird":"鸟"}'::jsonb,
+VALUES (3, NULL, 1, 'basic', 'single_choice',
+        '{"question":"cat 的中文意思是？","options":["猫","狗","鸟"]}'::jsonb,
+        '"猫"'::jsonb,
         'cat=猫、dog=狗、bird=鸟。', 10);
 
 -- 二年级
@@ -275,8 +275,8 @@ VALUES (3, NULL, 3, 'basic', 'fill_blank',
         '主语 I 搭配 am。', 10);
 
 INSERT INTO questions (subject_id, topic_id, grade_level, difficulty, type, content, answer, explanation, points)
-VALUES (3, NULL, 3, 'challenge', 'reading',
-        '{"passage":"Tom gets up at 7:00 every morning. He has breakfast at 7:30. Then he goes to school by bus.","question":"How does Tom go to school?","options":["By car","By bus","By bike","On foot"]}'::jsonb,
+VALUES (3, NULL, 3, 'challenge', 'single_choice',
+        '{"question":"Read: Tom gets up at 7:00 every morning. He has breakfast at 7:30. Then he goes to school by bus.\nHow does Tom go to school?","options":["By car","By bus","By bike","On foot"]}'::jsonb,
         '"By bus"'::jsonb,
         '文中明确说"goes to school by bus"。', 20);
 
@@ -313,8 +313,8 @@ VALUES (3, NULL, 5, 'basic', 'fill_blank',
         'go 的过去式是 went。', 10);
 
 INSERT INTO questions (subject_id, topic_id, grade_level, difficulty, type, content, answer, explanation, points)
-VALUES (3, NULL, 5, 'challenge', 'reading',
-        '{"passage":"Yesterday was Sunday. Mary went to the park with her friends. They played games and had a picnic. They were very happy.","question":"What did Mary do yesterday?","options":["Went to school","Went to the park","Stayed at home","Went shopping"]}'::jsonb,
+VALUES (3, NULL, 5, 'challenge', 'single_choice',
+        '{"question":"Read: Yesterday was Sunday. Mary went to the park with her friends. They played games and had a picnic. They were very happy.\nWhat did Mary do yesterday?","options":["Went to school","Went to the park","Stayed at home","Went shopping"]}'::jsonb,
         '"Went to the park"'::jsonb,
         '文中说"Mary went to the park with her friends"。', 20);
 
@@ -361,9 +361,9 @@ VALUES (4, NULL, 2, 'basic', 'fill_blank',
         '植物生长需要阳光、水分和空气（还有土壤）。', 10);
 
 INSERT INTO questions (subject_id, topic_id, grade_level, difficulty, type, content, answer, explanation, points)
-VALUES (4, NULL, 2, 'challenge', 'matching',
-        '{"question":"把现象和季节连起来","left":["桃花开","荷花开了","落叶","下雪"],"right":["春","夏","秋","冬"]}'::jsonb,
-        '{"桃花开":"春","荷花开了":"夏","落叶":"秋","下雪":"冬"}'::jsonb,
+VALUES (4, NULL, 2, 'challenge', 'single_choice',
+        '{"question":"「桃花开」对应的季节是？","options":["春","夏","秋","冬"]}'::jsonb,
+        '"春"'::jsonb,
         '春桃、夏荷、秋叶、冬雪。', 20);
 
 -- 三年级
@@ -399,8 +399,8 @@ VALUES (4, NULL, 4, 'basic', 'fill_blank',
         '地球绕太阳公转形成四季。', 10);
 
 INSERT INTO questions (subject_id, topic_id, grade_level, difficulty, type, content, answer, explanation, points)
-VALUES (4, NULL, 4, 'challenge', 'reading',
-        '{"passage":"植物通过光合作用制造养分。叶子中的叶绿素吸收阳光，把水和二氧化碳转化成养分和氧气。","question":"植物光合作用需要什么？","options":["阳光和二氧化碳","黑暗和氧气","水和牛奶","颜色和声音"]}'::jsonb,
+VALUES (4, NULL, 4, 'challenge', 'single_choice',
+        '{"question":"读一读：植物通过光合作用制造养分。叶子中的叶绿素吸收阳光，把水和二氧化碳转化成养分和氧气。\n植物光合作用需要什么？","options":["阳光和二氧化碳","黑暗和氧气","水和牛奶","颜色和声音"]}'::jsonb,
         '"阳光和二氧化碳"'::jsonb,
         '光合作用需要阳光、水、二氧化碳。', 20);
 
@@ -441,9 +441,9 @@ VALUES (5, NULL, 1, 'basic', 'single_choice',
         '白菜是蔬菜，不是水果。', 10);
 
 INSERT INTO questions (subject_id, topic_id, grade_level, difficulty, type, content, answer, explanation, points)
-VALUES (5, NULL, 1, 'basic', 'matching',
-        '{"question":"把物品和类别连起来","left":["苹果","小狗","汽车","书包"],"right":["水果","动物","交通工具","文具"]}'::jsonb,
-        '{"苹果":"水果","小狗":"动物","汽车":"交通工具","书包":"文具"}'::jsonb,
+VALUES (5, NULL, 1, 'basic', 'single_choice',
+        '{"question":"苹果属于哪一类？","options":["水果","动物","交通工具","文具"]}'::jsonb,
+        '"水果"'::jsonb,
         '分类对应关系。', 10);
 
 -- 二年级
@@ -479,8 +479,8 @@ VALUES (5, NULL, 3, 'basic', 'fill_blank',
         '每个数是前一个的 2 倍，16×2=32。', 10);
 
 INSERT INTO questions (subject_id, topic_id, grade_level, difficulty, type, content, answer, explanation, points)
-VALUES (5, NULL, 3, 'challenge', 'reading',
-        '{"passage":"小红、小明、小亮三人比身高。小红比小明高，小明比小亮高。","question":"谁最高？","options":["小红","小明","小亮","一样高"]}'::jsonb,
+VALUES (5, NULL, 3, 'challenge', 'single_choice',
+        '{"question":"读一读：小红、小明、小亮三人比身高。小红比小明高，小明比小亮高。\n谁最高？","options":["小红","小明","小亮","一样高"]}'::jsonb,
         '"小红"'::jsonb,
         '小红 > 小明 > 小亮，所以小红最高。', 20);
 

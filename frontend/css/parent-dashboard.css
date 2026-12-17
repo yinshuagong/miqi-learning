@@ -128,6 +128,7 @@ a.stat-card { min-height: 44px; }
 .trend-swatch-bar { background: var(--f-indigo-l, #C7D2F5); }
 .trend-swatch-today { background: var(--f-teal, #0F8A7E); }
 .trend-swatch-avg { background: var(--f-amber, #B45309); }
+.trend-swatch-limit { background: var(--color-accent-red, #C93636); }
 .trend-grid { stroke: var(--f-line, #E4E8EF); stroke-width: 1; }
 .trend-axis { stroke: var(--f-line-strong, #CBD3DE); stroke-width: 1.5; }
 .trend-tick { font-size: 11px; font-weight: 600; fill: var(--f-ink-3, #8A94A3); }
@@ -139,6 +140,9 @@ a.stat-card { min-height: 44px; }
 .trend-bar:hover { opacity: 0.82; }
 .trend-bar.is-today { fill: var(--f-teal, #0F8A7E); }
 .trend-avg { stroke: var(--f-amber, #B45309); stroke-width: 1.5; stroke-dasharray: 6 5; }
+/* 每日学习时长上限参考线：红色短虚线，与日均线（琥珀色长虚线）区分 */
+.trend-limit { stroke: var(--color-accent-red, #C93636); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.trend-limit-label { font-size: 11px; font-weight: 700; fill: var(--color-accent-red, #C93636); }
 .trend-tip {
   position: absolute; z-index: 3; padding: 6px 10px; border-radius: 8px;
   background: var(--f-ink, #1E293B); color: #FFFFFF;
