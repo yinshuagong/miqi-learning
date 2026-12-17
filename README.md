@@ -171,6 +171,8 @@ miqi/
 | **三态用 ui.js** | 加载 `ui.showLoadingState`、空 `ui.showEmpty`、错误 `ui.showError`。不要再自己拼「正在加载…」或用空状态冒充加载态 |
 | **徽章几何用令牌** | `--badge-height` / `--badge-padding` / `--badge-weight`，四套历史 class（`.ui-status` / `.status-badge` / `.status-pill` / `.status-tag`）都引用它们 |
 | **触控目标 44px** | 小按钮的视觉高度可以小，但热区靠 `::after { inset: -10px -4px }` 这类负内缩撑到 44px。**删规则时别把这些伪元素一起删了** |
+| **按钮与卡片不用硬边阴影** | 儿童端按钮 / 卡片的投影是柔和的（`0 6px 16px`）。不要再写 `box-shadow: 0 4px 0` 这类硬边底边——它是「按钮形状向下平移的副本」，圆角小的时候左右下角会从圆角外探出直角。2026-12-09 起，见 `docs/项目交接文档.md` 13.5 |
+| **覆盖主题规则要列全状态选择器** | 主题文件里留有 `:not(.checked):not(.disabled)` 这类高特异性变体，只写基础选择器压不住它们，改了等于没改。见交接文档 13.8 |
 | **改完必须跑版本号脚本** | `npm run bump:assets`：把文件内容哈希写进 13 个 HTML 的 `?v=`，并自增 SW 缓存名。不跑会出现「改了没生效、刷新两次才看到」 |
 
 **验收命令**

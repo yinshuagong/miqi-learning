@@ -206,7 +206,8 @@
             <view class="item-title">{{item.name}} <text class="muted small" wx:if="{{item.custom}}">自定义</text></view>
             <view class="item-sub">{{item.reqName}} ≥ {{item.requirement_value}} · 奖励 {{item.points_reward}} 分</view>
           </view>
-          <button class="mini-btn danger" hover-class="tap-active" bindtap="deleteBadge" data-id="{{item.id}}">删除</button>
+          <button wx:if="{{item.custom}}" class="mini-btn danger" hover-class="tap-active" bindtap="deleteBadge" data-id="{{item.id}}">删除</button>
+          <text wx:else class="muted small">系统</text>
         </view>
       </view>
     </block>

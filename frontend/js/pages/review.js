@@ -26,6 +26,8 @@
     done: { label: '已兑现', className: 'ui-status-success' },
     cancelled: { label: '已取消', className: '' },
   };
+  // 任务与习惯来自两张表，id 各自自增会撞号；勾选状态必须用「类型:id」复合键
+  const selectKey = (r) => `${r.kind}:${r.id}`;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtTime = (t) => {
@@ -94,7 +96,7 @@
     const kind = KIND_META[r.kind] || KIND_META.task;
     const st = STATUS_META[r.status] || STATUS_META.pending;
     const isPending = r.status === 'pending';
-    const checked = state.selected.has(String(r.id));
+    const checked = state.selected.has(selectKey(r));
     let actions = '';
     if (isPending) {
       actions = `<button class="btn-primary" type="button" data-act="approve" data-kind="${esc(r.kind)}" data-id="${esc(r.id)}">通过</button>
@@ -110,7 +112,7 @@
     return `
       <article class="card review-card${isPending ? ' is-pending' : ''}">
         <div class="review-card-main">
-          ${isPending ? `<label class="review-select"><input class="review-check" type="checkbox" data-select-id="${esc(r.id)}" aria-label="选择 ${esc(r.name || kind.label)}" ${checked ? 'checked' : ''}></label>` : ''}
+          ${isPending ? `<label class="review-select"><input class="review-check" type="checkbox" data-select-id="${esc(selectKey(r))}" aria-label="选择 ${esc(r.name || kind.label)}" ${checked ? 'checked' : ''}></label>` : ''}
           <span class="review-icon" aria-hidden="true">${kind.icon}</span>
           <div class="review-content">
             <h2 class="review-name">${esc(r.name)}</h2>
@@ -156,10 +158,11 @@
   function updateToolbar() {
     const visible = state.status === 'pending' && state.reviews.length > 0;
     el.toolbar.hidden = !visible;
-    const ids = new Set(state.reviews.map((r) => String(r.id)));
-    [...state.selected].forEach((id) => { if (!ids.has(id)) state.selected.delete(id); });
+    const selectable = state.reviews.filter((r) => r.status === 'pending');
+    const keys = new Set(selectable.map(selectKey));
+    [...state.selected].forEach((key) => { if (!keys.has(key)) state.selected.delete(key); });
     const selectedCount = state.selected.size;
-    const total = state.reviews.length;
+    const total = selectable.length;
     el.selectAll.checked = total > 0 && selectedCount === total;
     el.selectAll.indeterminate = selectedCount > 0 && selectedCount < total;
     el.selectAll.disabled = state.loading;
@@ -200,7 +203,7 @@
   }
 
   async function batchAction(action) {
-    const selected = state.reviews.filter((r) => state.selected.has(String(r.id)));
+    const selected = state.reviews.filter((r) => state.selected.has(selectKey(r)));
     if (!selected.length) return;
     const isReject = action === 'reject';
     const run = async () => {
@@ -243,7 +246,8 @@
     const btn = e.target.closest('[data-act]');
     if (!btn || btn.disabled) return;
     const { act: action, kind, id } = btn.dataset;
-    const item = state.reviews.find((r) => String(r.id) === id && (kind !== 'reward' || state.status === 'reward'));
+    const item = state.reviews.find((r) => String(r.id) === id
+      && (kind === 'reward' ? state.status === 'reward' : r.kind === kind));
     confirmAction(kind, parseInt(id, 10), action, item?.name || item?.reward_title);
   });
   el.list.addEventListener('change', (e) => {
@@ -255,7 +259,9 @@
     updateToolbar();
   });
   el.selectAll.addEventListener('change', () => {
-    state.selected = el.selectAll.checked ? new Set(state.reviews.map((r) => String(r.id))) : new Set();
+    state.selected = el.selectAll.checked
+      ? new Set(state.reviews.filter((r) => r.status === 'pending').map(selectKey))
+      : new Set();
     state.batchSummary = '';
     el.list.querySelectorAll('[data-select-id]').forEach((box) => { box.checked = el.selectAll.checked; });
     updateToolbar();

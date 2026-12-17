@@ -197,7 +197,8 @@
 .pet-stage { padding: var(--space-3); }
 .pet-points-pill { min-height: 28px; padding: 2px 8px; font-size: var(--font-xs); }
 .interact-count { min-height: 26px; padding: 0 8px; }
-.pet-bind-btn { min-height: 30px; }
+/* 触控目标不得小于 44px（视觉紧凑不等于点击区可以缩小） */
+.pet-bind-btn { min-height: 44px; }
 .pet-display { padding: 4px 0 8px; }
 .pet-bg-circle,
 .pet-sprite-wrap { width: 128px; height: 128px; }
@@ -211,7 +212,8 @@
 
 .pet-side { padding: var(--space-3); }
 .pet-tabs { margin-bottom: var(--space-2); }
-.pet-tabs .tab { min-height: 34px; }
+/* 配合 .pet-tabs .tab::before 的 inset:-4px 0 热区扩展，视觉 36px、热区 44px */
+.pet-tabs .tab { min-height: 36px; }
 .shop-grid,
 .wardrobe-grid,
 .reward-grid { gap: var(--space-2); }
@@ -223,7 +225,7 @@
 .shop-desc,
 .reward-desc { min-height: 28px; }
 .shop-buy-btn,
-.reward-redeem-btn { min-height: 36px; }
+.reward-redeem-btn { min-height: 44px; }
 
 @media (max-width: 768px) {
   .pet-stage,
@@ -231,7 +233,7 @@
   .pet-display { margin-top: -4px; padding: 2px 0 6px; }
   .pet-sprite-wrap,
   .pet-bg-circle { width: 116px; height: 116px; }
-  .pet-tabs .tab { min-height: 32px; }
+  .pet-tabs .tab { min-height: 36px; }
 }
 
 /* ============================================================

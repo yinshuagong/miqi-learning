@@ -6,6 +6,7 @@ import { pool } from '../config/database.js';
 import { deductPoints, getPoints } from '../services/pointService.js';
 import { notifyParents, notifyChild } from '../services/notificationService.js';
 import { logAudit } from '../services/auditService.js';
+import { familyParentIdsSubquery } from '../utils/familyAccess.js';
 import {
   NotFoundError,
   ForbiddenError,
@@ -75,9 +76,9 @@ export const updateReward = async (req, res, next) => {
     const rewardId = parseInt(req.params.id, 10);
     const { title, points, description, icon, is_active } = req.body;
 
-    // 校验归属
+    // 校验归属：同一家庭的任意家长都可管理该奖励（多家长共管，口径与列表一致）
     const exists = await pool.query(
-      'SELECT id FROM reward_items WHERE id = $1 AND parent_id = $2',
+      `SELECT id FROM reward_items WHERE id = $1 AND parent_id IN ${familyParentIdsSubquery('$2')}`,
       [rewardId, req.user.id]
     );
     if (exists.rows.length === 0) {
@@ -109,7 +110,7 @@ export const deleteReward = async (req, res, next) => {
     const rewardId = parseInt(req.params.id, 10);
     const result = await pool.query(
       `UPDATE reward_items SET is_active = false, updated_at = NOW()
-       WHERE id = $1 AND parent_id = $2 RETURNING id`,
+       WHERE id = $1 AND parent_id IN ${familyParentIdsSubquery('$2')} RETURNING id`,
       [rewardId, req.user.id]
     );
     if (result.rows.length === 0) {
@@ -232,12 +233,12 @@ export const approveRedemption = async (req, res, next) => {
     const redemptionId = parseInt(req.params.id, 10);
 
     await client.query('BEGIN');
-    // 校验归属：该兑换记录属于当前家长的奖励
+    // 校验归属：该兑换记录属于当前家长所在家庭的奖励（多家长共管，口径与列表一致）
     const rec = await client.query(
       `SELECT rr.id, rr.child_id, rr.points_spent, rr.status, rr.reward_id, ri.title, ri.icon
        FROM reward_redemptions rr
        INNER JOIN reward_items ri ON ri.id = rr.reward_id
-       WHERE rr.id = $1 AND ri.parent_id = $2
+       WHERE rr.id = $1 AND ri.parent_id IN ${familyParentIdsSubquery('$2')}
        FOR UPDATE OF rr`,
       [redemptionId, req.user.id]
     );
@@ -296,7 +297,7 @@ export const rejectRedemption = async (req, res, next) => {
       `SELECT rr.id, rr.child_id, rr.points_spent, rr.status, rr.reward_id, ri.title
        FROM reward_redemptions rr
        INNER JOIN reward_items ri ON ri.id = rr.reward_id
-       WHERE rr.id = $1 AND ri.parent_id = $2
+       WHERE rr.id = $1 AND ri.parent_id IN ${familyParentIdsSubquery('$2')}
        FOR UPDATE OF rr`,
       [redemptionId, req.user.id]
     );
@@ -386,11 +387,11 @@ export const completeRedemption = async (req, res, next) => {
     }
 
     await client.query('BEGIN');
-    // 校验该兑换记录属于当前家长创建的奖励
+    // 校验该兑换记录属于当前家长所在家庭的奖励（多家长共管，口径与列表一致）
     const exists = await client.query(
       `SELECT rr.id, rr.child_id, rr.points_spent, rr.status, ri.title FROM reward_redemptions rr
        INNER JOIN reward_items ri ON ri.id = rr.reward_id
-       WHERE rr.id = $1 AND ri.parent_id = $2
+       WHERE rr.id = $1 AND ri.parent_id IN ${familyParentIdsSubquery('$2')}
        FOR UPDATE OF rr`,
       [redemptionId, req.user.id]
     );

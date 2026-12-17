@@ -4,6 +4,7 @@
 
 import { pool } from '../config/database.js';
 import { NotFoundError, ForbiddenError, ValidationError } from '../middleware/errorHandler.js';
+import { familyParentIdsSubquery } from '../utils/familyAccess.js';
 
 const REQUIREMENT_TYPES = ['habit_streak', 'questions_answered', 'tasks_completed', 'wrong_questions_mastered', 'pet_level'];
 
@@ -47,9 +48,9 @@ export const listBadges = async (req, res, next) => {
       [childId, userId]
     );
 
-    // 解锁状态（仅指定了儿童时查询）
+    // 解锁状态（仅指定了儿童时查询；家长带 child_id 时同样要查，否则看孩子徽章全是锁着的）
     const unlockedIds = new Set();
-    if (childId && role !== 'parent') {
+    if (childId) {
       const unlockedRes = await pool.query(
         'SELECT badge_id FROM user_badges WHERE child_id = $1',
         [childId]
@@ -111,7 +112,7 @@ export const createBadge = async (req, res, next) => {
   }
 };
 
-/** PUT /api/badges/:id — 家长编辑徽章（自己的自定义徽章 + 系统预设） */
+/** PUT /api/badges/:id — 家长编辑徽章（仅限本家庭的自定义徽章；系统预设全局共享，不可改） */
 export const updateBadge = async (req, res, next) => {
   try {
     if (req.user.role !== 'parent') {
@@ -120,15 +121,11 @@ export const updateBadge = async (req, res, next) => {
     const badgeId = parseInt(req.params.id, 10);
     const exists = await pool.query(
       `SELECT id FROM badges
-       WHERE id = $1 AND (parent_id IS NULL OR parent_id IN (
-         SELECT p2.parent_id FROM parent_children p1
-         INNER JOIN parent_children p2 ON p2.child_id = p1.child_id
-         WHERE p1.parent_id = $2
-       ))`,
+       WHERE id = $1 AND parent_id IN ${familyParentIdsSubquery('$2')}`,
       [badgeId, req.user.id]
     );
     if (exists.rows.length === 0) {
-      throw new NotFoundError('徽章不存在或不是您创建的');
+      throw new NotFoundError('徽章不存在或无权修改（系统徽章不可修改）');
     }
     const { name, description, icon, requirement_type, requirement_value, points_reward } = req.body;
     const result = await pool.query(
@@ -151,7 +148,7 @@ export const updateBadge = async (req, res, next) => {
   }
 };
 
-/** DELETE /api/badges/:id — 家长删除徽章（自己的自定义徽章 + 系统预设） */
+/** DELETE /api/badges/:id — 家长删除徽章（仅限本家庭的自定义徽章；系统预设全局共享，不可删） */
 export const deleteBadge = async (req, res, next) => {
   try {
     if (req.user.role !== 'parent') {
@@ -160,15 +157,11 @@ export const deleteBadge = async (req, res, next) => {
     const badgeId = parseInt(req.params.id, 10);
     const result = await pool.query(
       `DELETE FROM badges
-       WHERE id = $1 AND (parent_id IS NULL OR parent_id IN (
-         SELECT p2.parent_id FROM parent_children p1
-         INNER JOIN parent_children p2 ON p2.child_id = p1.child_id
-         WHERE p1.parent_id = $2
-       )) RETURNING id`,
+       WHERE id = $1 AND parent_id IN ${familyParentIdsSubquery('$2')} RETURNING id`,
       [badgeId, req.user.id]
     );
     if (result.rows.length === 0) {
-      throw new NotFoundError('徽章不存在或不是您创建的');
+      throw new NotFoundError('徽章不存在或无权删除（系统徽章不可删除）');
     }
     res.json({ success: true, data: { id: badgeId } });
   } catch (err) {

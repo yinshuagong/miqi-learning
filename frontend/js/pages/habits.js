@@ -1023,9 +1023,11 @@
                 <div style="font-weight:600;font-size:14px;">${esc(b.name)} ${b.custom ? '<span style="font-size:11px;color:#5DC7F5;border:1px solid #5DC7F5;border-radius:4px;padding:0 4px;">自定义</span>' : ''}</div>
    <div style="font-size:12px;color:#999;">${esc(b.description || '')} · ${esc(b.requirement_type)}≥${b.requirement_value} · +${b.points_reward}分</div>
  </div>
- <button class="btn-mini-primary" onclick="window.__editBadge(${b.id})">编辑</button>
- <button class="btn-mini-danger" onclick="window.__delBadge(${b.id})">删除</button>
- </div>`).join('');
+  ${b.custom
+    ? `<button class="btn-mini-primary" onclick="window.__editBadge(${b.id})">编辑</button>
+  <button class="btn-mini-danger" onclick="window.__delBadge(${b.id})">删除</button>`
+    : '<span style="font-size:11px;color:#999;white-space:nowrap;">系统徽章</span>'}
+  </div>`).join('');
       const formHtml = `
         <div style="display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow-y:auto;padding-right:4px;">
           <div style="background:#f7f9fc;border-radius:8px;padding:10px;font-size:12px;color:#666;">

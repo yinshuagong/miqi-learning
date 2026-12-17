@@ -8,6 +8,7 @@ import { logAudit } from '../services/auditService.js';
 import { notifyParents, runNotificationHook } from '../services/notificationService.js';
 import { cancelSourceReminders, createReviewReminder, runReminderHook } from '../services/reminderService.js';
 import { formatBusinessDate, getCurrentWeekRange } from '../utils/businessDate.js';
+import { familyParentIdsSubquery } from '../utils/familyAccess.js';
 import {
   NotFoundError,
   ForbiddenError,
@@ -278,9 +279,9 @@ export const updateTask = async (req, res, next) => {
       throw new ValidationError('任务 ID 必须为数字', 'INVALID_TASK_ID');
     }
 
-    // 先校验任务存在且属于当前家长
+    // 先校验任务存在且属于当前家长所在的家庭（多家长共管，口径与列表一致）
     const ownerCheck = await pool.query(
-      'SELECT id, scheduled_date, end_date FROM tasks WHERE id = $1 AND parent_id = $2',
+      `SELECT id, scheduled_date, end_date FROM tasks WHERE id = $1 AND parent_id IN ${familyParentIdsSubquery('$2')}`,
       [taskId, req.user.id]
     );
 
@@ -376,7 +377,7 @@ export const deleteTask = async (req, res, next) => {
     }
 
     const ownerCheck = await pool.query(
-      'SELECT id FROM tasks WHERE id = $1 AND parent_id = $2',
+      `SELECT id FROM tasks WHERE id = $1 AND parent_id IN ${familyParentIdsSubquery('$2')}`,
       [taskId, req.user.id]
     );
 

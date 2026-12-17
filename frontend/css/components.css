@@ -1070,6 +1070,7 @@
     gap: 4px;
   }
   .navbar .navbar-logout {
+    position: relative;
     width: 36px;
     height: 36px;
     min-height: 36px;
@@ -1077,6 +1078,7 @@
     color: #ffffff;
   }
   .navbar .navbar-notif {
+    position: relative;
     width: 36px;
     height: 36px;
     min-height: 36px;
@@ -1084,11 +1086,25 @@
     color: #ffffff;
   }
   .navbar .navbar-mode-switch {
+    position: relative;
     padding: 3px 8px;
     min-height: 30px;
     font-size: 0.65rem;
     background-color: rgba(255, 255, 255, 0.15);
     color: #ffffff;
+  }
+  /* 视觉上仍是 36px / 30px 的紧凑顶栏按钮，但触控热区用伪元素撑到 44×44，
+     满足项目「触控目标 ≥ 44px」的约定（UI 回归会按 ::after 的 inset 计算热区） */
+  .navbar .navbar-logout::after,
+  .navbar .navbar-notif::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+  .navbar .navbar-mode-switch::after {
+    content: "";
+    position: absolute;
+    inset: -7px -4px;
   }
   .navbar .navbar-logo {
     padding: 2px 6px;

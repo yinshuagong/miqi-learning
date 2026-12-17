@@ -8,6 +8,7 @@ import { logAudit } from '../services/auditService.js';
 import { notifyParents, runNotificationHook } from '../services/notificationService.js';
 import { cancelSourceReminders, createReviewReminder, runReminderHook } from '../services/reminderService.js';
 import { formatBusinessDate, getCurrentWeekRange } from '../utils/businessDate.js';
+import { familyParentIdsSubquery } from '../utils/familyAccess.js';
 import {
   NotFoundError,
   ForbiddenError,
@@ -673,8 +674,9 @@ export const updateHabit = async (req, res, next) => {
     const habitId = parseInt(req.params.id, 10);
     const { name, category, icon, description, points, daily_limit, sort_order } = req.body;
 
+    // 归属口径与列表一致：同一家庭的任意家长都可管理该习惯（多家长共管）
     const exists = await pool.query(
-      'SELECT id FROM habits WHERE id = $1 AND parent_id = $2',
+      `SELECT id FROM habits WHERE id = $1 AND parent_id IN ${familyParentIdsSubquery('$2')}`,
       [habitId, req.user.id]
     );
     if (exists.rows.length === 0) {
@@ -712,7 +714,7 @@ export const deleteHabit = async (req, res, next) => {
     const habitId = parseInt(req.params.id, 10);
     const result = await pool.query(
       `UPDATE habits SET is_active = false, updated_at = NOW()
-       WHERE id = $1 AND parent_id = $2 RETURNING id`,
+       WHERE id = $1 AND parent_id IN ${familyParentIdsSubquery('$2')} RETURNING id`,
       [habitId, req.user.id]
     );
     if (result.rows.length === 0) {
