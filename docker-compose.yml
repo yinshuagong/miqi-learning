@@ -22,8 +22,18 @@ services:
       - pgdata:/var/lib/postgresql/data
       # 建表脚本（容器首次启动时自动执行）
       - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      # 种子数据目录（按文件名排序依次执行）
-      - ./backend/db/seeds:/docker-entrypoint-initdb.d/seeds:ro
+      # 种子数据：postgres 官方 entrypoint 只执行 initdb 目录「顶层」的 *.sql（不递归子目录），
+      # 所以每个种子文件都要单独挂到顶层，并用数字前缀保证执行顺序（与 db/seeds 文件名顺序一致）
+      - ./backend/db/seeds/01_subjects.sql:/docker-entrypoint-initdb.d/02-subjects.sql:ro
+      - ./backend/db/seeds/01b_topics.sql:/docker-entrypoint-initdb.d/03-topics.sql:ro
+      - ./backend/db/seeds/02_questions.sql:/docker-entrypoint-initdb.d/04-questions.sql:ro
+      - ./backend/db/seeds/02b_questions_grade1.sql:/docker-entrypoint-initdb.d/05-questions-grade1.sql:ro
+      - ./backend/db/seeds/03_tasks.sql:/docker-entrypoint-initdb.d/06-tasks.sql:ro
+      - ./backend/db/seeds/04_habits.sql:/docker-entrypoint-initdb.d/07-habits.sql:ro
+      - ./backend/db/seeds/05_pet_items.sql:/docker-entrypoint-initdb.d/08-pet_items.sql:ro
+      - ./backend/db/seeds/06_badges.sql:/docker-entrypoint-initdb.d/09-badges.sql:ro
+      - ./backend/db/seeds/07_test_users.sql:/docker-entrypoint-initdb.d/10-test_users.sql:ro
+      - ./backend/db/seeds/08_rewards.sql:/docker-entrypoint-initdb.d/11-rewards.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U miqi -d miqi_learning"]
       interval: 10s

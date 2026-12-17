@@ -88,22 +88,27 @@ miqi/
 │   │   ├── services/               # 服务层（业务逻辑）
 │   │   │   ├── pointService.js     # 积分计算
 │   │   │   ├── petService.js       # 宠物逻辑
+│   │   │   ├── badgeService.js     # 徽章解锁与奖励
 │   │   │   └── ebbinghaus.js       # 艾宾浩斯遗忘曲线
-│   │   └── middleware/             # 中间件
-│   │       ├── auth.js             # JWT 认证
-│   │       ├── role.js             # 角色权限
-│   │       ├── validator.js        # 参数校验
-│   │       └── errorHandler.js     # 错误处理
+│   │   ├── middleware/             # 中间件
+│   │   │   ├── auth.js             # JWT 认证
+│   │   │   ├── role.js             # 角色权限
+│   │   │   ├── validator.js        # 参数校验
+│   │   │   └── errorHandler.js     # 错误处理
+│   │   ├── seed.js                 # 种子导入入口（npm run seed）
 │   ├── db/
 │   │   ├── schema.sql              # 数据库建表脚本
-│   │   └── seeds/                  # 种子数据（按序号执行）
+│   │   └── seeds/                  # 种子数据（按文件名顺序执行）
 │   │       ├── 01_subjects.sql     # 科目数据
-│   │       ├── 02_questions.sql    # 题库数据
+│   │       ├── 01b_topics.sql      # 一年级单元（数学/语文，显式 id 1-29）
+│   │       ├── 02_questions.sql    # 题库数据（通用示例题）
+│   │       ├── 02b_questions_grade1.sql # 一年级单元配套题目（147 道）
 │   │       ├── 03_tasks.sql        # 任务模板
 │   │       ├── 04_habits.sql       # 习惯模板
 │   │       ├── 05_pet_items.sql    # 宠物商品
 │   │       ├── 06_badges.sql       # 徽章定义
-│   │       └── 07_test_users.sql   # 测试账号
+│   │       ├── 07_test_users.sql   # 测试账号
+│   │       └── 08_rewards.sql      # 示例兑换奖励
 │   ├── package.json
 │   ├── package-lock.json
 │   ├── .env.example                # 环境变量模板
@@ -178,7 +183,8 @@ miqi/
 **验收命令**
 
 ```bash
-npm run check        # ESLint + 后端 20 条 + UI 回归 67 条
+npm run check        # ESLint + 单元/集成测试（node --test）+ 后端脚本测试 + UI 回归 67 条
+npm run test:unit    # 只跑 node --test 测试（真实 PostgreSQL 用例无库时自动跳过）
 npm run lint         # 只跑 ESLint
 npm run bump:assets   # 改完 css/js 必跑
 ```
@@ -219,26 +225,21 @@ createdb miqi_learning
 # 4. 导入建表脚本
 psql -d miqi_learning -f backend/db/schema.sql
 
-# 5. 导入种子数据（按文件名序号顺序执行）
-psql -d miqi_learning -f backend/db/seeds/01_subjects.sql
-psql -d miqi_learning -f backend/db/seeds/02_questions.sql
-psql -d miqi_learning -f backend/db/seeds/03_tasks.sql
-psql -d miqi_learning -f backend/db/seeds/04_habits.sql
-psql -d miqi_learning -f backend/db/seeds/05_pet_items.sql
-psql -d miqi_learning -f backend/db/seeds/06_badges.sql
-psql -d miqi_learning -f backend/db/seeds/07_test_users.sql
+# 5. 安装后端依赖
+cd backend
+npm install
 
 # 6. 配置环境变量
-cp backend/.env.example backend/.env
+cp .env.example .env
 # 编辑 backend/.env，修改数据库连接信息和 JWT 密钥：
 #   DB_HOST=localhost
 #   DB_PASSWORD=你的数据库密码
 #   JWT_SECRET=你的JWT密钥
 #   CORS_ORIGIN=http://localhost:8080
 
-# 7. 安装后端依赖
-cd backend
-npm install
+# 7. 导入种子数据（科目 / 一年级单元与题目 / 任务 / 习惯 / 商品 / 徽章 / 测试账号 / 奖励）
+#    脚本按 db/seeds 文件名顺序在单个事务里执行；subjects 非空视为已初始化会直接跳过
+npm run seed
 
 # 8. 启动后端开发服务器
 npm run dev
@@ -249,6 +250,8 @@ npm run dev
 #    方式二：用 VS Code Live Server 插件打开 frontend/ 目录
 #    方式三：npx serve frontend -l 8080
 ```
+
+> 也可手动按顺序执行 `backend/db/seeds/` 下的全部 `*.sql`（`01_subjects → 01b_topics → 02_questions → 02b_questions_grade1 → 03_tasks → … → 08_rewards`），效果与 `npm run seed` 相同。
 
 ---
 
@@ -291,6 +294,8 @@ docker compose down
 # 7. 停止并删除数据卷（⚠️ 会清除所有数据）
 docker compose down -v
 ```
+
+> 首次启动（数据卷为空）时，postgres 容器会依次执行 `schema.sql` 与 `backend/db/seeds/` 下的全部种子文件（在 `docker-compose.yml` 中逐个挂载到 `/docker-entrypoint-initdb.d/` 顶层，带数字前缀保证顺序）。已有数据卷时不会重复执行。
 
 ### 服务端口
 
@@ -391,7 +396,7 @@ echo "0 3 1 * * certbot renew --quiet && docker compose -f /opt/miqi/docker-comp
 
 | 角色 | 用户名        | 密码     | 说明                    |
 | ---- | ------------- | -------- | ----------------------- |
-| 家长 | parent_test   | 123456   | 家长账号                |
+| 家长 | admin         | 123456   | 家长账号（原 `parent_test`，迁移 008 已改名） |
 | 儿童 | child1_test   | 123456   | 小米奇，2年级           |
 | 儿童 | child2_test   | 123456   | 小果果，4年级           |
 
