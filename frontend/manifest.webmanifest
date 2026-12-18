@@ -4,7 +4,7 @@
   "description": "小学 1-6 年级学习激励平台：每日一练、任务、习惯、错题、九尾狐宠物",
   "start_url": "/",
   "scope": "/",
-  "display": "fullscreen",
+  "display": "standalone",
   "orientation": "portrait",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
