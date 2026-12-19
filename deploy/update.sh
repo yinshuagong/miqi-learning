@@ -9,7 +9,9 @@ echo "[0/4] 备份数据库..."
 BK_DIR=/opt/miqi/backups
 mkdir -p $BK_DIR
 BK_FILE=$BK_DIR/db_$(date +%Y%m%d_%H%M%S).sql
-: "${DB_PASSWORD:?请先设置 DB_PASSWORD 环境变量}"
+# 数据库密码从 backend/.env 读取，避免在脚本里写明文
+DB_PASSWORD="${DB_PASSWORD:-$(grep -E '^DB_PASSWORD=' backend/.env | tail -n1 | cut -d= -f2-)}"
+: "${DB_PASSWORD:?未读取到 DB_PASSWORD，请检查 backend/.env}"
 export PGPASSWORD="$DB_PASSWORD"
 pg_dump -h 127.0.0.1 -U miqi miqi_learning > $BK_FILE
 echo "    ✅ 已备份: $BK_FILE ($(du -h $BK_FILE | cut -f1))"
