@@ -18,7 +18,7 @@ const pool = new Pool({
   port: parseInt(process.env.DB_PORT || '5432', 10),
   database: process.env.DB_NAME || 'miqi',
   user: process.env.DB_USER || 'postgres',
-  password: process.env.DB_PASSWORD || 'postgres',
+  password: process.env.DB_PASSWORD,
   // 连接池大小，默认 10
   max: parseInt(process.env.DB_POOL_MAX || '10', 10),
   // 空闲连接超时（毫秒），默认 30 秒

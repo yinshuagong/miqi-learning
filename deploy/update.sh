@@ -9,7 +9,8 @@ echo "[0/4] 备份数据库..."
 BK_DIR=/opt/miqi/backups
 mkdir -p $BK_DIR
 BK_FILE=$BK_DIR/db_$(date +%Y%m%d_%H%M%S).sql
-export PGPASSWORD=你的数据库密码
+: "${DB_PASSWORD:?请先设置 DB_PASSWORD 环境变量}"
+export PGPASSWORD="$DB_PASSWORD"
 pg_dump -h 127.0.0.1 -U miqi miqi_learning > $BK_FILE
 echo "    ✅ 已备份: $BK_FILE ($(du -h $BK_FILE | cut -f1))"
 
