@@ -447,15 +447,15 @@ function renderNav(options = {}) {
         ui.showModal({
           title: '🔒 返回家长模式',
           content: `<div style="display:flex;flex-direction:column;gap:12px;">
-            <p style="font-size:13px;color:#666;margin:0;">请输入家长账号密码验证身份</p>
-            <input type="password" class="input-field" id="parentPwdInput" placeholder="家长密码" autocomplete="current-password" style="letter-spacing:2px;">
+            <p style="font-size:13px;color:#666;margin:0;">请输入家长模式密码验证身份</p>
+            <input type="password" class="input-field" id="parentPwdInput" placeholder="家长模式密码" autocomplete="current-password" style="letter-spacing:2px;">
           </div>`,
           confirmText: '验证并返回',
           cancelText: '取消',
           onConfirm: async () => {
             const pwd = document.getElementById('parentPwdInput')?.value || '';
             if (!pwd) {
-              ui.showToast('请输入家长密码', 'error');
+              ui.showToast('请输入家长模式密码', 'error');
               return;
             }
             try {

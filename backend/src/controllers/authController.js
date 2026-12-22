@@ -2,6 +2,7 @@
 // 处理用户注册、登录、登出、获取当前用户、儿童账号管理及模式切换等业务逻辑
 
 import bcrypt from 'bcrypt';
+import { timingSafeEqual } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { query } from '../config/database.js';
 import { AppError, ValidationError, AuthError, ForbiddenError, NotFoundError } from '../middleware/errorHandler.js';
@@ -10,6 +11,13 @@ import { passwordLimiter, clientIp, normalizeKey, sendLocked } from '../middlewa
 
 // bcrypt 加密轮数
 const BCRYPT_ROUNDS = 10;
+
+// 定长比较，避免通过响应耗时猜出家长模式密码
+const safeEqual = (input, expected) => {
+  const left = Buffer.from(String(input));
+  const right = Buffer.from(String(expected));
+  return left.length === right.length && timingSafeEqual(left, right);
+};
 
 /**
  * 生成 JWT 令牌
@@ -604,8 +612,12 @@ export const verifyPassword = async (req, res, next) => {
 
     const user = selectRes.rows[0];
 
-    // 比对密码
-    const isMatch = await bcrypt.compare(password, user.password_hash);
+    // 比对密码：配置了 PARENT_MODE_PASSWORD 时用它作为儿童模式切回家长的专用密码，
+    // 与家长账号登录密码相互独立；未配置时沿用登录密码，保持旧行为。
+    const modePassword = process.env.PARENT_MODE_PASSWORD;
+    const isMatch = modePassword
+      ? safeEqual(password, modePassword)
+      : await bcrypt.compare(password, user.password_hash);
     if (!isMatch) {
       // 注意：不用 AuthError(401)——前端 api.js 对 401 会自动清会话跳登录页，
       // 会误伤孩子当前会话。用 400 业务校验失败即可。

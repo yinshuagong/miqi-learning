@@ -42,7 +42,7 @@
     <!-- 返回家长模式 -->
     <view class="card" wx:if="{{parentBacked}}">
       <view class="card-title">返回家长模式</view>
-      <input class="input" password placeholder="输入家长密码验证" value="{{backPassword}}" bindinput="onBackPwdInput" />
+      <input class="input" password placeholder="输入家长模式密码验证" value="{{backPassword}}" bindinput="onBackPwdInput" />
       <button class="btn" style="width:100%" bindtap="backToParent">验证并返回家长模式</button>
     </view>
 

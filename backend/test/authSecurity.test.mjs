@@ -260,6 +260,34 @@ const reqWithIp = (body, ip = '10.0.0.1') => ({
   });
 }
 
+// ---------- 4b. 模式切换密码：PARENT_MODE_PASSWORD 与登录密码分离 ----------
+{
+  process.env.PARENT_MODE_PASSWORD = '123456';
+  passwordLimiter.resetAll();
+  const fakeDb = () => ({ rows: [{ id: 1, password_hash: PASSWORD_HASH, role: 'parent' }] });
+  const req = (password) => ({
+    body: { password },
+    user: { id: 1, username: 'mom', role: 'parent' },
+    headers: { 'x-forwarded-for': '10.0.0.10' },
+    socket: { remoteAddress: '10.0.0.10' },
+  });
+
+  const ok = await withPoolQuery(fakeDb, () => invoke(verifyPassword, req('123456')));
+  check('模式切换密码：配置环境变量后 123456 通过', () => {
+    assert.equal(ok.errors.length, 0);
+    assert.equal(ok.payload.success, true);
+  });
+
+  passwordLimiter.resetAll();
+  const rejected = await withPoolQuery(fakeDb, () => invoke(verifyPassword, req(PASSWORD)));
+  check('模式切换密码：配置后家长登录密码不能再用于切回', () => {
+    assert.equal(rejected.errors.length, 1);
+    assert.equal(rejected.errors[0].code, 'INVALID_PASSWORD');
+  });
+
+  delete process.env.PARENT_MODE_PASSWORD;
+}
+
 // ---------- 5. 认证中间件：is_active + token_version ----------
 {
   const sign = (payload) => jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '1h' });

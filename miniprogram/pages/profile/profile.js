@@ -128,7 +128,7 @@ Page({
       return;
     }
     if (!backPassword) {
-      ui.toast('请输入家长密码');
+      ui.toast('请输入家长模式密码');
       return;
     }
     ui.loading('验证中...');
